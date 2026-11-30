@@ -219,7 +219,7 @@ export function TemplateScannerCard({ initialReview, onConfirmed }: TemplateScan
             disabled={isBusy}
             className="rounded-lg bg-[#1F1B16] px-4 py-2 text-sm font-medium text-[#F7F4EE] hover:bg-[#352F27] active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer"
           >
-            {scanning ? "Scanning XML…" : review ? "Re-scan Built-in Template" : "Auto-Scan 2026 Template"}
+            {scanning ? "Scanning…" : review ? "Re-scan" : "Scan Template"}
           </button>
         </div>
       </div>
@@ -263,7 +263,7 @@ export function TemplateScannerCard({ initialReview, onConfirmed }: TemplateScan
                 className="inline-flex items-center gap-1.5 rounded-lg border border-[#D9D2C5] bg-white px-2.5 py-1.5 text-xs font-medium text-[#1F1B16] hover:bg-[#F3EFE7] cursor-pointer disabled:opacity-50"
               >
                 <Icons8Icon name="refresh" className="size-4" />
-                <span>Reset Defaults</span>
+                <span>Reset</span>
               </button>
             </div>
 

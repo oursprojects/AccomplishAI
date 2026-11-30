@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Save } from "lucide-react";
 import { parseJsonResponse } from "@/lib/client-json";
 import type { Profile } from "@/lib/supabase/database.types";
 import { Icons8Icon } from "@/components/icons/Icons8Icon";
@@ -87,10 +88,8 @@ export function ProfileForm({ initial }: { initial: EditableProfile }) {
         </div>
 
         <Button type="submit" variant="accent" size="lg" disabled={saving || !hasChanges} className="self-start sm:self-center shrink-0">
-          <span className="inline-flex size-5 items-center justify-center rounded bg-white/95">
-            <Icons8Icon name="save" className="size-4" />
-          </span>
-          <span>{saving ? "Saving…" : hasChanges ? "Save Profile Defaults" : "Saved"}</span>
+          <Save className="size-4" />
+          <span>{saving ? "Saving…" : hasChanges ? "Save Profile" : "Saved"}</span>
         </Button>
       </div>
 
@@ -282,10 +281,8 @@ export function ProfileForm({ initial }: { initial: EditableProfile }) {
 
           <div className="pt-1 flex justify-end lg:hidden">
             <Button type="submit" variant="accent" size="lg" disabled={saving || !hasChanges} className="w-full sm:w-auto">
-              <span className="inline-flex size-5 items-center justify-center rounded bg-white/95">
-                <Icons8Icon name="save" className="size-4" />
-              </span>
-              <span>{saving ? "Saving…" : hasChanges ? "Save Profile Defaults" : "Saved"}</span>
+              <Save className="size-4" />
+              <span>{saving ? "Saving…" : hasChanges ? "Save Profile" : "Saved"}</span>
             </Button>
           </div>
         </Card>

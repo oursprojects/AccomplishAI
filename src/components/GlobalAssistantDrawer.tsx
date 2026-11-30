@@ -6,9 +6,12 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   ExternalLink,
   FileCode2,
+  History,
   Loader2,
   Maximize2,
   Minimize2,
+  Paperclip,
+  Send,
   Slash,
   Square,
   Trash2,
@@ -68,56 +71,56 @@ const SLASH_COMMANDS: ReadonlyArray<{
   template: string;
   iconName: Icons8IconName;
 }> = [
-  {
-    cmd: "/analytics",
-    label: "OJT Analytics & Forecast",
-    desc: "Compute pace, projected finish date & progress chart",
-    template: "Analyze my OJT analytics, projected completion date, and chart my weekly & cumulative hours.",
-    iconName: "analytics",
-  },
-  {
-    cmd: "/chart",
-    label: "Interactive Chart",
-    desc: "Generate a Bar, Line, or Pie chart",
-    template: "Create an interactive bar/line chart of ",
-    iconName: "chart",
-  },
-  {
-    cmd: "/mermaid",
-    label: "Mermaid Diagram",
-    desc: "Flowchart, Sequence, ERD, Timeline, or Mindmap",
-    template: "Create a Mermaid diagram for ",
-    iconName: "flowchart",
-  },
-  {
-    cmd: "/excel",
-    label: "Excel Workbook (.xlsx)",
-    desc: "Export tables or OJT hours into Excel",
-    template: "Generate a downloadable Excel (.xlsx) workbook of ",
-    iconName: "excel",
-  },
-  {
-    cmd: "/pdf",
-    label: "PDF Document (.pdf)",
-    desc: "Generate a formatted PDF summary or report",
-    template: "Generate a downloadable PDF report of ",
-    iconName: "pdf",
-  },
-  {
-    cmd: "/docx",
-    label: "Word Document (.docx)",
-    desc: "Generate a formatted .docx document or letter",
-    template: "Generate a downloadable Word (.docx) document for ",
-    iconName: "document",
-  },
-  {
-    cmd: "/search",
-    label: "Search All Reports",
-    desc: "Find keywords, trainings, or problems across weeks",
-    template: "Search across all my saved weekly reports for ",
-    iconName: "search",
-  },
-];
+    {
+      cmd: "/analytics",
+      label: "OJT Analytics & Forecast",
+      desc: "Compute pace, projected finish date & progress chart",
+      template: "Analyze my OJT analytics, projected completion date, and chart my weekly & cumulative hours.",
+      iconName: "analytics",
+    },
+    {
+      cmd: "/chart",
+      label: "Interactive Chart",
+      desc: "Generate a Bar, Line, or Pie chart",
+      template: "Create an interactive bar/line chart of ",
+      iconName: "chart",
+    },
+    {
+      cmd: "/mermaid",
+      label: "Mermaid Diagram",
+      desc: "Flowchart, Sequence, ERD, Timeline, or Mindmap",
+      template: "Create a Mermaid diagram for ",
+      iconName: "flowchart",
+    },
+    {
+      cmd: "/excel",
+      label: "Excel Workbook (.xlsx)",
+      desc: "Export tables or OJT hours into Excel",
+      template: "Generate a downloadable Excel (.xlsx) workbook of ",
+      iconName: "excel",
+    },
+    {
+      cmd: "/pdf",
+      label: "PDF Document (.pdf)",
+      desc: "Generate a formatted PDF summary or report",
+      template: "Generate a downloadable PDF report of ",
+      iconName: "pdf",
+    },
+    {
+      cmd: "/docx",
+      label: "Word Document (.docx)",
+      desc: "Generate a formatted .docx document or letter",
+      template: "Generate a downloadable Word (.docx) document for ",
+      iconName: "document",
+    },
+    {
+      cmd: "/search",
+      label: "Search All Reports",
+      desc: "Find keywords, trainings, or problems across weeks",
+      template: "Search across all my saved weekly reports for ",
+      iconName: "search",
+    },
+  ];
 
 const INITIAL_WELCOME: GlobalChatTurn = {
   id: "global-welcome",
@@ -564,9 +567,7 @@ export function GlobalAssistantDrawer({
         {/* Header */}
         <div className="flex items-center justify-between gap-2 border-b border-[#E6DFD3] bg-white px-4 py-3 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
-            <span className="flex size-9 items-center justify-center rounded-lg bg-[#EFE9DF] border border-[#E6DFD3] shrink-0">
-              <Icons8Icon name="clawd" className="size-5.5" />
-            </span>
+            <Icons8Icon name="clawd" className="size-6 shrink-0" />
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <h2 className="text-sm font-medium text-[#1F1B16] truncate">Overall Accomplish AI</h2>
@@ -589,9 +590,7 @@ export function GlobalAssistantDrawer({
               }}
               title="Saved chat history"
             >
-              <span className={historyOpen ? "inline-flex size-4.5 items-center justify-center rounded bg-white/95" : "inline-flex"}>
-                <Icons8Icon name="history" className="size-4" />
-              </span>
+              {historyOpen ? <History className="size-3.5" /> : <Icons8Icon name="history" className="size-4" />}
               <span className="hidden sm:inline text-xs tabular-nums">{threads.length}</span>
             </Button>
 
@@ -805,9 +804,7 @@ export function GlobalAssistantDrawer({
                               key={aIdx}
                               className="inline-flex items-center gap-1 rounded bg-white/15 px-2 py-0.5 text-[11px] font-medium text-[#F7F4EE]"
                             >
-                              <span className="inline-flex size-3.5 items-center justify-center rounded bg-white/95">
-                                <Icons8Icon name="attach" className="size-3" />
-                              </span>
+                              <Paperclip className="size-3" />
                               <span>{att.name}</span>
                               <span className="opacity-70">({formatFileSize(att.sizeBytes)})</span>
                             </span>
@@ -934,26 +931,26 @@ export function GlobalAssistantDrawer({
                 Quick Commands
               </p>
               {filteredCommands.map((item) => (
-                  <button
-                    key={item.cmd}
-                    type="button"
-                    onClick={() => {
-                      setInput(item.template);
-                      textareaRef.current?.focus();
-                    }}
-                    className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left hover:bg-[#EFF4FF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 transition-colors cursor-pointer"
-                  >
-                    <span className="flex size-7 items-center justify-center rounded-md bg-[#F7F4EE] border border-[#E6DFD3] shrink-0">
-                      <Icons8Icon name={item.iconName} className="size-4.5" />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-mono text-xs font-medium text-[#1F1B16]">{item.cmd}</span>
-                        <span className="text-xs font-medium text-[#5E554A] truncate">{item.label}</span>
-                      </div>
-                      <p className="text-[11px] text-[#7B7266] truncate">{item.desc}</p>
+                <button
+                  key={item.cmd}
+                  type="button"
+                  onClick={() => {
+                    setInput(item.template);
+                    textareaRef.current?.focus();
+                  }}
+                  className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left hover:bg-[#EFF4FF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 transition-colors cursor-pointer"
+                >
+                  <span className="flex size-7 items-center justify-center rounded-md bg-[#F7F4EE] border border-[#E6DFD3] shrink-0">
+                    <Icons8Icon name={item.iconName} className="size-4.5" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-mono text-xs font-medium text-[#1F1B16]">{item.cmd}</span>
+                      <span className="text-xs font-medium text-[#5E554A] truncate">{item.label}</span>
                     </div>
-                  </button>
+                    <p className="text-[11px] text-[#7B7266] truncate">{item.desc}</p>
+                  </div>
+                </button>
               ))}
             </div>
           )}
@@ -1058,9 +1055,7 @@ export function GlobalAssistantDrawer({
                   disabled={blocked || (!input.trim() && attachments.length === 0)}
                   className="h-9 sm:h-8 px-3"
                 >
-                  <span className="inline-flex size-4 items-center justify-center rounded bg-white/95">
-                    <Icons8Icon name="send" className="size-3" />
-                  </span>
+                  <Send className="size-3.5" />
                   <span>Ask</span>
                 </Button>
               )}

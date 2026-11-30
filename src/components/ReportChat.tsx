@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   Eraser,
   Loader2,
+  Send,
   Square,
 } from "lucide-react";
 import { Icons8Icon } from "@/components/icons/Icons8Icon";
@@ -264,9 +265,7 @@ export function ReportChat({
       {/* Header */}
       <div className="border-b border-[#E6DFD3] px-4 py-3 flex flex-wrap items-center justify-between gap-2 bg-[#EFE9DF]">
         <div className="flex items-center gap-2.5 min-w-0">
-          <span className="flex size-8 items-center justify-center rounded-lg border border-[#E6DFD3] bg-white shrink-0">
-            <Icons8Icon name="bot" className="size-5" />
-          </span>
+          <Icons8Icon name="bot" className="size-6 shrink-0" />
           <div className="min-w-0">
             <h2 className="text-sm font-medium text-[#1F1B16] leading-tight">Report Assistant</h2>
             <p className="text-xs text-[#5E554A] truncate">
@@ -479,9 +478,7 @@ export function ReportChat({
                 disabled={composerDisabled || !input.trim()}
                 className="h-9 sm:h-8 px-3"
               >
-                <span className="inline-flex size-4 items-center justify-center rounded bg-white/95">
-                  <Icons8Icon name="send" className="size-3" />
-                </span>
+                <Send className="size-3.5" />
                 <span>Send</span>
               </Button>
             )}

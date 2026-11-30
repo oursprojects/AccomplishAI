@@ -7,6 +7,8 @@ import {
   EyeOff,
   PauseCircle,
   PlayCircle,
+  RotateCcw,
+  Save,
   UserPlus,
   X,
 } from "lucide-react";
@@ -379,7 +381,7 @@ export function AdminClient({
 
         <Button type="button" variant="accent" onClick={openCreateModal} className="self-start sm:self-center">
           <UserPlus className="size-4" />
-          <span>Create Intern Account</span>
+          <span>Add Intern</span>
         </Button>
       </div>
 
@@ -622,10 +624,8 @@ export function AdminClient({
 
           <div className="flex justify-end">
             <Button type="submit" size="sm" disabled={savingAi || !aiControlsChanged}>
-              <span className="inline-flex size-4.5 items-center justify-center rounded bg-white/95">
-                <Icons8Icon name="save" className="size-3.5" />
-              </span>
-              <span>{savingAi ? "Saving…" : aiControlsChanged ? "Save AI Controls" : "Saved"}</span>
+              <Save className="size-3.5" />
+              <span>{savingAi ? "Saving…" : aiControlsChanged ? "Save AI" : "Saved"}</span>
             </Button>
           </div>
         </form>
@@ -674,10 +674,8 @@ export function AdminClient({
             </div>
 
             <Button type="submit" size="sm" disabled={savingDefault || !defaultsChanged}>
-              <span className="inline-flex size-4.5 items-center justify-center rounded bg-white/95">
-                <Icons8Icon name="save" className="size-3.5" />
-              </span>
-              <span>{savingDefault ? "Saving…" : defaultsChanged ? "Save Defaults" : "Saved"}</span>
+              <Save className="size-3.5" />
+              <span>{savingDefault ? "Saving…" : defaultsChanged ? "Save" : "Saved"}</span>
             </Button>
           </div>
         </form>
@@ -754,9 +752,7 @@ export function AdminClient({
                     </label>
 
                     <Button type="button" size="sm" disabled={anyMutationBusy || !memberChanged} onClick={() => handleSaveMember(m)}>
-                      <span className="inline-flex size-4.5 items-center justify-center rounded bg-white/95">
-                        <Icons8Icon name="save" className="size-3.5" />
-                      </span>
+                      <Save className="size-3.5" />
                       <span>{busyId === m.userId ? "Saving…" : memberChanged ? "Save" : "Saved"}</span>
                     </Button>
 
@@ -767,8 +763,8 @@ export function AdminClient({
                       disabled={anyMutationBusy || m.usedToday === 0}
                       onClick={() => handleResetToday(m)}
                     >
-                      <Icons8Icon name="refresh" className="size-3.5" />
-                      <span>Reset Today</span>
+                      <RotateCcw className="size-3.5" />
+                      <span>Reset</span>
                     </Button>
 
                     <Button

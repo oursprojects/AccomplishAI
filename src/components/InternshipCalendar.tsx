@@ -240,14 +240,13 @@ export function InternshipCalendar({
                 setEditingHolidays(false);
                 setCustomRangeOpen((v) => !v);
               }}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
-                customRangeOpen && !editingHolidays
-                  ? "border-[#1F1B16] bg-[#1F1B16] text-[#F7F4EE]"
-                  : "border-[#D9D2C5] bg-white text-[#5E554A] hover:bg-[#F3EFE7]"
-              }`}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${customRangeOpen && !editingHolidays
+                ? "border-[#1F1B16] bg-[#1F1B16] text-[#F7F4EE]"
+                : "border-[#D9D2C5] bg-white text-[#5E554A] hover:bg-[#F3EFE7]"
+                }`}
             >
               <Icons8Icon name="calendar" className="size-4" />
-              <span>Custom Dates</span>
+              <span>Custom</span>
             </button>
           )}
 
@@ -258,14 +257,13 @@ export function InternshipCalendar({
                 setCustomRangeOpen(false);
                 setEditingHolidays((v) => !v);
               }}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
-                editingHolidays
-                  ? "border-[#EAD39C] bg-[#FDF7E8] text-[#6B4E16]"
-                  : "border-[#D9D2C5] bg-white text-[#5E554A] hover:bg-[#F3EFE7]"
-              }`}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${editingHolidays
+                ? "border-[#EAD39C] bg-[#FDF7E8] text-[#6B4E16]"
+                : "border-[#D9D2C5] bg-white text-[#5E554A] hover:bg-[#F3EFE7]"
+                }`}
             >
               <Icons8Icon name="warning" className="size-4" />
-              <span>{editingHolidays ? "Done Marking Holidays" : "Mark Holiday / Break Weeks"}</span>
+              <span>{editingHolidays ? "Done" : "Holidays"}</span>
             </button>
           )}
         </div>
@@ -355,21 +353,20 @@ export function InternshipCalendar({
                     ? `${weekMeta.label}`
                     : `Mon ${formatShortDate(getMondayOfWeek(d))} – Fri ${formatShortDate(addDays(getMondayOfWeek(d), 4))}`
               }
-              className={`relative flex flex-col items-center justify-center rounded-lg py-1.5 text-xs transition-colors cursor-pointer ${
-                isSelectedDay
-                  ? "bg-[#1D4ED8] text-white font-medium"
-                  : isHolidayWeek && isWorkday
-                    ? "bg-[#FDF7E8] text-[#6B4E16] border border-dashed border-[#EAD39C] font-medium"
-                    : isSelectedWorkweek
-                      ? "bg-[#EEF4FF] text-[#1E40AF] font-medium border border-[#C7D7FE]"
-                      : isCoveredWorkweek
-                        ? "bg-[#EEF8F2] text-[#14532D] border border-[#BCE3CA] font-medium"
-                        : isWeekend
-                          ? "text-[#7B7266] hover:bg-[#EFE9DF]/60"
-                          : inCurrentMonth
-                            ? "text-[#1F1B16] hover:bg-[#EFE9DF]"
-                            : "text-[#7B7266]/70 hover:bg-[#EFE9DF]/60"
-              }`}
+              className={`relative flex flex-col items-center justify-center rounded-lg py-1.5 text-xs transition-colors cursor-pointer ${isSelectedDay
+                ? "bg-[#1D4ED8] text-white font-medium"
+                : isHolidayWeek && isWorkday
+                  ? "bg-[#FDF7E8] text-[#6B4E16] border border-dashed border-[#EAD39C] font-medium"
+                  : isSelectedWorkweek
+                    ? "bg-[#EEF4FF] text-[#1E40AF] font-medium border border-[#C7D7FE]"
+                    : isCoveredWorkweek
+                      ? "bg-[#EEF8F2] text-[#14532D] border border-[#BCE3CA] font-medium"
+                      : isWeekend
+                        ? "text-[#7B7266] hover:bg-[#EFE9DF]/60"
+                        : inCurrentMonth
+                          ? "text-[#1F1B16] hover:bg-[#EFE9DF]"
+                          : "text-[#7B7266]/70 hover:bg-[#EFE9DF]/60"
+                }`}
             >
               <span className="tabular-nums">{d.getDate()}</span>
               {d.getDay() === 1 && isHolidayWeek ? (
@@ -451,13 +448,12 @@ export function InternshipCalendar({
                         weekNumber: wk.weekNumber,
                       });
                     }}
-                    className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer tabular-nums ${
-                      active
-                        ? "bg-[#1D4ED8] text-white border-[#1D4ED8]"
-                        : covered
-                          ? "bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100/70"
-                          : "bg-white text-[#5E554A] border-[#D9D2C5] hover:bg-[#EFE9DF]"
-                    }`}
+                    className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer tabular-nums ${active
+                      ? "bg-[#1D4ED8] text-white border-[#1D4ED8]"
+                      : covered
+                        ? "bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100/70"
+                        : "bg-white text-[#5E554A] border-[#D9D2C5] hover:bg-[#EFE9DF]"
+                      }`}
                   >
                     <span>W{wk.weekNumber}:</span>
                     <span>

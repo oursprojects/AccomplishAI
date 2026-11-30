@@ -459,9 +459,7 @@ export function AuthForm() {
               <div className="rounded-xl border border-[#E6DFD3] bg-white p-4 shadow-[0_2px_6px_rgba(31,27,22,0.04)] space-y-3">
                 <div className="flex items-center justify-between border-b border-[#E6DFD3] pb-2.5">
                   <div className="flex items-center gap-2.5">
-                    <span className="flex size-8 items-center justify-center rounded-lg border border-[#E6DFD3] bg-[#F7F4EE]">
-                      <Icons8Icon name="document" className="size-5" />
-                    </span>
+                    <Icons8Icon name="document" className="size-6 shrink-0" />
                     <div>
                       <p className="text-xs font-medium text-[#1F1B16]">
                         Weekly Accomplishment Sheet
@@ -511,19 +509,19 @@ export function AuthForm() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-2">
-                <div className="flex items-center gap-2 rounded-lg border border-[#E6DFD3] bg-white/75 px-2.5 py-2">
-                  <Icons8Icon name="ai-sparkles" className="size-4.5" />
-                  <span className="text-[11px] font-medium text-[#1F1B16] leading-tight">AI Drafting</span>
-                </div>
-                <div className="flex items-center gap-2 rounded-lg border border-[#E6DFD3] bg-white/75 px-2.5 py-2">
-                  <Icons8Icon name="preview" className="size-4.5" />
-                  <span className="text-[11px] font-medium text-[#1F1B16] leading-tight">Live DOCX</span>
-                </div>
-                <div className="flex items-center gap-2 rounded-lg border border-[#E6DFD3] bg-white/75 px-2.5 py-2">
-                  <Icons8Icon name="goal" className="size-4.5" />
-                  <span className="text-[11px] font-medium text-[#1F1B16] leading-tight">OJT Quota</span>
-                </div>
+              <div className="flex items-center justify-between gap-3 text-xs text-[#5E554A] pt-1">
+                <span className="inline-flex items-center gap-1.5">
+                  <Icons8Icon name="ai-sparkles" className="size-4" />
+                  <span>AI Drafting</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <Icons8Icon name="preview" className="size-4" />
+                  <span>Live DOCX</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <Icons8Icon name="goal" className="size-4" />
+                  <span>OJT Quota</span>
+                </span>
               </div>
             </div>
 
@@ -745,8 +743,8 @@ export function AuthForm() {
                             {mode === "signup"
                               ? "Create account"
                               : useEmailCodeSignIn
-                                ? "Send sign-in code"
-                                : "Sign in to workspace"}
+                                ? "Send code"
+                                : "Sign in"}
                           </span>
                           <ArrowRight className="size-4 stroke-[1.5]" />
                         </>
@@ -754,21 +752,9 @@ export function AuthForm() {
                     </Button>
                   </form>
 
-                  <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#F0EAE0] text-xs text-[#5E554A]">
-                    <span>
-                      {mode === "signup" ? "Already have an account?" : "New intern?"}{" "}
-                      <button
-                        type="button"
-                        onClick={() => resetToCredentials(mode === "signup" ? "signin" : "signup")}
-                        className="font-medium text-[#1E40AF] hover:underline cursor-pointer"
-                      >
-                        {mode === "signup" ? "Sign in" : "Create account"}
-                      </button>
-                    </span>
-                    <span className="inline-flex items-center gap-1.5 text-xs text-[#7B7266] shrink-0">
-                      <Icons8Icon name="shield" className="size-4" />
-                      <span className="hidden sm:inline">Protected by Clerk</span>
-                    </span>
+                  <div className="flex items-center justify-center gap-1.5 pt-2 text-xs text-[#7B7266]">
+                    <Icons8Icon name="shield" className="size-4" />
+                    <span>Protected by Clerk Auth</span>
                   </div>
                 </>
               )}

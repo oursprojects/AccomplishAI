@@ -4,8 +4,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
+  ClipboardPaste,
   Loader2,
   RotateCcw,
+  Save,
   X,
 } from "lucide-react";
 import { emptyReport, DAYS, type ReportData } from "@/lib/report-schema";
@@ -381,7 +383,7 @@ export function WorkspaceClient({
           title: snap.title.trim(),
           structuredData: snap.data,
         }),
-      }).catch(() => {});
+      }).catch(() => { });
     };
     const onOnline = () => {
       const snap = latestDraftRef.current;
@@ -402,7 +404,7 @@ export function WorkspaceClient({
             toast.success("Back online — synced pending report edits.");
           }
         })
-        .catch(() => {});
+        .catch(() => { });
     };
 
     window.addEventListener("beforeunload", onBeforeUnload);
@@ -527,13 +529,7 @@ export function WorkspaceClient({
             </Button>
           )}
           <Button type="button" size="sm" onClick={handleSave} disabled={workspaceBusy || !hasChanges}>
-            {hasChanges ? (
-              <span className="inline-flex size-4.5 items-center justify-center rounded bg-white/95">
-                <Icons8Icon name="save" className="size-3.5" />
-              </span>
-            ) : (
-              <AnimatedCheckIcon className="h-3.5 w-3.5" />
-            )}
+            {hasChanges ? <Save className="size-3.5" /> : <AnimatedCheckIcon className="h-3.5 w-3.5" />}
             <span>{saving ? "Saving..." : !hasChanges ? "Saved" : "Save"}</span>
           </Button>
         </div>
@@ -713,9 +709,7 @@ export function WorkspaceClient({
                 {generatingFromNotes ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 ) : (
-                  <span className="inline-flex size-4 items-center justify-center rounded bg-white/95">
-                    <Icons8Icon name="paste" className="size-3.5" />
-                  </span>
+                  <ClipboardPaste className="size-3.5" />
                 )}
                 <span>{generatingFromNotes ? "Filling Report..." : "Fill Report"}</span>
               </Button>

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { saveAs } from "file-saver";
-import { RotateCcw, X, ZoomIn, ZoomOut } from "lucide-react";
+import { Download, RefreshCw, RotateCcw, X, ZoomIn, ZoomOut } from "lucide-react";
 import { Icons8Icon } from "@/components/icons/Icons8Icon";
 import { fetchCachedTemplateBytes, invalidateTemplateCache, warmDocxPreview } from "@/lib/docx/client-cache";
 import { defaultReportFileName, DOCX_MIME, fillTemplate } from "@/lib/docx/fill";
@@ -341,7 +341,7 @@ export function DocxPreviewPanel({ templateId, templateVersion, fields, data, re
 
             <Button type="button" size="sm" variant="outline" onClick={() => void handleCopySummaryText()}>
               {copiedSummary ? <Icons8Icon name="check" className="size-4" /> : <Icons8Icon name="copy" className="size-4" />}
-              <span>{copiedSummary ? "Copied" : "Copy Text"}</span>
+              <span>{copiedSummary ? "Copied" : "Copy"}</span>
             </Button>
 
             <Button
@@ -355,14 +355,12 @@ export function DocxPreviewPanel({ templateId, templateVersion, fields, data, re
               disabled={loadingTemplate}
             >
               <Icons8Icon name="preview" className="size-4" />
-              <span>Preview Modal</span>
+              <span>Expand</span>
             </Button>
 
             <Button type="button" size="sm" onClick={openDownloadPrompt} disabled={loadingTemplate}>
-              <span className="inline-flex size-4.5 items-center justify-center rounded bg-white/95">
-                <Icons8Icon name="download" className="size-3.5" />
-              </span>
-              <span>Download .docx</span>
+              <Download className="size-3.5" />
+              <span>.docx</span>
             </Button>
           </div>
         </div>
@@ -384,9 +382,7 @@ export function DocxPreviewPanel({ templateId, templateVersion, fields, data, re
                 setReloadNonce((n) => n + 1);
               }}
             >
-              <span className="inline-flex size-4.5 items-center justify-center rounded bg-white/95">
-                <Icons8Icon name="refresh" className="size-3.5" />
-              </span>
+              <RefreshCw className="size-3.5" />
               <span>Retry</span>
             </Button>
           </div>
@@ -469,9 +465,8 @@ export function DocxPreviewPanel({ templateId, templateVersion, fields, data, re
               </div>
 
               <Button type="button" size="sm" onClick={openDownloadPrompt}>
-                <Icons8Icon name="download" className="size-3.5" />
-                <span className="hidden sm:inline">Download .docx</span>
-                <span className="sm:hidden">.docx</span>
+                <Download className="size-3.5" />
+                <span>.docx</span>
               </Button>
 
               <Button
@@ -517,9 +512,7 @@ export function DocxPreviewPanel({ templateId, templateVersion, fields, data, re
             <DialogHeader>
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-center gap-2.5">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#EFF4FF] text-[#1D4ED8]">
-                    <Icons8Icon name="download" className="size-4" />
-                  </span>
+                  <Icons8Icon name="download" className="size-6 shrink-0" />
                   <div>
                     <DialogTitle>Download Word Document</DialogTitle>
                     <DialogDescription>Choose a file name before saving your `.docx`.</DialogDescription>
@@ -562,7 +555,7 @@ export function DocxPreviewPanel({ templateId, templateVersion, fields, data, re
                 Cancel
               </Button>
               <Button type="submit">
-                <Icons8Icon name="download" className="size-3.5" />
+                <Download className="size-3.5" />
                 <span>Download</span>
               </Button>
             </DialogFooter>

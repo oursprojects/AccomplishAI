@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { saveAs } from "file-saver";
-import { Loader2, RotateCcw, X, ZoomIn, ZoomOut } from "lucide-react";
+import { Download, Loader2, RotateCcw, X, ZoomIn, ZoomOut } from "lucide-react";
 import { Icons8Icon } from "@/components/icons/Icons8Icon";
 import { fetchCachedTemplateBytes, warmDocxPreview } from "@/lib/docx/client-cache";
 import { defaultReportFileName, DOCX_MIME, fillTemplate } from "@/lib/docx/fill";
@@ -188,11 +188,8 @@ export function QuickDocxPreviewModal({
             </div>
 
             <Button type="button" size="sm" disabled={loading || !filledBytes} onClick={handleDownload}>
-              <span className="inline-flex size-4.5 items-center justify-center rounded bg-white/95">
-                <Icons8Icon name="download" className="size-3.5" />
-              </span>
-              <span className="hidden sm:inline">Download .docx</span>
-              <span className="sm:hidden">.docx</span>
+              <Download className="size-3.5" />
+              <span>.docx</span>
             </Button>
 
             <Button

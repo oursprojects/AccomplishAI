@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2 } from "lucide-react";
+import { Download, Loader2 } from "lucide-react";
 import { Icons8Icon, type Icons8IconName } from "@/components/icons/Icons8Icon";
 import { exportChatFile, type ChatFileSpec, type ExportFileFormat } from "@/lib/chat-file-export";
 
@@ -57,9 +57,7 @@ export function ChatFileExport({ spec }: { spec: ChatFileSpec }) {
     <div className="my-2.5 rounded-xl border border-[#E6DFD3] bg-[#F7F4EE] p-3.5 space-y-2.5">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex items-start gap-2.5 min-w-0">
-          <span className="flex size-9 items-center justify-center rounded-lg border border-[#E6DFD3] bg-white shrink-0">
-            <Icons8Icon name={primary.iconName} className="size-5.5" />
-          </span>
+          <Icons8Icon name={primary.iconName} className="size-7 shrink-0 mt-0.5" />
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5">
               <h4 className="text-xs sm:text-sm font-medium text-[#1F1B16] truncate">{spec.title}</h4>
@@ -96,9 +94,7 @@ export function ChatFileExport({ spec }: { spec: ChatFileSpec }) {
           {downloadingFormat === spec.format ? (
             <Loader2 className="size-3.5 animate-spin" />
           ) : (
-            <span className="inline-flex size-4.5 items-center justify-center rounded bg-white/95">
-              <Icons8Icon name="download" className="size-3.5" />
-            </span>
+            <Download className="size-3.5" />
           )}
           <span>{`Download ${primary.ext.toUpperCase()}`}</span>
         </button>

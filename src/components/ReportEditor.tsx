@@ -2,7 +2,10 @@
 
 import { useState } from "react";
 import {
+  CalendarDays,
+  Check,
   RotateCcw,
+  Save,
   X,
 } from "lucide-react";
 import { Icons8Icon } from "@/components/icons/Icons8Icon";
@@ -197,10 +200,8 @@ export function ReportEditor({
           </h3>
           <div className="flex flex-wrap items-center gap-1.5">
             <Button type="button" size="sm" variant="accent" onClick={() => setCalendarOpen(true)}>
-              <span className="inline-flex size-4 items-center justify-center rounded bg-white/95">
-                <Icons8Icon name="calendar" className="size-3.5" />
-              </span>
-              <span>Week Calendar</span>
+              <CalendarDays className="size-3.5" />
+              <span>Calendar</span>
             </Button>
             <Button type="button" size="sm" variant="secondary" onClick={() => applyWeek(0)}>
               <span>This Week</span>
@@ -344,7 +345,7 @@ export function ReportEditor({
                 title={`Calculate ${workedDaysCount} worked day(s) × ${defaultDailyHours} hrs/day + previous total`}
               >
                 <Icons8Icon name="clock" className="size-3.5" />
-                <span>Auto-calc Hours</span>
+                <span>Auto Hours</span>
               </Button>
             )}
             <Button type="button" size="sm" variant="secondary" onClick={fillNoneReflections}>
@@ -433,14 +434,8 @@ export function ReportEditor({
             </Button>
           )}
           <Button type="button" onClick={onSave} disabled={saving || !hasChanges}>
-            {hasChanges ? (
-              <span className="inline-flex size-4.5 items-center justify-center rounded bg-white/95">
-                <Icons8Icon name="save" className="size-3.5" />
-              </span>
-            ) : (
-              <Icons8Icon name="check" className="size-4" />
-            )}
-            <span>{saving ? "Saving..." : !hasChanges ? "All Changes Saved" : "Save Changes"}</span>
+            {hasChanges ? <Save className="size-4" /> : <Check className="size-4" />}
+            <span>{saving ? "Saving..." : !hasChanges ? "Saved" : "Save"}</span>
           </Button>
         </div>
       </Card>

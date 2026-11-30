@@ -12,6 +12,8 @@ import {
   CopyPlus,
   ExternalLink,
   Loader2,
+  Plus,
+  Trash2,
   X,
 } from "lucide-react";
 import { Icons8Icon } from "@/components/icons/Icons8Icon";
@@ -71,7 +73,7 @@ function OpenLinkContent() {
       ) : (
         <ExternalLink className="h-3.5 w-3.5" />
       )}
-      <span>{pending ? "Opening..." : "Open & Chat"}</span>
+      <span>{pending ? "Opening..." : "Open"}</span>
     </>
   );
 }
@@ -117,7 +119,9 @@ export function HistoryClient({
   const [reports, setReports] = useState<ReportSummary[]>(initialReports);
   const [startDate, setStartDate] = useState<string | null>(initialStartDate);
   const [holidayMondays, setHolidayMondays] = useState<string[]>(initialHolidayMondays);
-  const [calendarOpen, setCalendarOpen] = useState(!initialStartDate);
+  const [calendarOpen, setCalendarOpen] = useState(false);
+  const [weeksBarOpen, setWeeksBarOpen] = useState(false);
+  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
   const [savingAnchor, setSavingAnchor] = useState(false);
 
   const [query, setQuery] = useState("");
@@ -524,8 +528,8 @@ export function HistoryClient({
               onClick={() => void handleExportAllZip()}
               title="Download all saved Weekly Accomplishment Reports bundled in a single .zip"
             >
-              {exportingAll ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Icons8Icon name="archive" className="size-3.5 text-[#1D4ED8]" />}
-              <span>{exportingAll ? "Bundling..." : "Export All (.zip)"}</span>
+              {exportingAll ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Icons8Icon name="archive" className="size-4" />}
+              <span>{exportingAll ? "Bundling..." : "Export .zip"}</span>
             </Button>
           )}
 
@@ -540,158 +544,84 @@ export function HistoryClient({
                 : "Create a brand-new Weekly Report"
             }
           >
-            {creating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Icons8Icon name="add-file" className="size-4" />}
+            {creating ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />}
             <span>
               {isCreatingReport
                 ? "Creating..."
                 : nextWeekPreview
-                  ? `New Week ${nextWeekPreview.weekNumber} Report`
+                  ? `New Week ${nextWeekPreview.weekNumber}`
                   : "New Report"}
             </span>
           </Button>
         </div>
       </div>
 
-      {/* Top Workspace Strip: OJT Progress + Schedule / Quick Next Week */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-        <Card className="lg:col-span-7 p-4 sm:p-5 flex flex-col justify-between gap-3">
-          <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-2 text-xs font-medium text-[#5E554A]">
-              <Icons8Icon name="goal" className="size-4 text-[#7B7266]" />
-              <span>OJT Hours Progress</span>
+      {/* Compact OJT Progress + Collapsible Schedule Bar */}
+      <Card className="p-3.5 sm:px-5 sm:py-3.5 space-y-3">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="flex-1 min-w-0 flex flex-wrap items-center gap-3">
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#1F1B16] shrink-0">
+              <Icons8Icon name="goal" className="size-4.5" />
+              <span className="font-mono tabular-nums">
+                <NumberTicker value={ojtStats.completed} /> / {targetOjtHours}h ({ojtStats.pct}%)
+              </span>
             </span>
-            <span className="text-xs font-mono font-medium text-[#1F1B16] tabular-nums">
-              <NumberTicker value={ojtStats.completed} /> / {targetOjtHours} hrs ({ojtStats.pct}%)
-            </span>
-          </div>
-          <Progress value={ojtStats.pct} className="h-2" />
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#5E554A] tabular-nums">
-            <span>
+            <Progress value={ojtStats.pct} className="h-1.5 flex-1 min-w-[110px] max-w-xs" />
+            <span className="text-xs text-[#5E554A] tabular-nums hidden sm:inline">
               {ojtStats.remaining === 0
-                ? "Target OJT hours reached"
-                : `${ojtStats.remaining} hrs remaining (~${ojtStats.estWeeksLeft} week${ojtStats.estWeeksLeft === 1 ? "" : "s"} left)`}
+                ? "Target reached"
+                : `${ojtStats.remaining}h left · ~${ojtStats.estWeeksLeft} wk${ojtStats.estWeeksLeft === 1 ? "" : "s"}`}
             </span>
-            <Link href="/profile" className="font-medium text-[#1E40AF] hover:underline">
-              Adjust target
-            </Link>
           </div>
-        </Card>
 
-        <Card className="lg:col-span-5 p-4 sm:p-5 flex flex-col justify-between gap-3 bg-[#F7F4EE]">
-          <div className="flex items-start justify-between gap-2.5">
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5 text-xs font-medium text-[#5E554A]">
-                <Icons8Icon name="calendar" className="size-4 text-[#7B7266]" />
-                <span>Internship Calendar (Mon–Fri)</span>
-              </div>
-              <p className="mt-1 text-xs text-[#5E554A] line-clamp-2">
-                {startDate
-                  ? nextWeekPreview
-                    ? `Week 1 started ${normalizeDateToLongFormat(startDate)} · Next up: Week ${nextWeekPreview.weekNumber}`
-                    : `Week 1 started ${normalizeDateToLongFormat(startDate)}`
-                  : "Pick the date your internship began to auto-calculate Week 1, Week 2, and hours"}
-              </p>
-            </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <Link href="/profile" className="text-xs font-medium text-[#1E40AF] hover:underline px-1">
+              Target
+            </Link>
             <Button
               type="button"
               size="sm"
-              variant="outline"
+              variant={calendarOpen ? "secondary" : "outline"}
               onClick={() => setCalendarOpen((v) => !v)}
-              className="shrink-0 bg-white"
             >
+              <Icons8Icon name="calendar" className="size-4" />
+              <span>
+                {calendarOpen
+                  ? "Hide Schedule"
+                  : startDate
+                    ? nextWeekPreview
+                      ? `Schedule · W${nextWeekPreview.weekNumber}`
+                      : "Schedule"
+                    : "Set Start Date"}
+              </span>
               {calendarOpen ? <ChevronUp className="size-3.5" /> : <ChevronDown className="size-3.5" />}
-              <span>{calendarOpen ? "Hide" : "Calendar"}</span>
             </Button>
           </div>
+        </div>
 
-          {nextWeekPreview && (
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#E6DFD3]">
-              <span className="font-mono text-xs text-[#1F1B16] tabular-nums truncate">
-                {nextWeekPreview.fromText} – {nextWeekPreview.toText}
-              </span>
-              <Button
-                type="button"
-                size="sm"
-                variant="secondary"
-                disabled={!canCreateReport || isBusy}
-                onClick={() =>
-                  void handleCreateReport({
-                    weekStartDate: nextWeekPreview.fromText,
-                    weekEndDate: nextWeekPreview.toText,
-                    title: `Week ${nextWeekPreview.weekNumber}`,
-                  })
-                }
-                className="bg-white border border-[#D9D2C5]"
-              >
-                <Icons8Icon name="add-file" className="size-3.5 text-[#1D4ED8]" />
-                <span>Create Week {nextWeekPreview.weekNumber}</span>
-              </Button>
-            </div>
-          )}
-        </Card>
-      </div>
-
-      {/* Expandable Internship Calendar Drawer Card */}
-      {calendarOpen && (
-        <Card className="overflow-hidden">
-          <div className="p-4 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-            <div className="lg:col-span-5 space-y-3">
-              <div>
-                <label className="block text-xs font-medium text-[#5E554A] mb-1">
-                  Week 1 Start Date
-                </label>
-                <div className="flex items-center gap-2">
-                  <Input
-                    type="date"
-                    value={startDate ?? ""}
-                    disabled={isBusy}
-                    onChange={(e) => void saveAnchorDate(e.target.value)}
-                    className="bg-white"
-                  />
-                </div>
-                <p className="mt-1.5 text-xs text-[#5E554A]">
-                  If you began Monday <strong className="font-medium text-[#1F1B16]">November 9</strong>, Week 1 is{" "}
-                  <strong className="font-medium text-[#1F1B16]">Nov 9 – Nov 13</strong> and Week 2 is{" "}
-                  <strong className="font-medium text-[#1F1B16]">Nov 16 – Nov 20</strong>
-                </p>
-              </div>
-
-              {nextWeekPreview && (
-                <div className="rounded-xl border border-[#C7D7FE] bg-[#EFF4FF] p-3 space-y-2">
-                  <p className="text-xs font-medium text-[#1E40AF]">
-                    Next Report: Week {nextWeekPreview.weekNumber}
-                  </p>
-                  <p className="text-xs text-[#1F1B16] tabular-nums">
-                    {nextWeekPreview.fromText} – {nextWeekPreview.toText}
-                  </p>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="accent"
-                    disabled={!canCreateReport || isBusy}
-                    onClick={() =>
-                      void handleCreateReport({
-                        weekStartDate: nextWeekPreview.fromText,
-                        weekEndDate: nextWeekPreview.toText,
-                        title: `Week ${nextWeekPreview.weekNumber}`,
-                      })
-                    }
-                    className="w-full"
-                  >
-                    {isCreatingReport ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <span className="inline-flex size-4.5 items-center justify-center rounded bg-white/95">
-                        <Icons8Icon name="add-file" className="size-3.5" />
-                      </span>
-                    )}
-                    <span>{isCreatingReport ? "Creating..." : `Create Week ${nextWeekPreview.weekNumber} Report`}</span>
-                  </Button>
-                </div>
-              )}
+        {/* Expandable Internship Calendar Drawer */}
+        {calendarOpen && (
+          <div className="pt-3 border-t border-[#E6DFD3] grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+            <div className="lg:col-span-4 space-y-2.5">
+              <label htmlFor="history-start-date" className="block text-xs font-medium text-[#5E554A]">
+                Week 1 Start Date
+              </label>
+              <Input
+                id="history-start-date"
+                type="date"
+                value={startDate ?? ""}
+                disabled={isBusy}
+                onChange={(e) => void saveAnchorDate(e.target.value)}
+                className="bg-[#F7F4EE] focus:bg-white"
+              />
+              <p className="text-xs text-[#5E554A] leading-relaxed">
+                {startDate
+                  ? `Week 1 starts ${normalizeDateToLongFormat(startDate)}. Click any calendar week to open or create its sheet.`
+                  : "Pick your Week 1 Monday to auto-label Week 1, Week 2, and working hours."}
+              </p>
             </div>
 
-            <div className={`lg:col-span-7 rounded-xl border border-[#E6DFD3] bg-white p-3.5 ${isBusy ? "pointer-events-none opacity-60" : ""}`}>
+            <div className={`lg:col-span-8 rounded-xl border border-[#E6DFD3] bg-[#F7F4EE] p-3 ${isBusy ? "pointer-events-none opacity-60" : ""}`}>
               <InternshipCalendar
                 mode={startDate ? "week" : "anchor"}
                 startDateIso={startDate}
@@ -716,21 +646,21 @@ export function HistoryClient({
               />
             </div>
           </div>
-        </Card>
-      )}
+        )}
+      </Card>
 
       {reports.length > 0 && (
-        <Card className="p-3.5 sm:p-4 space-y-3">
-          {/* Top toolbar: Search + Status + Sort */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-            <div className="relative flex-1 min-w-0 sm:max-w-md">
-              <Icons8Icon name="search" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-[#7B7266]" />
+        <div className="space-y-2.5">
+          {/* Compact Search + Filter Strip */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="relative flex-1 min-w-0 sm:max-w-sm">
+              <Icons8Icon name="search" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-4" />
               <Input
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search reports, dates, or notes"
-                className="bg-[#F7F4EE] focus:bg-white pl-10 h-9"
+                placeholder="Search reports or notes"
+                className="bg-white pl-9 h-9"
               />
             </div>
 
@@ -743,7 +673,7 @@ export function HistoryClient({
                     onClick={() => setStatusFilter(st)}
                     className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium capitalize cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 transition-colors ${statusFilter === st
                       ? "border-[#1F1B16] bg-[#1F1B16] text-[#F7F4EE]"
-                      : "border-[#D9D2C5] bg-white text-[#5E554A] hover:bg-[#F3EFE7]"
+                      : "border-[#D9D2C5] bg-white text-[#5E554A] hover:bg-[#EFE9DF]"
                       }`}
                   >
                     {st}
@@ -757,59 +687,64 @@ export function HistoryClient({
                 onChange={(e) => setSortMode(e.target.value as SortMode)}
                 className="h-9 sm:h-8 rounded-lg border border-[#D9D2C5] bg-white px-2.5 text-xs font-medium text-[#1F1B16] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 focus:border-[#1D4ED8] cursor-pointer"
               >
-                <option value="newest">Newest First</option>
-                <option value="oldest">Oldest First</option>
-                <option value="week_asc">By Week Date</option>
+                <option value="newest">Newest</option>
+                <option value="oldest">Oldest</option>
+                <option value="week_asc">By Week</option>
               </select>
+
+              {weekCategories.length > 1 && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={weeksBarOpen || weekFilter !== "all" ? "secondary" : "outline"}
+                  onClick={() => setWeeksBarOpen((v) => !v)}
+                >
+                  <span>{weekFilter === "all" ? "Weeks" : "Week Filter"}</span>
+                  {weeksBarOpen || weekFilter !== "all" ? <ChevronUp className="size-3.5" /> : <ChevronDown className="size-3.5" />}
+                </Button>
+              )}
             </div>
           </div>
 
-          {/* Week filter strip: horizontal scroll on phones, tidy wrap on tablets/desktops */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 sm:flex-wrap sm:overflow-visible pt-2.5 border-t border-[#E6DFD3]">
-            <span className="text-xs font-medium text-[#7B7266] mr-0.5 shrink-0">
-              Week:
-            </span>
-            <button
-              type="button"
-              onClick={() => setWeekFilter("all")}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 transition-colors ${weekFilter === "all"
-                ? "border-[#1D4ED8] bg-[#EEF4FF] text-[#1E40AF]"
-                : "border-[#D9D2C5] bg-white text-[#5E554A] hover:bg-[#F3EFE7]"
-                }`}
-            >
-              <span>All weeks</span>
-              <span className="font-mono text-xs text-[#7B7266] tabular-nums">{reports.length}</span>
-            </button>
-            {weekCategories.map(({ meta, count }) => {
-              const active = weekFilter === meta.key;
-              return (
-                <button
-                  key={meta.key}
-                  type="button"
-                  onClick={() => setWeekFilter(active ? "all" : meta.key)}
-                  title={`${meta.rangeText} (${count} report${count === 1 ? "" : "s"})`}
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 transition-colors ${active
-                    ? "border-[#1D4ED8] bg-[#EEF4FF] text-[#1E40AF]"
-                    : "border-[#D9D2C5] bg-white text-[#5E554A] hover:bg-[#F3EFE7]"
-                    }`}
-                >
-                  <Icons8Icon name="calendar" className="size-3.5 text-[#7B7266]" />
-                  <span>{meta.label}</span>
-                  {meta.mondayIso !== null && (
-                    <span className="font-mono text-xs text-[#14532D] tabular-nums">1/1</span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </Card>
+          {/* Collapsible Week filter strip */}
+          {(weeksBarOpen || weekFilter !== "all") && weekCategories.length > 1 && (
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 sm:flex-wrap sm:overflow-visible">
+              <button
+                type="button"
+                onClick={() => setWeekFilter("all")}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium cursor-pointer transition-colors ${weekFilter === "all"
+                  ? "border-[#1D4ED8] bg-[#EEF4FF] text-[#1E40AF]"
+                  : "border-[#D9D2C5] bg-white text-[#5E554A] hover:bg-[#EFE9DF]"
+                  }`}
+              >
+                <span>All</span>
+                <span className="font-mono text-xs text-[#7B7266] tabular-nums">{reports.length}</span>
+              </button>
+              {weekCategories.map(({ meta }) => {
+                const active = weekFilter === meta.key;
+                return (
+                  <button
+                    key={meta.key}
+                    type="button"
+                    onClick={() => setWeekFilter(active ? "all" : meta.key)}
+                    title={meta.rangeText}
+                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium cursor-pointer transition-colors ${active
+                      ? "border-[#1D4ED8] bg-[#EEF4FF] text-[#1E40AF]"
+                      : "border-[#D9D2C5] bg-white text-[#5E554A] hover:bg-[#EFE9DF]"
+                      }`}
+                  >
+                    <span>{meta.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
       )}
 
       {reports.length === 0 ? (
         <Card className="border-dashed border-[#D9D2C5] p-10 text-center space-y-3">
-          <div className="mx-auto flex size-13 items-center justify-center rounded-xl bg-[#EFE9DF]">
-            <Icons8Icon name="document" className="size-8" />
-          </div>
+          <Icons8Icon name="document" className="mx-auto size-10" />
           <div>
             <p className="text-sm font-medium text-[#1F1B16]">No reports created yet</p>
             <p className="mt-1 text-xs text-[#5E554A]">
@@ -823,14 +758,8 @@ export function HistoryClient({
               disabled={!canCreateReport || isBusy}
               onClick={() => void handleCreateReport()}
             >
-              {isCreatingReport ? (
-                <Loader2 className="size-4 animate-spin" />
-              ) : (
-                <span className="inline-flex size-5 items-center justify-center rounded bg-white/95">
-                  <Icons8Icon name="add-file" className="size-4" />
-                </span>
-              )}
-              <span>{isCreatingReport ? "Creating…" : "Create First Report"}</span>
+              {isCreatingReport ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />}
+              <span>{isCreatingReport ? "Creating…" : "New Report"}</span>
             </Button>
           </div>
         </Card>
@@ -841,36 +770,28 @@ export function HistoryClient({
       ) : (
         <div
           aria-busy={isBusy}
-          className={`space-y-5 transition-opacity ${isCreatingReport ? "pointer-events-none opacity-70" : ""}`}
+          className={`space-y-4 transition-opacity ${isCreatingReport ? "pointer-events-none opacity-70" : ""}`}
         >
           {groupedVisibleReports.map((group) => (
-            <section key={group.meta.key} className="space-y-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E6DFD3] pb-1.5">
-                <div className="flex items-center gap-2">
-                  <Icons8Icon name="calendar" className="size-4 text-[#7B7266]" />
-                  <h2 className="text-xs font-medium text-[#1F1B16]">
+            <section key={group.meta.key} className="space-y-2">
+              <div className="flex items-center justify-between gap-2 px-1">
+                <div className="flex items-center gap-1.5">
+                  <Icons8Icon name="calendar" className="size-4" />
+                  <h2 className="text-xs font-medium text-[#5E554A]">
                     {group.meta.label}
                   </h2>
                 </div>
-                <div className="flex items-center gap-2">
-                  <span className="font-mono text-xs text-[#7B7266] hidden sm:inline tabular-nums">{group.meta.rangeText}</span>
-                  <span
-                    className={`font-mono text-xs tabular-nums ${group.meta.mondayIso ? "text-[#14532D]" : "text-[#6B4E16]"}`}
-                  >
-                    {group.meta.mondayIso
-                      ? `${group.items.length}/1 week`
-                      : `${group.items.length} unscheduled`}
-                  </span>
-                </div>
+                <span className="font-mono text-xs text-[#7B7266] tabular-nums">{group.meta.rangeText}</span>
               </div>
 
-              <div className="space-y-2.5">
+              <div className="space-y-2">
                 {group.items.map((report) => {
                   const d = report.structured_data;
                   const dateFallback = [d.date_from, d.date_to].filter(Boolean).join(" – ") || "Untitled Weekly Report";
                   const displayTitle = report.title.trim() || dateFallback;
                   const wkNum = resolveWeekNumber(startDate, d.date_from ?? "", holidayMondays);
                   const ready = isReportReady(d);
+                  const isDetailsOpen = Boolean(expandedIds[report.id]);
                   const created = new Date(report.created_at).toLocaleDateString(undefined, {
                     year: "numeric",
                     month: "short",
@@ -895,13 +816,14 @@ export function HistoryClient({
                   const nextRange = nextMonIso ? formatWeekRangeFromMondayIso(nextMonIso) : null;
                   const nextExisting = nextMonIso ? reportByMondayIso.get(nextMonIso) : undefined;
                   const nextWkNum = nextRange ? resolveWeekNumber(startDate, nextRange.fromText, holidayMondays) : null;
+                  const hasExtraDetails = Boolean(report.raw_notes || d.intern_name_last_first || d.office);
 
                   return (
                     <Card
                       key={report.id}
-                      className="p-4 sm:p-4.5 space-y-3 hover:border-[#D9CFC0] transition-colors"
+                      className="p-3.5 sm:p-4 space-y-2.5 hover:border-[#D9CFC0] transition-colors"
                     >
-                      {/* Top Header & Metadata */}
+                      {/* Clean Title + Single Summary Line */}
                       <div className="min-w-0 space-y-1.5">
                         {isRenaming ? (
                           <form
@@ -941,7 +863,7 @@ export function HistoryClient({
                             </Button>
                           </form>
                         ) : (
-                          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="flex items-center gap-2 min-w-0">
                               <span
                                 className={`size-1.5 rounded-full shrink-0 ${ready ? "bg-[#16A34A]" : "bg-[#1D4ED8]"}`}
@@ -955,40 +877,56 @@ export function HistoryClient({
                               <button
                                 type="button"
                                 onClick={() => startRename(report)}
-                                className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-[#7B7266] hover:bg-[#EFE9DF] hover:text-[#1F1B16] transition-colors cursor-pointer"
+                                className="inline-flex shrink-0 items-center justify-center rounded-md p-1 text-[#7B7266] hover:bg-[#EFE9DF] hover:text-[#1F1B16] transition-colors cursor-pointer"
                                 title="Rename report"
+                                aria-label="Rename report"
                               >
-                                <Icons8Icon name="edit" className="size-3" />
-                                <span className="sr-only sm:not-sr-only">Rename</span>
+                                <Icons8Icon name="edit" className="size-3.5" />
                               </button>
                             </div>
 
-                            <span className="font-mono text-xs text-[#7B7266] tabular-nums pl-3.5 sm:pl-0 shrink-0">
-                              {wkNum !== null ? `Week ${wkNum} · ` : ""}
-                              {ready ? "Ready" : "Draft"}
-                              {d.office ? ` · ${d.office}` : ""}
-                              {d.hours_this_week
-                                ? ` · ${d.hours_this_week} hrs${d.total_hours_worked ? ` (${d.total_hours_worked} total)` : ""}`
-                                : ""}
-                            </span>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <span className="font-mono text-xs text-[#5E554A] tabular-nums">
+                                {wkNum !== null ? `W${wkNum} · ` : ""}
+                                <span className={ready ? "text-[#14532D] font-medium" : "text-[#6B4E16]"}>
+                                  {ready ? "Ready" : "Draft"}
+                                </span>
+                                {d.hours_this_week ? ` · ${d.hours_this_week}h` : ""}
+                              </span>
+
+                              {hasExtraDetails && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setExpandedIds((prev) => ({ ...prev, [report.id]: !prev[report.id] }))
+                                  }
+                                  className="inline-flex items-center gap-0.5 rounded-md border border-[#E6DFD3] bg-[#F7F4EE] px-2 py-0.5 text-[11px] font-medium text-[#5E554A] hover:bg-[#EFE9DF] cursor-pointer"
+                                >
+                                  <span>{isDetailsOpen ? "Hide" : "Details"}</span>
+                                  {isDetailsOpen ? <ChevronUp className="size-3" /> : <ChevronDown className="size-3" />}
+                                </button>
+                              )}
+                            </div>
                           </div>
                         )}
 
-                        <p className="inline-flex flex-wrap items-center gap-1.5 text-xs text-[#5E554A] pl-3.5">
-                          <Icons8Icon name="calendar" className="size-3.5 text-[#7B7266]" />
-                          <span>Created {created}</span>
-                          {d.intern_name_last_first ? <span>· {d.intern_name_last_first}</span> : null}
-                          {[d.date_from, d.date_to].filter(Boolean).length > 0 ? (
-                            <span>· {[d.date_from, d.date_to].filter(Boolean).join(" – ")}</span>
-                          ) : null}
-                        </p>
-                        {report.raw_notes && (
-                          <p className="text-xs text-[#5E554A] line-clamp-2 pl-3.5">{report.raw_notes}</p>
+                        {isDetailsOpen && (
+                          <div className="rounded-lg bg-[#F7F4EE] border border-[#E6DFD3] px-3 py-2 space-y-1 text-xs text-[#5E554A]">
+                            <p className="flex flex-wrap items-center gap-1.5">
+                              <span>Created {created}</span>
+                              {d.office ? <span>· {d.office}</span> : null}
+                              {d.intern_name_last_first ? <span>· {d.intern_name_last_first}</span> : null}
+                              {d.total_hours_worked ? <span>· {d.total_hours_worked} total hrs</span> : null}
+                            </p>
+                            {report.raw_notes && (
+                              <p className="text-[#1F1B16] line-clamp-3">{report.raw_notes}</p>
+                            )}
+                          </div>
                         )}
                       </div>
 
-                      {/* Responsive Two-Group Action Bar */}
-                      <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-[#E6DFD3]">
+                      {/* Concise Action Bar */}
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#E6DFD3]">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <Link
                             href={`/reports/${report.id}`}
@@ -1005,9 +943,9 @@ export function HistoryClient({
                                 variant="outline"
                                 disabled={isBusy}
                                 onClick={() => setPreviewReport(report)}
-                                title="Preview 1-page Word document without leaving My Reports"
+                                title="Preview Word document"
                               >
-                                <Icons8Icon name="eye" className="size-3.5 text-[#1D4ED8]" />
+                                <Icons8Icon name="eye" className="size-4" />
                                 <span>Preview</span>
                               </Button>
                               <Button
@@ -1016,28 +954,19 @@ export function HistoryClient({
                                 variant="outline"
                                 disabled={isBusy}
                                 onClick={() => void handleQuickDownload(report, displayTitle)}
-                                title="Download filled .docx file directly"
+                                title="Download .docx"
                               >
                                 {downloadingId === report.id ? (
                                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                                 ) : (
-                                  <Icons8Icon name="download" className="size-3.5 text-[#5E554A]" />
+                                  <Icons8Icon name="download" className="size-4" />
                                 )}
-                                <span>{downloadingId === report.id ? "Saving..." : "Download"}</span>
+                                <span>{downloadingId === report.id ? "Saving..." : ".docx"}</span>
                               </Button>
                             </>
                           )}
 
-                          {nextExisting ? (
-                            <Link
-                              href={`/reports/${nextExisting.id}`}
-                              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#D9D2C5] bg-white px-3 text-xs font-medium text-[#5E554A] hover:bg-[#EFE9DF] active:scale-[0.98] transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]"
-                              title="Only 1 report per week — open the existing next week's report"
-                            >
-                              <ExternalLink className="h-3.5 w-3.5 text-[#7B7266]" />
-                              <span>{nextWkNum ? `Open Week ${nextWkNum}` : "Next Week Exists"}</span>
-                            </Link>
-                          ) : (
+                          {!nextExisting && (
                             <Button
                               type="button"
                               size="sm"
@@ -1055,19 +984,19 @@ export function HistoryClient({
                                     : {}),
                                 })
                               }
-                              title="Create next week's report keeping your name and office defaults"
+                              title="Duplicate defaults into next week"
                             >
                               {duplicatingId === report.id ? (
                                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
                               ) : (
-                                <CopyPlus className="h-3.5 w-3.5 text-[#1D4ED8]" />
+                                <CopyPlus className="size-3.5 text-[#1D4ED8]" />
                               )}
                               <span>
                                 {duplicatingId === report.id
                                   ? "Creating..."
                                   : nextWkNum
-                                    ? `Create Week ${nextWkNum}`
-                                    : "Next Week"}
+                                    ? `+ Week ${nextWkNum}`
+                                    : "Duplicate"}
                               </span>
                             </Button>
                           )}
@@ -1076,12 +1005,14 @@ export function HistoryClient({
                         <Button
                           type="button"
                           size="sm"
-                          variant="destructive"
+                          variant="ghost"
                           onClick={() => setConfirmDelete({ id: report.id, title: displayTitle })}
                           disabled={isBusy}
-                          className="ml-auto"
+                          aria-label={`Delete ${displayTitle}`}
+                          title="Delete report"
+                          className="ml-auto text-[#7B7266] hover:text-red-700 hover:bg-red-50"
                         >
-                          <Icons8Icon name="trash" className="size-3.5" />
+                          <Trash2 className="size-3.5" />
                           <span className="hidden sm:inline">{deletingId === report.id ? "Deleting..." : "Delete"}</span>
                         </Button>
                       </div>
@@ -1122,9 +1053,7 @@ export function HistoryClient({
           <DialogHeader>
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-2.5">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-600 border border-red-200">
-                  <Icons8Icon name="trash" className="size-4" />
-                </span>
+                <Icons8Icon name="trash" className="size-6 shrink-0" />
                 <div>
                   <DialogTitle>Delete Weekly Report?</DialogTitle>
                   <DialogDescription>
@@ -1162,8 +1091,8 @@ export function HistoryClient({
               onClick={() => void handleConfirmDelete()}
               className="bg-red-600 text-white border-red-600 hover:bg-red-700"
             >
-              {deletingId ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Icons8Icon name="trash" className="size-3.5" />}
-              <span>{deletingId ? "Deleting..." : "Delete Report"}</span>
+              {deletingId ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}
+              <span>{deletingId ? "Deleting..." : "Delete"}</span>
             </Button>
           </DialogFooter>
         </DialogContent>

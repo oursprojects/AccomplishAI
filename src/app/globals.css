@@ -63,6 +63,19 @@ body {
   animation: blur-fade-in var(--blur-fade-duration, 320ms) var(--ease-archival) var(--blur-fade-delay, 0ms) both;
 }
 
+@keyframes archival-sweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(350%);
+  }
+}
+
+.archival-progress-bar {
+  animation: archival-sweep 1.2s var(--ease-archival) infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,

@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   ExternalLink,
   Loader2,
+  Plus,
 } from "lucide-react";
 import { Icons8Icon } from "@/components/icons/Icons8Icon";
 import { BlurFade } from "@/components/magicui/blur-fade";
@@ -269,15 +270,13 @@ export function DashboardClient({
             {isBusy ? (
               <Loader2 className="size-4 animate-spin" />
             ) : (
-              <span className="inline-flex size-5 items-center justify-center rounded bg-white/95">
-                <Icons8Icon name="add-file" className="size-4" />
-              </span>
+              <Plus className="size-4" />
             )}
             <span>
               {isBusy
                 ? "Creating…"
                 : nextWeekPreview
-                  ? `Create Week ${nextWeekPreview.weekNumber}`
+                  ? `New Week ${nextWeekPreview.weekNumber}`
                   : "New Report"}
             </span>
           </Button>
