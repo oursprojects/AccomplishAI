@@ -65,7 +65,14 @@ function isRateLimitError(err: unknown): boolean {
 function shouldTryNextModel(err: unknown): boolean {
   if (!err || typeof err !== "object" || !("status" in err)) return false;
   const status = (err as { status?: number }).status;
-  return status === 400 || status === 429 || status === 404 || status === 503;
+  return status === 400 || status === 404 || status === 413 || status === 429 || status === 503;
+}
+
+function isPayloadTooLargeError(err: unknown): boolean {
+  return Boolean(
+    (err instanceof Groq.APIError && err.status === 413) ||
+      (err && typeof err === "object" && "status" in err && (err as { status?: number }).status === 413),
+  );
 }
 
 async function acquireConcurrencySlot(): Promise<void> {
@@ -173,6 +180,11 @@ export async function runWithGroqLoadBalancer<T>(opts: {
           const cooldownMs = extractRetryAfterMs(err);
           state.cooldownUntil.set(model, Date.now() + cooldownMs);
           await sleep(180 + Math.floor(Math.random() * 250));
+          continue;
+        }
+        if (isPayloadTooLargeError(err)) {
+          // Deprioritize lower-TPM models briefly when a larger fallback can serve the prompt
+          state.cooldownUntil.set(model, Date.now() + 20_000);
           continue;
         }
         if (shouldTryNextModel(err)) {

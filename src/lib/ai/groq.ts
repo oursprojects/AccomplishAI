@@ -78,6 +78,47 @@ export async function groqJson<T = unknown>(opts: {
 export type GroqMessage = Groq.Chat.Completions.ChatCompletionMessageParam;
 export type GroqTool = Groq.Chat.Completions.ChatCompletionTool;
 
+function messageCharLength(m: GroqMessage): number {
+  const contentLen =
+    typeof m.content === "string"
+      ? m.content.length
+      : Array.isArray(m.content)
+        ? JSON.stringify(m.content).length
+        : 0;
+  const toolLen = "tool_calls" in m && m.tool_calls ? JSON.stringify(m.tool_calls).length : 0;
+  return contentLen + toolLen + 40;
+}
+
+/**
+ * Keeps the leading system prompt plus the newest conversation/tool turns within a safe
+ * character budget so multi-turn chats stay under Groq free-tier 7K–8K ITPM limits.
+ */
+export function trimMessagesToBudget(messages: GroqMessage[], maxChars = 14_000): GroqMessage[] {
+  if (messages.length <= 2) return messages;
+  const systemMsg = messages[0]?.role === "system" ? messages[0] : null;
+  const rest = systemMsg ? messages.slice(1) : messages;
+
+  let used = systemMsg ? messageCharLength(systemMsg) : 0;
+  const keptReversed: GroqMessage[] = [];
+
+  for (let i = rest.length - 1; i >= 0; i--) {
+    const msg = rest[i];
+    const len = messageCharLength(msg);
+    if (keptReversed.length > 0 && used + len > maxChars) {
+      break;
+    }
+    keptReversed.push(msg);
+    used += len;
+  }
+
+  // Never start mid-tool-exchange if an orphaned leading `tool` message remains
+  while (keptReversed.length > 1 && keptReversed[keptReversed.length - 1]?.role === "tool") {
+    keptReversed.pop();
+  }
+
+  return systemMsg ? [systemMsg, ...keptReversed.reverse()] : keptReversed.reverse();
+}
+
 /** Run a chat completion (with optional tool calling) and automatic model fallback. */
 export async function groqChatWithTools(opts: {
   messages: GroqMessage[];
@@ -92,6 +133,7 @@ export async function groqChatWithTools(opts: {
   const models = opts.preferredModel
     ? [opts.preferredModel, ...all.filter((m) => m !== opts.preferredModel)]
     : all;
+  const trimmedMessages = trimMessagesToBudget(opts.messages);
 
   const { result, model } = await runWithGroqLoadBalancer({
     models,
@@ -103,7 +145,7 @@ export async function groqChatWithTools(opts: {
         temperature: opts.temperature ?? 0.2,
         max_completion_tokens: opts.maxTokens ?? 1500,
         ...(supportsReasoningEffort ? { reasoning_effort: opts.reasoningEffort ?? ("low" as const) } : {}),
-        messages: opts.messages,
+        messages: trimmedMessages,
         ...(opts.tools?.length
           ? { tools: opts.tools, tool_choice: opts.toolChoice ?? ("auto" as const) }
           : {}),
@@ -125,6 +167,12 @@ export function groqErrorResponse(err: unknown): { status: number; message: stri
     return { status: 429, message: err.message, retryAfterSeconds: err.retryAfterSeconds };
   }
   if (err instanceof Groq.APIError) {
+    if (err.status === 413) {
+      return {
+        status: 413,
+        message: "This message or attached file is too large for the active AI model's token limit. Try starting a new chat or sending a shorter prompt.",
+      };
+    }
     if (err.status === 429) {
       return {
         status: 429,

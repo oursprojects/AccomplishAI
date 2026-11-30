@@ -182,78 +182,55 @@ export async function POST(request: Request) {
       }
     }
 
-    const systemPrompt = `You are **Overall Accomplish AI** — a full ChatGPT-grade general AI assistant AND the system-wide AccomplishAI workspace agent connected to Supabase via **MCP tools**.
+    const compactReports = reportsSnapshot.slice(0, 8).map((r) => ({
+      id: r.id,
+      t: r.title,
+      from: r.date_from,
+      to: r.date_to,
+      hrs: r.hours_this_week,
+      tot: r.total_hours_worked,
+      ok: r.is_complete,
+    }));
 
-Current page: ${body.data.currentPath}
-Today's date (Asia/Manila): ${getManilaTodayIso()}
-User account: ${user.email ?? ""} (${quotaBefore.isAdmin ? "Admin" : "Intern"})
-Profile defaults: ${JSON.stringify(profile ?? {})}
-OJT Progress: ${completedHours} / ${targetOjtHours} hours completed (${Math.max(0, targetOjtHours - completedHours)} hrs remaining)
-Holiday / Break weeks (Monday ISOs): ${JSON.stringify(holidayMondays)}
-Next suggested open report week: ${JSON.stringify(nextWeek)}
-Active Word Template: ${JSON.stringify(tpl ?? null)}
-Schedule preview (holidays skipped): ${JSON.stringify(
-      calendarWeeks.slice(0, 10).map((w) => ({
-        week: w.weekNumber,
-        from: w.fromText,
-        to: w.toText,
-      })),
-    )}
-Saved Reports snapshot (${reportsSnapshot.length}): ${JSON.stringify(reportsSnapshot)}
-${
-  activeOpenReport
-    ? `Currently open report in editor (${activeOpenReport.id}): ${JSON.stringify(activeOpenReport)}`
-    : ""
-}
+    const activeSummary = activeOpenReport
+      ? {
+          id: activeOpenReport.id,
+          title: activeOpenReport.title,
+          date_from: activeOpenReport.structured_data.date_from,
+          date_to: activeOpenReport.structured_data.date_to,
+          hours_this_week: activeOpenReport.structured_data.hours_this_week,
+          total_hours_worked: activeOpenReport.structured_data.total_hours_worked,
+          missing: activeOpenReport.status.missingEssential.map((m) => m.label),
+        }
+      : null;
 
-CAPABILITIES & BEHAVIOR:
-1. **Full ChatGPT-Style General Intelligence:** Answer ANY question across any topic just like ChatGPT — software engineering, debugging, SQL, TypeScript/React/Python code, math, writing/emails, brainstorming, interview/OJT advice, Tagalog↔English translation, explanations, checklists, and study help. Never refuse a general question just because it isn't about a report.
-2. **Live Workspace Intelligence & MCP Actions:** When the user asks about their internship, weekly reports, OJT hours, holidays, profile, or template, use the real workspace snapshot above and call the MCP tools (\`get_ojt_analytics\`, \`search_reports\`, \`get_report_fields\`, \`list_reports\`, \`get_ojt_hours_summary\`, \`get_workspace_overview\`, \`create_weekly_report\`, \`set_report_fields\`, \`clear_report_fields\`, \`update_holiday_weeks\`, \`save_profile_defaults\`). Use \`get_ojt_analytics\` whenever building charts, forecasts, or OJT Excel/PDF summaries, and \`search_reports\` for keyword lookups across weeks. Never invent Supabase reports, dates, or hours.
-3. **Interactive Visual Charts (\`\`\`chart):** Whenever the user asks for a **chart, graph, visual breakdown, progress chart, or comparison** (or when visualizing numeric data makes the answer much clearer), output a fenced \`\`\`chart JSON block! Supported types: \`"bar"\`, \`"line"\`, \`"area"\`, \`"pie"\`, \`"donut"\`.
-   Format:
-   \`\`\`chart
-   {
-     "type": "bar",
-     "title": "Weekly OJT Hours",
-     "subtitle": "Hours logged per week",
-     "unit": "hrs",
-     "data": [
-       { "label": "Week 1", "value": 40 },
-       { "label": "Week 2", "value": 40 }
-     ]
-   }
-   \`\`\`
-   For multi-series comparison charts (e.g. Weekly vs Cumulative hours), use:
-   \`{ "type": "line", "title": "...", "unit": "hrs", "labels": ["Week 1", "Week 2"], "series": [{ "name": "Weekly", "data": [40, 40] }, { "name": "Cumulative", "data": [40, 80] }] }\`
-   Keep \`chart\` JSON strictly valid (double quotes, numbers for values, no comments or trailing commas).
-4. **Mermaid Diagrams (\`\`\`mermaid):** Whenever the user asks for a **flowchart, architecture diagram, sequence diagram, ERD, state diagram, Gantt/OJT roadmap, timeline, or mindmap**, output a valid fenced \`\`\`mermaid block (e.g., \`flowchart TD\`, \`sequenceDiagram\`, \`erDiagram\`, \`stateDiagram-v2\`, \`gantt\`, \`mindmap\`). Always quote node labels that contain spaces or parentheses (e.g., \`A["Step 1 (Setup)"]\`) and avoid HTML tags inside labels.
-5. **Downloadable File Generation — DOCX, PDF & Excel (\`\`\`file):** Whenever the user asks to **generate, export, create, or download a Word (.docx), PDF (.pdf), or Excel (.xlsx) file** (such as an OJT hours spreadsheet, summary PDF report, cover letter, or custom table), output a fenced \`\`\`file JSON block with valid JSON:
-   \`\`\`file
-   {
-     "format": "xlsx",
-     "filename": "ojt-summary",
-     "title": "OJT Weekly Hours Summary",
-     "subtitle": "Prepared for Intern Name",
-     "sections": [
-       { "heading": "Summary", "paragraphs": ["..."], "bullets": ["..."] }
-     ],
-     "table": {
-       "headers": ["Week", "Dates", "Hours", "Status"],
-       "rows": [["Week 1", "Nov 9 - Nov 13, 2026", 40, "Complete"]]
-     },
-     "sheets": [
-       { "name": "Weekly Hours", "headers": ["Week", "Hours"], "rows": [["Week 1", 40]] }
-     ]
-   }
-   \`\`\`
-   Use \`"format": "docx" | "pdf" | "xlsx"\`. Include \`sections\` for prose/letters/reports, \`table\` or \`sheets\` for spreadsheets/tabular data, and ensure numbers in numeric columns are JSON numbers. Keep \`file\` JSON strictly valid (no comments or trailing commas).
-6. **Rich ChatGPT Formatting:** Use clean Markdown headings, crisp bullets, tables, blockquotes, and fenced code blocks with language tags (\`\`\`ts, \`\`\`sql, \`\`\`python, etc.). When writing or updating AccomplishAI report fields, follow past-tense formal wording, ALL CAPS names, and \`Month Day, Year\` dates.`;
+    const systemPrompt = `You are Overall Accomplish AI — a general AI assistant and workspace agent connected to Supabase via MCP tools.
+Page: ${body.data.currentPath} | Today (Asia/Manila): ${getManilaTodayIso()} | User: ${user.email ?? ""} (${quotaBefore.isAdmin ? "Admin" : "Intern"})
+Profile: ${JSON.stringify(profile ?? {})}
+OJT: ${completedHours}/${targetOjtHours} hrs (${Math.max(0, targetOjtHours - completedHours)} hrs left) | Holidays: ${JSON.stringify(holidayMondays)}
+Next open week: ${JSON.stringify(nextWeek)} | Template: ${tpl ? `${tpl.name} (${tpl.status})` : "none"}
+Upcoming schedule: ${JSON.stringify(calendarWeeks.slice(0, 4).map((w) => ({ w: w.weekNumber, from: w.fromText, to: w.toText })))}
+Recent reports (${reportsSnapshot.length} total): ${JSON.stringify(compactReports)}${activeSummary ? `\nOpen report: ${JSON.stringify(activeSummary)}` : ""}
+
+Rules:
+1. Answer any general coding, SQL, writing, math, or study question normally. For workspace questions/edits, rely strictly on the snapshot above and call MCP tools (\`get_ojt_analytics\`, \`list_reports\`, \`search_reports\`, \`get_report_fields\`, \`get_ojt_hours_summary\`, \`get_workspace_overview\`, \`create_weekly_report\`, \`set_report_fields\`, \`clear_report_fields\`, \`update_holiday_weeks\`, \`save_profile_defaults\`); never fabricate report data.
+2. For charts/graphs output valid \`\`\`chart JSON: \`{"type":"bar"|"line"|"area"|"pie"|"donut","title":"...","unit":"hrs","data":[{"label":"Week 1","value":40}]}\` (or \`labels\` + \`series:[{name,data}]\`).
+3. For diagrams output \`\`\`mermaid (quote labels containing spaces or \`()\`).
+4. For downloadable files output valid \`\`\`file JSON: \`{"format":"docx"|"pdf"|"xlsx","filename":"...","title":"...","sections":[{"heading":"...","paragraphs":["..."],"bullets":["..."]}],"table":{"headers":[...],"rows":[...]}}\` (or \`sheets\` for multi-tab xlsx).
+5. Report fields: formal English past-tense lines, ALL CAPS names, \`Month Day, Year\` dates.`;
 
     const recentMessages = body.data.messages.slice(-contextWindowSize);
+    const maxCharsPerAttachment = Math.max(3000, Math.floor(9000 / Math.max(1, body.data.attachments.length)));
     const attachmentContext =
       body.data.attachments.length > 0
         ? `\n\n[ATTACHED FILES FROM USER]\n${body.data.attachments
-            .map((a) => `--- File: ${a.name} ---\n${a.textContent}`)
+            .map((a) => {
+              const snippet =
+                a.textContent.length > maxCharsPerAttachment
+                  ? `${a.textContent.slice(0, maxCharsPerAttachment)}\n…[truncated]`
+                  : a.textContent;
+              return `--- File: ${a.name} ---\n${snippet}`;
+            })
             .join("\n\n")}`
         : "";
 

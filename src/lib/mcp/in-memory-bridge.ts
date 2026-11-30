@@ -20,6 +20,39 @@ const TOOL_ALIASES: Record<string, string> = {
 };
 
 /**
+ * Simplifies verbose Zod-generated JSON Schemas for Groq function calling (flattening nested
+ * union `anyOf` props into concise string fields) while McpServer continues full Zod validation.
+ */
+function compactSchemaForGroq(rawSchema: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(rawSchema)) {
+    if (k === "$schema" || k === "additionalProperties") continue;
+    if (k === "properties" && v && typeof v === "object" && !Array.isArray(v)) {
+      const nextProps: Record<string, unknown> = {};
+      for (const [propKey, propVal] of Object.entries(v as Record<string, unknown>)) {
+        if (propVal && typeof propVal === "object" && !Array.isArray(propVal)) {
+          const propObj = propVal as Record<string, unknown>;
+          if (Array.isArray(propObj.anyOf)) {
+            nextProps[propKey] = {
+              type: "string",
+              ...(typeof propObj.description === "string" ? { description: propObj.description } : {}),
+            };
+            continue;
+          }
+          nextProps[propKey] = compactSchemaForGroq(propObj);
+        } else {
+          nextProps[propKey] = propVal;
+        }
+      }
+      out[k] = nextProps;
+      continue;
+    }
+    out[k] = v;
+  }
+  return out;
+}
+
+/**
  * Opens an authenticated, in-process MCP Client <-> Server session over InMemoryTransport.
  * Allows Groq chat completions to discover tools via MCP `listTools()` and invoke
  * Supabase-backed operations via MCP `callTool()`.
@@ -39,13 +72,12 @@ export async function openAccomplishMcpSession(
   const { tools } = await client.listTools();
   const groqTools: GroqTool[] = tools.map((t) => {
     const rawSchema = (t.inputSchema ?? { type: "object", properties: {} }) as Record<string, unknown>;
-    const cleanSchema = Object.fromEntries(Object.entries(rawSchema).filter(([k]) => k !== "$schema"));
     return {
       type: "function",
       function: {
         name: t.name,
         description: t.description ?? t.title ?? t.name,
-        parameters: cleanSchema,
+        parameters: compactSchemaForGroq(rawSchema),
       },
     };
   });

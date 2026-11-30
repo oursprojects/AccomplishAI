@@ -146,13 +146,7 @@ const lenientOptionalReportId = z.union([z.string(), z.null()]).optional();
 const setReportFieldShape = Object.fromEntries(
   REPORT_KEYS.map((k) => [
     k,
-    lenientOptionalFieldValue
-      .optional()
-      .describe(
-        REPORT_FIELD_META[k].kind === "list"
-          ? `${REPORT_FIELD_META[k].description}. Strictly accomplished tasks only (no arrival/departure times), past-tense formal lines separated by \\n, max 12 words per line, NO bullet characters.`
-          : REPORT_FIELD_META[k].description,
-      ),
+    lenientOptionalFieldValue.optional().describe(REPORT_FIELD_META[k].label),
   ]),
 ) as Record<ReportKey, z.ZodOptional<typeof lenientOptionalFieldValue>>;
 
@@ -400,7 +394,7 @@ export function createAccomplishMcpServer(ctx: AccomplishMcpSessionState): McpSe
     {
       title: "Update Report Fields",
       description:
-        "Update one or more fields on a Weekly Accomplishment Report. Pass ONLY fields being set with non-empty values. Use exact 'Month Day, Year' format for date_from/date_to and ALL CAPS for names.",
+        "Update fields on a Weekly Accomplishment Report. Pass only changed non-empty fields: list fields as \\n-separated formal past-tense task lines (max 12 words/line, no bullets or arrival/departure times), dates as 'Month Day, Year', names in ALL CAPS.",
       inputSchema: {
         ...setReportFieldShape,
         report_id: lenientOptionalReportId.describe(
