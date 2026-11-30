@@ -2,20 +2,16 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
-  Copy,
-  Database,
   Eraser,
-  Eye,
   Loader2,
   Square,
-  Undo2,
 } from "lucide-react";
+import { Icons8Icon } from "@/components/icons/Icons8Icon";
 import type { QuotaStatus } from "@/lib/admin";
 import { getReportThinkingPhrases } from "@/lib/ai/thinking-status";
 import { parseJsonResponse } from "@/lib/client-json";
 import { DAYS, type ReportData, type ReportKey } from "@/lib/report-schema";
-import { ReportPenIcon } from "@/components/icons/AccomplishIcons";
-import { AnimatedCheckIcon, AnimatedSendIcon } from "@/components/icons/AnimatedIcons";
+import { AnimatedCheckIcon } from "@/components/icons/AnimatedIcons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -268,8 +264,8 @@ export function ReportChat({
       {/* Header */}
       <div className="border-b border-[#E6DFD3] px-4 py-3 flex flex-wrap items-center justify-between gap-2 bg-[#EFE9DF]">
         <div className="flex items-center gap-2.5 min-w-0">
-          <span className="flex size-8 items-center justify-center rounded-lg border border-[#E6DFD3] bg-white text-[#1F1B16] shrink-0">
-            <ReportPenIcon className="size-4" />
+          <span className="flex size-8 items-center justify-center rounded-lg border border-[#E6DFD3] bg-white shrink-0">
+            <Icons8Icon name="bot" className="size-5" />
           </span>
           <div className="min-w-0">
             <h2 className="text-sm font-medium text-[#1F1B16] leading-tight">Report Assistant</h2>
@@ -286,7 +282,7 @@ export function ReportChat({
             title="AI reads & updates your database via AccomplishAI MCP (/api/mcp)"
             className="inline-flex items-center gap-1 font-mono text-xs text-[#7B7266]"
           >
-            <Database className="size-3.5" />
+            <Icons8Icon name="database" className="size-4" />
             <span>MCP</span>
           </span>
           <span
@@ -305,7 +301,7 @@ export function ReportChat({
               disabled={sending}
               title="Undo last change made to the report"
             >
-              <Undo2 className="size-3.5 text-[#5E554A]" />
+              <Icons8Icon name="undo" className="size-4" />
               <span>Undo</span>
             </Button>
           )}
@@ -359,7 +355,7 @@ export function ReportChat({
                     className="inline-flex items-center gap-1 rounded-md border border-[#E6DFD3] bg-white px-2 py-0.5 font-mono text-xs text-[#5E554A]"
                     title="Executed over AccomplishAI's MCP server"
                   >
-                    <Database className="size-3 text-[#7B7266]" />
+                    <Icons8Icon name="database" className="size-3.5" />
                     <span>{toolName}</span>
                   </span>
                 ))}
@@ -370,7 +366,7 @@ export function ReportChat({
                     className="inline-flex items-center gap-1 rounded-md border border-[#D9D2C5] bg-white px-2 py-0.5 text-xs font-medium text-[#5E554A] hover:bg-[#EFE9DF] hover:text-[#1F1B16] transition-colors cursor-pointer"
                     title="Copy reply"
                   >
-                    {copiedId === m.id ? <AnimatedCheckIcon className="size-3 text-[#16A34A]" /> : <Copy className="size-3" />}
+                    {copiedId === m.id ? <Icons8Icon name="check" className="size-3.5" /> : <Icons8Icon name="copy" className="size-3.5" />}
                     <span>{copiedId === m.id ? "Copied" : "Copy"}</span>
                   </button>
                 )}
@@ -380,7 +376,7 @@ export function ReportChat({
                     onClick={onOpenPreview}
                     className="xl:hidden inline-flex items-center gap-1 rounded-md bg-[#1F1B16] px-2.5 py-0.5 text-xs font-medium text-[#F7F4EE] cursor-pointer"
                   >
-                    <Eye className="size-3" />
+                    <Icons8Icon name="eye" className="size-3.5" />
                     <span>View Preview</span>
                   </button>
                 )}
@@ -468,7 +464,7 @@ export function ReportChat({
               title="View document preview"
               aria-label="View document preview"
             >
-              <Eye className="size-3.5" />
+              <Icons8Icon name="eye" className="size-4" />
             </Button>
             {sending ? (
               <Button type="button" size="sm" variant="destructive" onClick={handleStop} className="h-9 sm:h-8 px-3">
@@ -483,7 +479,9 @@ export function ReportChat({
                 disabled={composerDisabled || !input.trim()}
                 className="h-9 sm:h-8 px-3"
               >
-                <AnimatedSendIcon className="size-3.5" />
+                <span className="inline-flex size-4 items-center justify-center rounded bg-white/95">
+                  <Icons8Icon name="send" className="size-3" />
+                </span>
                 <span>Send</span>
               </Button>
             )}

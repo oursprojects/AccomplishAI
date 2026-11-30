@@ -4,38 +4,19 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  BarChart3,
-  Copy,
-  Database,
-  Download,
   ExternalLink,
   FileCode2,
-  FileSpreadsheet,
-  FileText,
-  FileType2,
-  GitBranch,
-  History,
   Loader2,
   Maximize2,
   Minimize2,
-  Paperclip,
-  Pencil,
-  Plus,
-  Search,
   Slash,
   Square,
   Trash2,
-  TrendingUp,
   X,
 } from "lucide-react";
-import {
-  AnimatedCheckIcon,
-  AnimatedRefreshIcon,
-  AnimatedSendIcon,
-} from "@/components/icons/AnimatedIcons";
 import type { QuotaStatus } from "@/lib/admin";
 import { getGlobalThinkingPhrases } from "@/lib/ai/thinking-status";
-import { Icons8Icon } from "@/components/icons/Icons8Icon";
+import { Icons8Icon, type Icons8IconName } from "@/components/icons/Icons8Icon";
 import { exportChatFile } from "@/lib/chat-file-export";
 import {
   ACCEPTED_CHAT_FILE_EXTENSIONS,
@@ -80,57 +61,63 @@ const STARTER_PROMPTS = [
   "Explain REST vs GraphQL with code examples",
 ] as const;
 
-const SLASH_COMMANDS = [
+const SLASH_COMMANDS: ReadonlyArray<{
+  cmd: string;
+  label: string;
+  desc: string;
+  template: string;
+  iconName: Icons8IconName;
+}> = [
   {
     cmd: "/analytics",
     label: "OJT Analytics & Forecast",
     desc: "Compute pace, projected finish date & progress chart",
     template: "Analyze my OJT analytics, projected completion date, and chart my weekly & cumulative hours.",
-    Icon: TrendingUp,
+    iconName: "analytics",
   },
   {
     cmd: "/chart",
     label: "Interactive Chart",
     desc: "Generate a Bar, Line, or Pie chart",
     template: "Create an interactive bar/line chart of ",
-    Icon: BarChart3,
+    iconName: "chart",
   },
   {
     cmd: "/mermaid",
     label: "Mermaid Diagram",
     desc: "Flowchart, Sequence, ERD, Timeline, or Mindmap",
     template: "Create a Mermaid diagram for ",
-    Icon: GitBranch,
+    iconName: "flowchart",
   },
   {
     cmd: "/excel",
     label: "Excel Workbook (.xlsx)",
     desc: "Export tables or OJT hours into Excel",
     template: "Generate a downloadable Excel (.xlsx) workbook of ",
-    Icon: FileSpreadsheet,
+    iconName: "excel",
   },
   {
     cmd: "/pdf",
     label: "PDF Document (.pdf)",
     desc: "Generate a formatted PDF summary or report",
     template: "Generate a downloadable PDF report of ",
-    Icon: FileType2,
+    iconName: "pdf",
   },
   {
     cmd: "/docx",
     label: "Word Document (.docx)",
     desc: "Generate a formatted .docx document or letter",
     template: "Generate a downloadable Word (.docx) document for ",
-    Icon: FileText,
+    iconName: "document",
   },
   {
     cmd: "/search",
     label: "Search All Reports",
     desc: "Find keywords, trainings, or problems across weeks",
     template: "Search across all my saved weekly reports for ",
-    Icon: Search,
+    iconName: "search",
   },
-] as const;
+];
 
 const INITIAL_WELCOME: GlobalChatTurn = {
   id: "global-welcome",
@@ -577,8 +564,8 @@ export function GlobalAssistantDrawer({
         {/* Header */}
         <div className="flex items-center justify-between gap-2 border-b border-[#E6DFD3] bg-white px-4 py-3 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
-            <span className="flex size-9 items-center justify-center rounded-lg bg-[#EFE9DF] border border-[#E6DFD3] text-[#1F1B16] shrink-0">
-              <Icons8Icon name="bot" className="size-4.5" />
+            <span className="flex size-9 items-center justify-center rounded-lg bg-[#EFE9DF] border border-[#E6DFD3] shrink-0">
+              <Icons8Icon name="clawd" className="size-5.5" />
             </span>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
@@ -602,7 +589,9 @@ export function GlobalAssistantDrawer({
               }}
               title="Saved chat history"
             >
-              <History className="size-3.5" />
+              <span className={historyOpen ? "inline-flex size-4.5 items-center justify-center rounded bg-white/95" : "inline-flex"}>
+                <Icons8Icon name="history" className="size-4" />
+              </span>
               <span className="hidden sm:inline text-xs tabular-nums">{threads.length}</span>
             </Button>
 
@@ -614,7 +603,7 @@ export function GlobalAssistantDrawer({
               onClick={handleNewChat}
               title="Start new chat thread"
             >
-              <Plus className="size-3.5 text-[#1D4ED8]" />
+              <Icons8Icon name="add-file" className="size-4" />
               <span className="hidden sm:inline text-xs">New</span>
             </Button>
 
@@ -631,7 +620,7 @@ export function GlobalAssistantDrawer({
                   title="Export conversation"
                   aria-label="Export conversation"
                 >
-                  <Download className="size-4" />
+                  <Icons8Icon name="download" className="size-4" />
                 </Button>
                 {exportMenuOpen && (
                   <div className="absolute right-0 top-10 z-30 w-44 rounded-lg border border-[#E6DFD3] bg-white p-1 shadow-lg text-xs">
@@ -640,7 +629,7 @@ export function GlobalAssistantDrawer({
                       onClick={() => void handleExportThread("pdf")}
                       className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-[#EFE9DF] cursor-pointer"
                     >
-                      <FileType2 className="size-3.5 text-red-600" />
+                      <Icons8Icon name="pdf" className="size-4" />
                       <span>Export PDF</span>
                     </button>
                     <button
@@ -648,7 +637,7 @@ export function GlobalAssistantDrawer({
                       onClick={() => void handleExportThread("docx")}
                       className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-[#EFE9DF] cursor-pointer"
                     >
-                      <FileText className="size-3.5 text-[#1D4ED8]" />
+                      <Icons8Icon name="document" className="size-4" />
                       <span>Export Word (.docx)</span>
                     </button>
                     <button
@@ -762,7 +751,7 @@ export function GlobalAssistantDrawer({
                   onClick={() => void submitPrompt(q)}
                   className="inline-flex items-center gap-1 rounded-md border border-[#D9D2C5] bg-white px-2.5 py-1 text-xs font-medium text-[#5E554A] hover:bg-[#EFF4FF] hover:border-[#C7D7FE] hover:text-[#1D4ED8] transition-colors duration-150 cursor-pointer disabled:opacity-50"
                 >
-                  {q.includes("chart") && <BarChart3 className="size-3 text-[#1D4ED8]" />}
+                  {q.includes("chart") && <Icons8Icon name="chart" className="size-3.5" />}
                   <span>{q}</span>
                 </button>
               ))}
@@ -816,7 +805,9 @@ export function GlobalAssistantDrawer({
                               key={aIdx}
                               className="inline-flex items-center gap-1 rounded bg-white/15 px-2 py-0.5 text-[11px] font-medium text-[#F7F4EE]"
                             >
-                              <Paperclip className="size-2.5" />
+                              <span className="inline-flex size-3.5 items-center justify-center rounded bg-white/95">
+                                <Icons8Icon name="attach" className="size-3" />
+                              </span>
                               <span>{att.name}</span>
                               <span className="opacity-70">({formatFileSize(att.sizeBytes)})</span>
                             </span>
@@ -838,7 +829,7 @@ export function GlobalAssistantDrawer({
                   }}
                   className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-[#7B7266] hover:text-[#1F1B16] opacity-75 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity duration-150 cursor-pointer"
                 >
-                  <Pencil className="size-2.5" />
+                  <Icons8Icon name="pencil" className="size-3" />
                   <span>Edit</span>
                 </button>
               )}
@@ -847,13 +838,13 @@ export function GlobalAssistantDrawer({
                 <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                   {m.toolActions?.map((act, idx) => (
                     <Badge key={idx} variant="success" className="font-medium">
-                      <AnimatedCheckIcon className="size-3" />
+                      <Icons8Icon name="check" className="size-3.5" />
                       {act}
                     </Badge>
                   ))}
                   {m.mcpToolsUsed?.map((tool) => (
                     <Badge key={tool} variant="outline" className="font-mono text-[11px] gap-1">
-                      <Database className="size-2.5 text-[#1D4ED8]" />
+                      <Icons8Icon name="database" className="size-3" />
                       <span>{`MCP: ${tool}`}</span>
                     </Badge>
                   ))}
@@ -875,9 +866,9 @@ export function GlobalAssistantDrawer({
                         className="inline-flex items-center gap-1 rounded-md border border-[#D9D2C5] bg-white px-2 py-0.5 text-[11px] font-medium text-[#5E554A] hover:bg-[#EFE9DF] cursor-pointer"
                       >
                         {copiedId === m.id ? (
-                          <AnimatedCheckIcon className="size-3 text-emerald-600" />
+                          <Icons8Icon name="check" className="size-3.5" />
                         ) : (
-                          <Copy className="size-3" />
+                          <Icons8Icon name="copy" className="size-3.5" />
                         )}
                         <span>{copiedId === m.id ? "Copied" : "Copy"}</span>
                       </button>
@@ -890,7 +881,7 @@ export function GlobalAssistantDrawer({
                       onClick={() => void handleRegenerate()}
                       className="inline-flex items-center gap-1 rounded-md border border-[#D9D2C5] bg-white px-2 py-0.5 text-[11px] font-medium text-[#5E554A] hover:bg-[#EFE9DF] cursor-pointer disabled:opacity-50"
                     >
-                      <AnimatedRefreshIcon className="size-3" />
+                      <Icons8Icon name="refresh" className="size-3.5" />
                       <span>Regenerate</span>
                     </button>
                   )}
@@ -921,7 +912,7 @@ export function GlobalAssistantDrawer({
                 onClick={() => void runChatTurn(messages)}
                 className="inline-flex items-center gap-1 rounded-md border border-red-300 bg-white px-2 py-0.5 text-[11px] font-medium text-red-700 hover:bg-red-100 shrink-0 cursor-pointer"
               >
-                <AnimatedRefreshIcon className="size-3" />
+                <Icons8Icon name="refresh" className="size-3.5" />
                 <span>Retry</span>
               </button>
             )}
@@ -942,9 +933,7 @@ export function GlobalAssistantDrawer({
               <p className="px-2.5 py-1 text-[11px] font-medium text-[#7B7266]">
                 Quick Commands
               </p>
-              {filteredCommands.map((item) => {
-                const Icon = item.Icon;
-                return (
+              {filteredCommands.map((item) => (
                   <button
                     key={item.cmd}
                     type="button"
@@ -954,8 +943,8 @@ export function GlobalAssistantDrawer({
                     }}
                     className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left hover:bg-[#EFF4FF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 transition-colors cursor-pointer"
                   >
-                    <span className="flex size-7 items-center justify-center rounded-md bg-[#F7F4EE] border border-[#E6DFD3] text-[#1D4ED8] shrink-0">
-                      <Icon className="size-3.5" />
+                    <span className="flex size-7 items-center justify-center rounded-md bg-[#F7F4EE] border border-[#E6DFD3] shrink-0">
+                      <Icons8Icon name={item.iconName} className="size-4.5" />
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
@@ -965,8 +954,7 @@ export function GlobalAssistantDrawer({
                       <p className="text-[11px] text-[#7B7266] truncate">{item.desc}</p>
                     </div>
                   </button>
-                );
-              })}
+              ))}
             </div>
           )}
 
@@ -978,7 +966,7 @@ export function GlobalAssistantDrawer({
                   key={att.id}
                   className="inline-flex items-center gap-1.5 rounded-md border border-[#D9D2C5] bg-[#F7F4EE] px-2.5 py-1 text-[11px] font-medium text-[#1F1B16]"
                 >
-                  <Paperclip className="size-3 text-[#1D4ED8]" />
+                  <Icons8Icon name="attach" className="size-3.5" />
                   <span className="max-w-36 truncate">{att.name}</span>
                   <span className="text-[10px] text-[#7B7266] tabular-nums">{formatFileSize(att.sizeBytes)}</span>
                   <button
@@ -1042,7 +1030,7 @@ export function GlobalAssistantDrawer({
                 aria-label="Attach file"
                 className="inline-flex size-9 sm:size-8 items-center justify-center rounded-md border border-[#D9D2C5] bg-white text-[#5E554A] hover:bg-[#EFE9DF] hover:text-[#1F1B16] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 transition-colors cursor-pointer disabled:opacity-50"
               >
-                <Paperclip className="size-3.5" />
+                <Icons8Icon name="attach" className="size-4" />
               </button>
               <button
                 type="button"
@@ -1070,7 +1058,9 @@ export function GlobalAssistantDrawer({
                   disabled={blocked || (!input.trim() && attachments.length === 0)}
                   className="h-9 sm:h-8 px-3"
                 >
-                  <AnimatedSendIcon className="size-3.5" />
+                  <span className="inline-flex size-4 items-center justify-center rounded bg-white/95">
+                    <Icons8Icon name="send" className="size-3" />
+                  </span>
                   <span>Ask</span>
                 </Button>
               )}

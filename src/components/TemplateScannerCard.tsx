@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, ChevronUp, RotateCcw, Type } from "lucide-react";
+import { ChevronDown, ChevronUp } from "lucide-react";
+import { Icons8Icon } from "@/components/icons/Icons8Icon";
 import {
   DEFAULT_TEMPLATE_TEXTS,
   resolveTemplateTexts,
@@ -241,7 +242,7 @@ export function TemplateScannerCard({ initialReview, onConfirmed }: TemplateScan
                 onClick={() => setTextsExpanded((v) => !v)}
                 className="flex items-center gap-2 text-left cursor-pointer"
               >
-                <Type className="size-4 stroke-[1.5] text-[#5E554A]" />
+                <Icons8Icon name="edit" className="size-4.5" />
                 <div>
                   <h3 className="text-sm font-medium text-[#1F1B16]">Edit Template Texts</h3>
                   <p className="text-xs text-[#5E554A]">
@@ -261,7 +262,7 @@ export function TemplateScannerCard({ initialReview, onConfirmed }: TemplateScan
                 disabled={isBusy}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-[#D9D2C5] bg-white px-2.5 py-1.5 text-xs font-medium text-[#1F1B16] hover:bg-[#F3EFE7] cursor-pointer disabled:opacity-50"
               >
-                <RotateCcw className="size-3.5 text-[#5E554A]" />
+                <Icons8Icon name="refresh" className="size-4" />
                 <span>Reset Defaults</span>
               </button>
             </div>

@@ -1,50 +1,72 @@
+/* eslint-disable @next/next/no-img-element */
 import { cn } from "@/lib/utils";
 
 export type Icons8IconName =
   | "document"
   | "analytics"
+  | "chart"
+  | "pie-chart"
+  | "flowchart"
   | "template"
   | "user"
+  | "profile"
   | "shield"
   | "logout"
   | "bot"
+  | "ai-sparkles"
+  | "clawd"
   | "chat"
   | "download"
   | "eye"
+  | "preview"
+  | "pdf"
+  | "excel"
   | "add-file"
   | "search"
   | "archive"
+  | "folder"
   | "calendar"
   | "edit"
+  | "pencil"
+  | "sign"
   | "trash"
   | "clock"
-  | "goal";
+  | "goal"
+  | "copy"
+  | "undo"
+  | "save"
+  | "refresh"
+  | "paste"
+  | "attach"
+  | "settings"
+  | "key"
+  | "warning"
+  | "check"
+  | "approval"
+  | "history"
+  | "users"
+  | "database"
+  | "send"
+  | "facebook"
+  | "mail"
+  | "lock";
 
 interface Icons8IconProps {
   name: Icons8IconName;
   className?: string;
 }
 
-/**
- * Renders Icons8 Fluent Systems Regular assets masked via CSS `currentColor`
- * so every icon inherits exact ink, accent, and dark/light contrast tokens.
- */
+/** Renders a locally cached Icons8 Claude Hand Drawn PNG icon at crisp 2x resolution. */
 export function Icons8Icon({ name, className = "size-4" }: Icons8IconProps) {
-  const maskUrl = `url("/icons/icons8/${name}.png")`;
   return (
-    <span
+    <img
+      src={`/icons/icons8/${name}.png`}
+      alt=""
       aria-hidden="true"
-      className={cn("inline-block shrink-0 bg-current align-middle select-none", className)}
-      style={{
-        WebkitMaskImage: maskUrl,
-        maskImage: maskUrl,
-        WebkitMaskRepeat: "no-repeat",
-        maskRepeat: "no-repeat",
-        WebkitMaskPosition: "center",
-        maskPosition: "center",
-        WebkitMaskSize: "contain",
-        maskSize: "contain",
-      }}
+      width={50}
+      height={50}
+      draggable={false}
+      className={cn("inline-block shrink-0 object-contain align-middle select-none pointer-events-none", className)}
     />
   );
 }

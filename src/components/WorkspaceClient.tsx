@@ -4,11 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
-  ClipboardPaste,
   Loader2,
   RotateCcw,
-  Save,
-  Undo2,
   X,
 } from "lucide-react";
 import { emptyReport, DAYS, type ReportData } from "@/lib/report-schema";
@@ -17,7 +14,6 @@ import { parseHoursNumber } from "@/lib/internship-calendar";
 import type { Profile } from "@/lib/supabase/database.types";
 import type { TemplateReview } from "@/lib/templates/pipeline";
 import type { QuotaStatus } from "@/lib/admin";
-import { AccomplishCheckIcon } from "@/components/icons/AccomplishIcons";
 import { AnimatedCheckIcon } from "@/components/icons/AnimatedIcons";
 import { Icons8Icon } from "@/components/icons/Icons8Icon";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -515,12 +511,12 @@ export function WorkspaceClient({
             onClick={() => setQuickNotesOpen(true)}
             title="Paste a whole week of raw notes and fill the report in 1 prompt"
           >
-            <ClipboardPaste className="h-3.5 w-3.5 text-[#1D4ED8]" />
+            <Icons8Icon name="paste" className="size-4" />
             <span>Paste Notes</span>
           </Button>
           {undoStack.length > 0 && (
             <Button type="button" size="sm" variant="outline" onClick={handleUndo} disabled={workspaceBusy}>
-              <Undo2 className="h-3.5 w-3.5 text-[#1D4ED8]" />
+              <Icons8Icon name="undo" className="size-4" />
               <span>Undo</span>
             </Button>
           )}
@@ -531,7 +527,13 @@ export function WorkspaceClient({
             </Button>
           )}
           <Button type="button" size="sm" onClick={handleSave} disabled={workspaceBusy || !hasChanges}>
-            {hasChanges ? <Save className="h-3.5 w-3.5" /> : <AnimatedCheckIcon className="h-3.5 w-3.5" />}
+            {hasChanges ? (
+              <span className="inline-flex size-4.5 items-center justify-center rounded bg-white/95">
+                <Icons8Icon name="save" className="size-3.5" />
+              </span>
+            ) : (
+              <AnimatedCheckIcon className="h-3.5 w-3.5" />
+            )}
             <span>{saving ? "Saving..." : !hasChanges ? "Saved" : "Save"}</span>
           </Button>
         </div>
@@ -540,7 +542,7 @@ export function WorkspaceClient({
       {review.template.status === "pending_review" && (
         <Alert variant="accent" className="flex-wrap items-center justify-between gap-2 rounded-2xl px-4 py-2.5">
           <span className="inline-flex items-center gap-2 text-xs sm:text-sm">
-            <AccomplishCheckIcon className="h-4 w-4 text-[#1E40AF] shrink-0" />
+            <Icons8Icon name="approval" className="size-4.5 shrink-0" />
             <span>
               Auto-detected <strong className="font-medium">{review.fields.length} fields</strong> from{" "}
               <code className="font-mono text-xs">{review.template.name}</code> — original design preserved
@@ -711,7 +713,9 @@ export function WorkspaceClient({
                 {generatingFromNotes ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 ) : (
-                  <ClipboardPaste className="h-3.5 w-3.5" />
+                  <span className="inline-flex size-4 items-center justify-center rounded bg-white/95">
+                    <Icons8Icon name="paste" className="size-3.5" />
+                  </span>
                 )}
                 <span>{generatingFromNotes ? "Filling Report..." : "Fill Report"}</span>
               </Button>

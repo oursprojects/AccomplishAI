@@ -2,24 +2,15 @@
 
 import { useState } from "react";
 import {
-  Activity,
-  Bot,
   ChevronDown,
   ChevronUp,
-  Cpu,
-  Eye,
   EyeOff,
-  FileStack,
-  Gauge,
   PauseCircle,
   PlayCircle,
-  RotateCcw,
-  Save,
   UserPlus,
-  Users,
   X,
-  Zap,
 } from "lucide-react";
+import { Icons8Icon } from "@/components/icons/Icons8Icon";
 import {
   ALLOWED_TEXT_MODELS,
   type AdminMember,
@@ -397,7 +388,7 @@ export function AdminClient({
         <Card className="p-5 space-y-1.5">
           <div className="flex items-center justify-between text-xs font-medium text-[#5E554A]">
             <span>Registered Interns</span>
-            <Users className="size-4 stroke-[1.5] text-[#7B7266]" />
+            <Icons8Icon name="users" className="size-5" />
           </div>
           <p className="text-3xl font-medium leading-none tracking-tight text-[#1F1B16] tabular-nums">
             {totalInterns}
@@ -408,7 +399,7 @@ export function AdminClient({
         <Card className="p-5 space-y-1.5">
           <div className="flex items-center justify-between text-xs font-medium text-[#5E554A]">
             <span>API Calls Today (Manila)</span>
-            <Zap className="size-4 stroke-[1.5] text-[#7B7266]" />
+            <Icons8Icon name="analytics" className="size-5" />
           </div>
           <p className="text-3xl font-medium leading-none tracking-tight text-[#1F1B16] tabular-nums">
             {usageMonitor.requestsToday}{" "}
@@ -420,7 +411,7 @@ export function AdminClient({
         <Card className="p-5 space-y-1.5">
           <div className="flex items-center justify-between text-xs font-medium text-[#5E554A]">
             <span>Burst Rate (Last 60s)</span>
-            <Gauge className="size-4 stroke-[1.5] text-[#7B7266]" />
+            <Icons8Icon name="clock" className="size-5" />
           </div>
           <p className="text-3xl font-medium leading-none tracking-tight text-[#1F1B16] tabular-nums">
             {usageMonitor.requestsLastMinute}{" "}
@@ -432,7 +423,7 @@ export function AdminClient({
         <Card className="p-5 space-y-1.5">
           <div className="flex items-center justify-between text-xs font-medium text-[#5E554A]">
             <span>Active Groq Model</span>
-            <Cpu className="size-4 stroke-[1.5] text-[#7B7266]" />
+            <Icons8Icon name="settings" className="size-5" />
           </div>
           <p className="pt-1 text-xs font-mono font-medium text-[#1F1B16] truncate">{aiSettings.activeTextModel}</p>
           <p className="text-xs text-[#5E554A] tabular-nums pt-0.5">{usageMonitor.requestsLast7Days} calls last 7 days</p>
@@ -444,7 +435,7 @@ export function AdminClient({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-sm font-medium text-[#1F1B16] flex items-center gap-2">
-              <Activity className="size-4 stroke-[1.5] text-[#7B7266]" />
+              <Icons8Icon name="chart" className="size-4.5" />
               <span>API Usage &amp; Security Monitor</span>
             </h2>
             <p className="text-xs text-[#5E554A]">
@@ -551,7 +542,7 @@ export function AdminClient({
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div>
               <h2 className="text-sm font-medium text-[#1F1B16] flex items-center gap-2">
-                <Bot className="size-4 stroke-[1.5] text-[#7B7266]" />
+                <Icons8Icon name="bot" className="size-4.5" />
                 <span>AI Model &amp; Output Controls</span>
               </h2>
               <p className="text-xs text-[#5E554A]">
@@ -631,7 +622,9 @@ export function AdminClient({
 
           <div className="flex justify-end">
             <Button type="submit" size="sm" disabled={savingAi || !aiControlsChanged}>
-              <Save className="size-3.5" />
+              <span className="inline-flex size-4.5 items-center justify-center rounded bg-white/95">
+                <Icons8Icon name="save" className="size-3.5" />
+              </span>
               <span>{savingAi ? "Saving…" : aiControlsChanged ? "Save AI Controls" : "Saved"}</span>
             </Button>
           </div>
@@ -643,7 +636,7 @@ export function AdminClient({
         <form onSubmit={handleSaveDefault} className="space-y-3">
           <div>
             <h2 className="text-sm font-medium text-[#1F1B16] flex items-center gap-2">
-              <FileStack className="size-4 stroke-[1.5] text-[#7B7266]" />
+              <Icons8Icon name="archive" className="size-4.5" />
               <span>Global Default Limits (All Interns)</span>
             </h2>
             <p className="text-xs text-[#5E554A]">
@@ -681,7 +674,9 @@ export function AdminClient({
             </div>
 
             <Button type="submit" size="sm" disabled={savingDefault || !defaultsChanged}>
-              <Save className="size-3.5" />
+              <span className="inline-flex size-4.5 items-center justify-center rounded bg-white/95">
+                <Icons8Icon name="save" className="size-3.5" />
+              </span>
               <span>{savingDefault ? "Saving…" : defaultsChanged ? "Save Defaults" : "Saved"}</span>
             </Button>
           </div>
@@ -759,7 +754,9 @@ export function AdminClient({
                     </label>
 
                     <Button type="button" size="sm" disabled={anyMutationBusy || !memberChanged} onClick={() => handleSaveMember(m)}>
-                      <Save className="size-3.5" />
+                      <span className="inline-flex size-4.5 items-center justify-center rounded bg-white/95">
+                        <Icons8Icon name="save" className="size-3.5" />
+                      </span>
                       <span>{busyId === m.userId ? "Saving…" : memberChanged ? "Save" : "Saved"}</span>
                     </Button>
 
@@ -770,7 +767,7 @@ export function AdminClient({
                       disabled={anyMutationBusy || m.usedToday === 0}
                       onClick={() => handleResetToday(m)}
                     >
-                      <RotateCcw className="size-3.5" />
+                      <Icons8Icon name="refresh" className="size-3.5" />
                       <span>Reset Today</span>
                     </Button>
 
@@ -874,7 +871,7 @@ export function AdminClient({
                     aria-label={showNewPassword ? "Hide password" : "Show password"}
                     className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#7B7266] hover:text-[#1F1B16] cursor-pointer"
                   >
-                    {showNewPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    {showNewPassword ? <EyeOff className="h-4 w-4" /> : <Icons8Icon name="eye" className="size-4" />}
                   </button>
                 </div>
               </div>

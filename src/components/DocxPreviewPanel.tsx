@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { saveAs } from "file-saver";
-import { Check, Copy, Maximize2, RefreshCw, RotateCcw, X, ZoomIn, ZoomOut } from "lucide-react";
+import { RotateCcw, X, ZoomIn, ZoomOut } from "lucide-react";
 import { Icons8Icon } from "@/components/icons/Icons8Icon";
 import { fetchCachedTemplateBytes, invalidateTemplateCache, warmDocxPreview } from "@/lib/docx/client-cache";
 import { defaultReportFileName, DOCX_MIME, fillTemplate } from "@/lib/docx/fill";
@@ -340,7 +340,7 @@ export function DocxPreviewPanel({ templateId, templateVersion, fields, data, re
             </div>
 
             <Button type="button" size="sm" variant="outline" onClick={() => void handleCopySummaryText()}>
-              {copiedSummary ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+              {copiedSummary ? <Icons8Icon name="check" className="size-4" /> : <Icons8Icon name="copy" className="size-4" />}
               <span>{copiedSummary ? "Copied" : "Copy Text"}</span>
             </Button>
 
@@ -354,12 +354,14 @@ export function DocxPreviewPanel({ templateId, templateVersion, fields, data, re
               }}
               disabled={loadingTemplate}
             >
-              <Maximize2 className="h-3.5 w-3.5" />
+              <Icons8Icon name="preview" className="size-4" />
               <span>Preview Modal</span>
             </Button>
 
             <Button type="button" size="sm" onClick={openDownloadPrompt} disabled={loadingTemplate}>
-              <Icons8Icon name="download" className="size-3.5" />
+              <span className="inline-flex size-4.5 items-center justify-center rounded bg-white/95">
+                <Icons8Icon name="download" className="size-3.5" />
+              </span>
               <span>Download .docx</span>
             </Button>
           </div>
@@ -382,7 +384,9 @@ export function DocxPreviewPanel({ templateId, templateVersion, fields, data, re
                 setReloadNonce((n) => n + 1);
               }}
             >
-              <RefreshCw className="h-3.5 w-3.5" />
+              <span className="inline-flex size-4.5 items-center justify-center rounded bg-white/95">
+                <Icons8Icon name="refresh" className="size-3.5" />
+              </span>
               <span>Retry</span>
             </Button>
           </div>

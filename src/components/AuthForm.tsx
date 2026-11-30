@@ -7,15 +7,10 @@ import { useSignIn, useSignUp } from "@clerk/nextjs";
 import {
   ArrowLeft,
   ArrowRight,
-  Eye,
   EyeOff,
-  FileCheck2,
-  KeyRound,
   Loader2,
-  Lock,
-  Mail,
 } from "lucide-react";
-import { AnimatedCheckIcon, AnimatedShieldIcon } from "@/components/icons/AnimatedIcons";
+import { Icons8Icon } from "@/components/icons/Icons8Icon";
 import { BlurFade } from "@/components/magicui/blur-fade";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -416,50 +411,66 @@ export function AuthForm() {
   }
 
   return (
-    <div className="relative min-h-dvh w-full flex flex-col justify-between bg-[#F7F4EE] text-[#1F1B16] px-4 py-2 sm:px-6 sm:py-3.5 overflow-x-hidden">
-      <header className="relative z-10 mx-auto w-full max-w-4xl flex items-center justify-between gap-3 py-1 shrink-0">
+    <div className="relative min-h-dvh w-full flex flex-col justify-between bg-[#F7F4EE] text-[#1F1B16] px-4 py-3 sm:px-6 sm:py-5 overflow-x-hidden">
+      <header className="relative z-10 mx-auto w-full max-w-[920px] flex items-center justify-between gap-3 py-1 shrink-0">
         <div className="flex items-center gap-2.5">
           <Image
             src="/logo.png"
             alt="Accomplish AI"
-            width={32}
-            height={32}
-            className="size-8 object-contain rounded-lg"
+            width={38}
+            height={38}
+            className="size-9 object-contain"
             priority
           />
-          <span className="text-base font-medium tracking-tight text-[#1F1B16]">Accomplish AI</span>
+          <div className="leading-tight">
+            <span className="block text-base font-medium tracking-tight text-[#1F1B16]">Accomplish AI</span>
+            <span className="block text-[11px] text-[#7B7266]">DNX Intern Portal</span>
+          </div>
         </div>
-        <span className="font-mono text-xs text-[#7B7266]">OJT Report Workspace</span>
+        <div className="flex items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E6DFD3] bg-white px-2.5 py-1 text-xs text-[#5E554A]">
+            <Icons8Icon name="clock" className="size-3.5" />
+            <span className="font-mono">UTC+8 · Manila</span>
+          </span>
+        </div>
       </header>
 
-      <main className="relative z-10 flex-1 flex items-center justify-center py-2">
-        <BlurFade className="w-full max-w-[420px] lg:max-w-4xl">
-          <div className="relative rounded-2xl border border-[#E6DFD3] bg-white shadow-[0_8px_24px_rgba(31,27,22,0.06)] grid grid-cols-1 lg:grid-cols-12 overflow-hidden">
-            {/* Archival paper sheet specimen (desktop only so mobile & short viewports never scroll) */}
-            <div className="hidden lg:flex lg:col-span-6 relative border-r border-[#E6DFD3] bg-[#EFE9DF] p-6 flex-col justify-between">
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5E554A]">
-                  <span className="size-1.5 rounded-full bg-[#1D4ED8]" />
-                  <span>Workspace Portal</span>
-                </span>
-                <span className="font-mono text-xs text-[#7B7266] tabular-nums">8.5&quot; × 11&quot;</span>
+      <main className="relative z-10 flex-1 flex items-center justify-center py-3 sm:py-4">
+        <BlurFade className="w-full max-w-[440px] lg:max-w-[920px]">
+          <div className="relative rounded-2xl border border-[#E6DFD3] bg-white shadow-[0_12px_32px_rgba(31,27,22,0.06)] grid grid-cols-1 lg:grid-cols-12 overflow-hidden">
+            {/* Editorial Archival Sheet Showcase */}
+            <div className="hidden lg:flex lg:col-span-6 relative border-r border-[#E6DFD3] bg-[#EFE9DF] p-7 flex-col justify-between gap-5">
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[#D9D2C5] bg-white/80 px-2.5 py-0.5 text-xs font-medium text-[#5E554A]">
+                    <span className="size-1.5 rounded-full bg-[#1D4ED8]" />
+                    <span>Weekly OJT Workspace</span>
+                  </span>
+                  <span className="font-mono text-xs text-[#7B7266] tabular-nums">8.5&quot; × 11&quot;</span>
+                </div>
+                <h2 className="text-xl font-medium tracking-tight text-[#1F1B16] text-balance leading-snug">
+                  Turn daily intern notes into print-ready weekly reports.
+                </h2>
+                <p className="text-xs leading-relaxed text-[#5E554A]">
+                  Auto-mapped to your custom <code className="rounded bg-white/80 px-1 py-0.5 font-mono text-[11px]">.docx</code> template with AI drafting and exact hours tracking.
+                </p>
               </div>
 
-              <div className="my-4 rounded-xl border border-[#E6DFD3] bg-white p-4 shadow-[0_1px_2px_rgba(31,27,22,0.05)] space-y-3">
+              <div className="rounded-xl border border-[#E6DFD3] bg-white p-4 shadow-[0_2px_6px_rgba(31,27,22,0.04)] space-y-3">
                 <div className="flex items-center justify-between border-b border-[#E6DFD3] pb-2.5">
                   <div className="flex items-center gap-2.5">
-                    <span className="flex size-7 items-center justify-center rounded-md border border-[#E6DFD3] bg-[#F7F4EE] text-[#5E554A]">
-                      <FileCheck2 className="size-4 stroke-[1.5]" />
+                    <span className="flex size-8 items-center justify-center rounded-lg border border-[#E6DFD3] bg-[#F7F4EE]">
+                      <Icons8Icon name="document" className="size-5" />
                     </span>
                     <div>
                       <p className="text-xs font-medium text-[#1F1B16]">
                         Weekly Accomplishment Sheet
                       </p>
-                      <p className="font-mono text-xs text-[#7B7266]">Mon – Fri</p>
+                      <p className="font-mono text-[11px] text-[#7B7266]">Mon – Fri · Live Sync</p>
                     </div>
                   </div>
-                  <span className="inline-flex items-center gap-1 text-xs font-medium text-[#14532D]">
-                    <AnimatedCheckIcon className="size-3.5" />
+                  <span className="inline-flex items-center gap-1 rounded-full border border-[#BCE3CA] bg-[#EEF8F2] px-2 py-0.5 text-[11px] font-medium text-[#14532D]">
+                    <Icons8Icon name="approval" className="size-3.5" />
                     <span>Ready</span>
                   </span>
                 </div>
@@ -484,50 +495,114 @@ export function AuthForm() {
                   ))}
                 </div>
 
-                <div className="flex items-center justify-between border-t border-[#E6DFD3] pt-2.5 text-xs font-mono text-[#5E554A]">
-                  <span>Export .docx · .pdf · .xlsx</span>
-                  <span className="font-medium text-[#1E40AF] tabular-nums">40.0 hrs</span>
+                <div className="flex items-center justify-between border-t border-[#E6DFD3] pt-2.5 text-xs text-[#5E554A]">
+                  <span className="inline-flex items-center gap-2 font-mono text-[11px]">
+                    <span className="inline-flex items-center gap-1">
+                      <Icons8Icon name="document" className="size-3.5" />.docx
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <Icons8Icon name="pdf" className="size-3.5" />.pdf
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <Icons8Icon name="excel" className="size-3.5" />.xlsx
+                    </span>
+                  </span>
+                  <span className="font-mono font-medium text-[#1E40AF] tabular-nums">40.0 hrs</span>
                 </div>
               </div>
 
-              <div className="flex items-center justify-between text-xs text-[#5E554A]">
-                <span>Verified session via Clerk &amp; Google</span>
-                <span className="font-mono text-xs text-[#7B7266]">Manila · UTC+8</span>
+              <div className="grid grid-cols-3 gap-2">
+                <div className="flex items-center gap-2 rounded-lg border border-[#E6DFD3] bg-white/75 px-2.5 py-2">
+                  <Icons8Icon name="ai-sparkles" className="size-4.5" />
+                  <span className="text-[11px] font-medium text-[#1F1B16] leading-tight">AI Drafting</span>
+                </div>
+                <div className="flex items-center gap-2 rounded-lg border border-[#E6DFD3] bg-white/75 px-2.5 py-2">
+                  <Icons8Icon name="preview" className="size-4.5" />
+                  <span className="text-[11px] font-medium text-[#1F1B16] leading-tight">Live DOCX</span>
+                </div>
+                <div className="flex items-center gap-2 rounded-lg border border-[#E6DFD3] bg-white/75 px-2.5 py-2">
+                  <Icons8Icon name="goal" className="size-4.5" />
+                  <span className="text-[11px] font-medium text-[#1F1B16] leading-tight">OJT Quota</span>
+                </div>
               </div>
             </div>
 
             {/* Sign-in / Sign-up Form Column */}
-            <div className="lg:col-span-6 p-5 sm:p-6 flex flex-col justify-center space-y-3">
-              <div className="flex lg:hidden items-center justify-between border-b border-[#E6DFD3] pb-2 text-xs text-[#5E554A]">
-                <span className="inline-flex items-center gap-1.5 font-medium text-[#1F1B16]">
-                  <span className="size-1.5 rounded-full bg-[#1D4ED8]" />
-                  <span>Workspace Portal</span>
-                </span>
-                <span className="font-mono text-xs text-[#7B7266]">Google · Clerk</span>
-              </div>
+            <div className="lg:col-span-6 p-6 sm:p-8 flex flex-col justify-center space-y-4">
+              {step === "credentials" && (
+                <div
+                  role="tablist"
+                  aria-label="Authentication mode"
+                  className="grid grid-cols-2 rounded-xl border border-[#E6DFD3] bg-[#F7F4EE] p-1 text-xs font-medium"
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={mode === "signin"}
+                    onClick={() => resetToCredentials("signin")}
+                    className={`rounded-lg py-2 transition-all cursor-pointer ${
+                      mode === "signin"
+                        ? "bg-white text-[#1F1B16] shadow-[0_1px_2px_rgba(31,27,22,0.08)] border border-[#E6DFD3]"
+                        : "text-[#5E554A] hover:text-[#1F1B16]"
+                    }`}
+                  >
+                    Sign in
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={mode === "signup"}
+                    onClick={() => resetToCredentials("signup")}
+                    className={`rounded-lg py-2 transition-all cursor-pointer ${
+                      mode === "signup"
+                        ? "bg-white text-[#1F1B16] shadow-[0_1px_2px_rgba(31,27,22,0.08)] border border-[#E6DFD3]"
+                        : "text-[#5E554A] hover:text-[#1F1B16]"
+                    }`}
+                  >
+                    Create account
+                  </button>
+                </div>
+              )}
 
               <div className="space-y-1">
-                <h1 className="text-xl sm:text-2xl font-medium tracking-tight text-[#1F1B16] text-balance">
-                  {step !== "credentials"
-                    ? step === "reset_password"
-                      ? "Set new password"
-                      : "Verify your email"
-                    : mode === "signup"
-                      ? "Create intern account"
-                      : "Sign in to workspace"}
-                </h1>
+                <div className="flex items-center gap-2.5">
+                  <Icons8Icon
+                    name={
+                      step === "reset_password"
+                        ? "lock"
+                        : step !== "credentials"
+                          ? "mail"
+                          : mode === "signup"
+                            ? "profile"
+                            : "sign"
+                    }
+                    className="size-6 shrink-0"
+                  />
+                  <h1 className="text-xl sm:text-2xl font-medium tracking-tight text-[#1F1B16] text-balance">
+                    {step !== "credentials"
+                      ? step === "reset_password"
+                        ? "Set new password"
+                        : "Verify your email"
+                      : mode === "signup"
+                        ? "Create intern account"
+                        : "Welcome back"}
+                  </h1>
+                </div>
                 <p className="text-xs sm:text-sm text-[#5E554A] text-pretty">
                   {step !== "credentials"
                     ? notice || "Complete email verification to continue"
                     : mode === "signup"
-                      ? "Sign up with Google or email to track weekly reports"
-                      : "Continue with Google or your workspace email"}
+                      ? "Get started with Google or email to organize weekly reports"
+                      : "Continue with Google or sign in with your workspace email"}
                 </p>
               </div>
 
               {error && (
-                <Alert variant="destructive" role="alert" className="py-2 text-xs">
-                  <AlertDescription>{error}</AlertDescription>
+                <Alert variant="destructive" role="alert" className="py-2.5 text-xs">
+                  <AlertDescription className="flex items-center gap-2">
+                    <Icons8Icon name="warning" className="size-4 shrink-0" />
+                    <span>{error}</span>
+                  </AlertDescription>
                 </Alert>
               )}
 
@@ -539,7 +614,7 @@ export function AuthForm() {
                     size="lg"
                     disabled={isBusy}
                     onClick={handleGoogleSignIn}
-                    className="w-full min-h-[44px] bg-white hover:bg-[#F7F4EE] border-[#D9D2C5] text-[#1F1B16] font-medium"
+                    className="w-full min-h-[44px] bg-white hover:bg-[#F7F4EE] border-[#D9D2C5] text-[#1F1B16] font-medium justify-center gap-2.5 shadow-[0_1px_2px_rgba(31,27,22,0.03)]"
                   >
                     {busyAction === "google" ? (
                       <>
@@ -556,19 +631,19 @@ export function AuthForm() {
 
                   <div className="relative flex items-center py-0.5">
                     <div className="flex-1 border-t border-[#E6DFD3]" />
-                    <span className="px-2.5 text-xs text-[#7B7266]">
+                    <span className="px-3 text-[11px] font-medium uppercase tracking-wider text-[#7B7266]">
                       or continue with email
                     </span>
                     <div className="flex-1 border-t border-[#E6DFD3]" />
                   </div>
 
-                  <form onSubmit={handleCredentialsSubmit} className="space-y-2.5">
-                    <div className="space-y-1">
+                  <form onSubmit={handleCredentialsSubmit} className="space-y-3">
+                    <div className="space-y-1.5">
                       <label htmlFor="email" className="block text-xs font-medium text-[#1F1B16]">
                         Email address
                       </label>
                       <div className="relative">
-                        <Mail className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-4 stroke-[1.5] text-[#7B7266]" />
+                        <Icons8Icon name="mail" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-4" />
                         <Input
                           id="email"
                           type="email"
@@ -584,13 +659,13 @@ export function AuthForm() {
                     </div>
 
                     {(!useEmailCodeSignIn || mode === "signup") && (
-                      <div className="space-y-1">
+                      <div className="space-y-1.5">
                         <div className="flex items-center justify-between gap-2">
                           <label htmlFor="password" className="block text-xs font-medium text-[#1F1B16]">
                             Password
                           </label>
                           {mode === "signin" && (
-                            <div className="flex items-center gap-2.5 text-xs">
+                            <div className="flex items-center gap-3 text-xs">
                               <button
                                 type="button"
                                 onClick={() => {
@@ -612,7 +687,7 @@ export function AuthForm() {
                           )}
                         </div>
                         <div className="relative">
-                          <Lock className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-4 stroke-[1.5] text-[#7B7266]" />
+                          <Icons8Icon name="lock" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-4" />
                           <Input
                             id="password"
                             type={showPassword ? "text" : "password"}
@@ -631,15 +706,18 @@ export function AuthForm() {
                             aria-label={showPassword ? "Hide password" : "Show password"}
                             className="absolute right-0 top-1/2 -translate-y-1/2 inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg text-[#7B7266] hover:text-[#1F1B16] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 transition-colors cursor-pointer"
                           >
-                            {showPassword ? <EyeOff className="size-4 stroke-[1.5]" /> : <Eye className="size-4 stroke-[1.5]" />}
+                            {showPassword ? <EyeOff className="size-4 stroke-[1.5]" /> : <Icons8Icon name="eye" className="size-4" />}
                           </button>
                         </div>
                       </div>
                     )}
 
                     {mode === "signin" && useEmailCodeSignIn && (
-                      <div className="flex items-center justify-between rounded-lg border border-[#E6DFD3] bg-[#F7F4EE] px-3 py-2 text-xs text-[#5E554A]">
-                        <span>We&apos;ll email a 6-digit login code</span>
+                      <div className="flex items-center justify-between gap-2 rounded-xl border border-[#E6DFD3] bg-[#F7F4EE] px-3 py-2.5 text-xs text-[#5E554A]">
+                        <span className="inline-flex items-center gap-2">
+                          <Icons8Icon name="mail" className="size-4 shrink-0" />
+                          <span>We&apos;ll email a 6-digit login code</span>
+                        </span>
                         <button
                           type="button"
                           onClick={() => {
@@ -676,7 +754,7 @@ export function AuthForm() {
                     </Button>
                   </form>
 
-                  <div className="flex items-center justify-between gap-2 pt-1 text-xs text-[#5E554A]">
+                  <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#F0EAE0] text-xs text-[#5E554A]">
                     <span>
                       {mode === "signup" ? "Already have an account?" : "New intern?"}{" "}
                       <button
@@ -688,8 +766,8 @@ export function AuthForm() {
                       </button>
                     </span>
                     <span className="inline-flex items-center gap-1.5 text-xs text-[#7B7266] shrink-0">
-                      <AnimatedShieldIcon className="size-3.5 text-[#7B7266]" />
-                      <span className="hidden sm:inline">Clerk Auth</span>
+                      <Icons8Icon name="shield" className="size-4" />
+                      <span className="hidden sm:inline">Protected by Clerk</span>
                     </span>
                   </div>
                 </>
@@ -699,13 +777,13 @@ export function AuthForm() {
                 step === "verify_mfa_code" ||
                 step === "verify_signup_code" ||
                 step === "reset_code") && (
-                <form onSubmit={handleVerifyCodeSubmit} className="space-y-3">
-                  <div className="space-y-1">
+                <form onSubmit={handleVerifyCodeSubmit} className="space-y-3.5">
+                  <div className="space-y-1.5">
                     <label htmlFor="otp-code" className="block text-xs font-medium text-[#1F1B16]">
                       6-digit verification code
                     </label>
                     <div className="relative">
-                      <KeyRound className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-4 stroke-[1.5] text-[#7B7266]" />
+                      <Icons8Icon name="key" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-4" />
                       <Input
                         id="otp-code"
                         type="text"
@@ -751,13 +829,13 @@ export function AuthForm() {
               )}
 
               {step === "reset_password" && (
-                <form onSubmit={handleResetPasswordSubmit} className="space-y-3">
-                  <div className="space-y-1">
+                <form onSubmit={handleResetPasswordSubmit} className="space-y-3.5">
+                  <div className="space-y-1.5">
                     <label htmlFor="new-password" className="block text-xs font-medium text-[#1F1B16]">
                       New password
                     </label>
                     <div className="relative">
-                      <Lock className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-4 stroke-[1.5] text-[#7B7266]" />
+                      <Icons8Icon name="lock" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-4" />
                       <Input
                         id="new-password"
                         type={showPassword ? "text" : "password"}
@@ -776,7 +854,7 @@ export function AuthForm() {
                         aria-label={showPassword ? "Hide password" : "Show password"}
                         className="absolute right-0 top-1/2 -translate-y-1/2 inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg text-[#7B7266] hover:text-[#1F1B16] cursor-pointer"
                       >
-                        {showPassword ? <EyeOff className="size-4 stroke-[1.5]" /> : <Eye className="size-4 stroke-[1.5]" />}
+                        {showPassword ? <EyeOff className="size-4 stroke-[1.5]" /> : <Icons8Icon name="eye" className="size-4" />}
                       </button>
                     </div>
                   </div>
@@ -814,10 +892,21 @@ export function AuthForm() {
         </BlurFade>
       </main>
 
-      <footer className="relative z-10 mx-auto w-full max-w-4xl border-t border-[#E6DFD3] pt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#5E554A] shrink-0">
-        <span>
-          Created by <span className="font-medium text-[#1F1B16]">Mike Ryno Santiago</span> — DNX Intern
-        </span>
+      <footer className="relative z-10 mx-auto w-full max-w-[920px] border-t border-[#E6DFD3] pt-3 flex flex-wrap items-center justify-between gap-3 text-xs text-[#5E554A] shrink-0">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span>
+            Created by <span className="font-medium text-[#1F1B16]">Mike Ryno Santiago</span> — DNX Intern
+          </span>
+          <a
+            href="https://www.facebook.com/Itsmike.santiago/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#D9D2C5] bg-white px-2.5 py-1 text-xs font-medium text-[#1F1B16] hover:bg-[#EFE9DF] hover:border-[#C7BFB2] transition-colors"
+          >
+            <Icons8Icon name="facebook" className="size-3.5" />
+            <span>Facebook</span>
+          </a>
+        </div>
         <span className="font-mono text-xs text-[#7B7266]">Accomplish AI · 2026</span>
       </footer>
     </div>

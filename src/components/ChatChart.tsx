@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { BarChart3, PieChart as PieIcon, TrendingUp } from "lucide-react";
+import { Icons8Icon } from "@/components/icons/Icons8Icon";
 
 type ChartType = "bar" | "line" | "area" | "pie" | "donut";
 
@@ -205,7 +205,7 @@ export function ChatChart({ spec }: { spec: ParsedChartSpec }) {
               effectiveType === "bar" ? "bg-[#1F1B16] text-[#F7F4EE]" : "text-[#5E554A] hover:bg-[#EFE9DF]"
             }`}
           >
-            <BarChart3 className="size-3" />
+            <Icons8Icon name="chart" className="size-3.5" />
             <span>Bar</span>
           </button>
           <button
@@ -218,7 +218,7 @@ export function ChatChart({ spec }: { spec: ParsedChartSpec }) {
                 : "text-[#5E554A] hover:bg-[#EFE9DF]"
             }`}
           >
-            <TrendingUp className="size-3" />
+            <Icons8Icon name="analytics" className="size-3.5" />
             <span>Line</span>
           </button>
           {canSwitchToPie && (
@@ -232,7 +232,7 @@ export function ChatChart({ spec }: { spec: ParsedChartSpec }) {
                   : "text-[#5E554A] hover:bg-[#EFE9DF]"
               }`}
             >
-              <PieIcon className="size-3" />
+              <Icons8Icon name="pie-chart" className="size-3.5" />
               <span>Pie</span>
             </button>
           )}

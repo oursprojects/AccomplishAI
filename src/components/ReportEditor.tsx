@@ -2,20 +2,12 @@
 
 import { useState } from "react";
 import {
-  Calculator,
-  CalendarDays,
-  Check,
-  CheckCheck,
-  PenLine,
   RotateCcw,
-  Save,
-  Undo2,
-  UserCheck,
   X,
 } from "lucide-react";
+import { Icons8Icon } from "@/components/icons/Icons8Icon";
 import { normalizeDateToLongFormat, parseHoursNumber } from "@/lib/internship-calendar";
 import { DAYS, type ReportData, type ReportKey } from "@/lib/report-schema";
-import { AccomplishCheckIcon } from "@/components/icons/AccomplishIcons";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
@@ -173,7 +165,7 @@ export function ReportEditor({
       {/* Quick readiness & Undo / Cancel strip */}
       <Card className="bg-[#F7F4EE] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 text-xs text-[#5E554A] tabular-nums">
-          <CheckCheck className="h-4 w-4 text-[#1D4ED8]" />
+          <Icons8Icon name="approval" className="size-4.5" />
           <span>
             <strong className="font-medium text-[#1F1B16]">{completedSections}/6</strong> main sections ·{" "}
             <strong className="font-medium text-[#1F1B16]">{workedDaysCount}</strong> day
@@ -183,7 +175,7 @@ export function ReportEditor({
         <div className="flex items-center gap-1.5">
           {canUndo && (
             <Button type="button" size="sm" variant="outline" onClick={onUndo}>
-              <Undo2 className="h-3 w-3 text-[#1D4ED8]" />
+              <Icons8Icon name="undo" className="size-3.5" />
               <span>Undo</span>
             </Button>
           )}
@@ -200,12 +192,14 @@ export function ReportEditor({
       <Card className="p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-medium text-[#1F1B16] flex items-center gap-1.5">
-            <PenLine className="h-3.5 w-3.5 text-[#1D4ED8]" />
+            <Icons8Icon name="edit" className="size-4" />
             <span>Report Title, Header &amp; Period</span>
           </h3>
           <div className="flex flex-wrap items-center gap-1.5">
             <Button type="button" size="sm" variant="accent" onClick={() => setCalendarOpen(true)}>
-              <CalendarDays className="h-3 w-3" />
+              <span className="inline-flex size-4 items-center justify-center rounded bg-white/95">
+                <Icons8Icon name="calendar" className="size-3.5" />
+              </span>
               <span>Week Calendar</span>
             </Button>
             <Button type="button" size="sm" variant="secondary" onClick={() => applyWeek(0)}>
@@ -289,7 +283,7 @@ export function ReportEditor({
           </div>
           {canFillVerifier && workedDaysCount > 0 && (
             <Button type="button" size="sm" variant="secondary" onClick={applyVerifierToWorkedDays}>
-              <UserCheck className="h-3 w-3 text-[#1D4ED8]" />
+              <Icons8Icon name="user" className="size-3.5" />
               <span>Fill Verifiers</span>
             </Button>
           )}
@@ -349,12 +343,12 @@ export function ReportEditor({
                 onClick={autoCalcHours}
                 title={`Calculate ${workedDaysCount} worked day(s) × ${defaultDailyHours} hrs/day + previous total`}
               >
-                <Calculator className="h-3 w-3 text-[#1D4ED8]" />
+                <Icons8Icon name="clock" className="size-3.5" />
                 <span>Auto-calc Hours</span>
               </Button>
             )}
             <Button type="button" size="sm" variant="secondary" onClick={fillNoneReflections}>
-              <AccomplishCheckIcon className="h-3 w-3 text-[#1D4ED8]" />
+              <Icons8Icon name="check" className="size-3.5" />
               <span>Fill &ldquo;None&rdquo;</span>
             </Button>
           </div>
@@ -439,7 +433,13 @@ export function ReportEditor({
             </Button>
           )}
           <Button type="button" onClick={onSave} disabled={saving || !hasChanges}>
-            {hasChanges ? <Save className="h-4 w-4" /> : <Check className="h-4 w-4" />}
+            {hasChanges ? (
+              <span className="inline-flex size-4.5 items-center justify-center rounded bg-white/95">
+                <Icons8Icon name="save" className="size-3.5" />
+              </span>
+            ) : (
+              <Icons8Icon name="check" className="size-4" />
+            )}
             <span>{saving ? "Saving..." : !hasChanges ? "All Changes Saved" : "Save Changes"}</span>
           </Button>
         </div>

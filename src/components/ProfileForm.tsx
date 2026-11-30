@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CalendarDays, PenLine, Save } from "lucide-react";
 import { parseJsonResponse } from "@/lib/client-json";
 import type { Profile } from "@/lib/supabase/database.types";
+import { Icons8Icon } from "@/components/icons/Icons8Icon";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -87,7 +87,9 @@ export function ProfileForm({ initial }: { initial: EditableProfile }) {
         </div>
 
         <Button type="submit" variant="accent" size="lg" disabled={saving || !hasChanges} className="self-start sm:self-center shrink-0">
-          <Save className="size-4" />
+          <span className="inline-flex size-5 items-center justify-center rounded bg-white/95">
+            <Icons8Icon name="save" className="size-4" />
+          </span>
           <span>{saving ? "Saving…" : hasChanges ? "Save Profile Defaults" : "Saved"}</span>
         </Button>
       </div>
@@ -129,7 +131,7 @@ export function ProfileForm({ initial }: { initial: EditableProfile }) {
                   }}
                   className="h-6 px-2 text-xs text-[#1E40AF]"
                 >
-                  <PenLine className="size-3" />
+                  <Icons8Icon name="pencil" className="size-3.5" />
                   <span>Auto-fill</span>
                 </Button>
               )}
@@ -229,7 +231,7 @@ export function ProfileForm({ initial }: { initial: EditableProfile }) {
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E6DFD3] pb-3">
             <div>
               <label htmlFor="profile-start-date" className="text-sm font-medium text-[#1F1B16] flex items-center gap-2">
-                <CalendarDays className="size-4 stroke-[1.5] text-[#7B7266]" />
+                <Icons8Icon name="calendar" className="size-4.5" />
                 <span>Internship Start Date (Week 1) &amp; Holidays</span>
               </label>
               <p className="text-xs text-[#5E554A]">
@@ -280,7 +282,9 @@ export function ProfileForm({ initial }: { initial: EditableProfile }) {
 
           <div className="pt-1 flex justify-end lg:hidden">
             <Button type="submit" variant="accent" size="lg" disabled={saving || !hasChanges} className="w-full sm:w-auto">
-              <Save className="size-4" />
+              <span className="inline-flex size-5 items-center justify-center rounded bg-white/95">
+                <Icons8Icon name="save" className="size-4" />
+              </span>
               <span>{saving ? "Saving…" : hasChanges ? "Save Profile Defaults" : "Saved"}</span>
             </Button>
           </div>

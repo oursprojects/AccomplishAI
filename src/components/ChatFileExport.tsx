@@ -1,31 +1,31 @@
 "use client";
 
 import { useState } from "react";
-import { FileSpreadsheet, FileText, FileType2, Loader2 } from "lucide-react";
-import { AnimatedDownloadIcon } from "@/components/icons/AnimatedIcons";
+import { Loader2 } from "lucide-react";
+import { Icons8Icon, type Icons8IconName } from "@/components/icons/Icons8Icon";
 import { exportChatFile, type ChatFileSpec, type ExportFileFormat } from "@/lib/chat-file-export";
 
 const FORMAT_META: Record<
   ExportFileFormat,
-  { label: string; ext: string; badgeClass: string; Icon: typeof FileText }
+  { label: string; ext: string; badgeClass: string; iconName: Icons8IconName }
 > = {
   docx: {
     label: "Word Document",
     ext: ".docx",
     badgeClass: "border-blue-200 bg-blue-50 text-blue-700",
-    Icon: FileText,
+    iconName: "document",
   },
   pdf: {
     label: "PDF Document",
     ext: ".pdf",
     badgeClass: "border-red-200 bg-red-50 text-red-700",
-    Icon: FileType2,
+    iconName: "pdf",
   },
   xlsx: {
     label: "Excel Workbook",
     ext: ".xlsx",
     badgeClass: "border-emerald-200 bg-emerald-50 text-emerald-700",
-    Icon: FileSpreadsheet,
+    iconName: "excel",
   },
 };
 
@@ -34,7 +34,6 @@ export function ChatFileExport({ spec }: { spec: ChatFileSpec }) {
   const [error, setError] = useState<string | null>(null);
 
   const primary = FORMAT_META[spec.format];
-  const PrimaryIcon = primary.Icon;
   const secondaryFormats = (["docx", "pdf", "xlsx"] as const).filter((f) => f !== spec.format);
 
   const totalRows =
@@ -58,8 +57,8 @@ export function ChatFileExport({ spec }: { spec: ChatFileSpec }) {
     <div className="my-2.5 rounded-xl border border-[#E6DFD3] bg-[#F7F4EE] p-3.5 space-y-2.5">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex items-start gap-2.5 min-w-0">
-          <span className="flex size-9 items-center justify-center rounded-lg border border-[#E6DFD3] bg-white text-[#1D4ED8] shrink-0">
-            <PrimaryIcon className="size-4.5" />
+          <span className="flex size-9 items-center justify-center rounded-lg border border-[#E6DFD3] bg-white shrink-0">
+            <Icons8Icon name={primary.iconName} className="size-5.5" />
           </span>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5">
@@ -97,14 +96,15 @@ export function ChatFileExport({ spec }: { spec: ChatFileSpec }) {
           {downloadingFormat === spec.format ? (
             <Loader2 className="size-3.5 animate-spin" />
           ) : (
-            <AnimatedDownloadIcon className="size-3.5" />
+            <span className="inline-flex size-4.5 items-center justify-center rounded bg-white/95">
+              <Icons8Icon name="download" className="size-3.5" />
+            </span>
           )}
           <span>{`Download ${primary.ext.toUpperCase()}`}</span>
         </button>
 
         {secondaryFormats.map((fmt) => {
           const meta = FORMAT_META[fmt];
-          const Icon = meta.Icon;
           return (
             <button
               key={fmt}
@@ -117,7 +117,7 @@ export function ChatFileExport({ spec }: { spec: ChatFileSpec }) {
               {downloadingFormat === fmt ? (
                 <Loader2 className="size-3 animate-spin text-[#1D4ED8]" />
               ) : (
-                <Icon className="size-3 text-[#7B7266]" />
+                <Icons8Icon name={meta.iconName} className="size-3.5" />
               )}
               <span>{meta.ext.toUpperCase()}</span>
             </button>

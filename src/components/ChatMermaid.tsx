@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { Check, Code2, Copy, Download, GitBranch, Loader2 } from "lucide-react";
+import { Code2, Loader2 } from "lucide-react";
+import { Icons8Icon } from "@/components/icons/Icons8Icon";
 
 let mermaidInitialized = false;
 
@@ -120,7 +121,7 @@ export function ChatMermaid({ code }: { code: string }) {
     <div className="my-2.5 overflow-hidden rounded-xl border border-[#E6DFD3] bg-[#F7F4EE]">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E6DFD3] bg-white px-3 py-2 text-[11px]">
         <span className="inline-flex items-center gap-1.5 font-medium text-[#1F1B16]">
-          <GitBranch className="size-3.5 text-[#1D4ED8]" />
+          <Icons8Icon name="flowchart" className="size-4" />
           <span>Mermaid Diagram</span>
         </span>
 
@@ -154,7 +155,7 @@ export function ChatMermaid({ code }: { code: string }) {
               title="Download SVG"
               className="inline-flex items-center gap-1 rounded-md border border-[#D9D2C5] bg-white px-2 py-1 text-[10px] font-medium text-[#5E554A] hover:bg-[#EFE9DF] cursor-pointer"
             >
-              <Download className="size-3" />
+              <Icons8Icon name="download" className="size-3.5" />
               <span>SVG</span>
             </button>
           )}
@@ -165,7 +166,7 @@ export function ChatMermaid({ code }: { code: string }) {
             title="Copy Mermaid source"
             className="inline-flex items-center gap-1 rounded-md border border-[#D9D2C5] bg-white px-2 py-1 text-[10px] font-medium text-[#5E554A] hover:bg-[#EFE9DF] cursor-pointer"
           >
-            {copied ? <Check className="size-3 text-emerald-600" /> : <Copy className="size-3" />}
+            {copied ? <Icons8Icon name="check" className="size-3.5" /> : <Icons8Icon name="copy" className="size-3.5" />}
             <span>{copied ? "Copied" : "Copy"}</span>
           </button>
         </div>

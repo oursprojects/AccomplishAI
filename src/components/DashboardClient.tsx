@@ -8,7 +8,6 @@ import {
   Calendar,
   CheckCircle2,
   ExternalLink,
-  Gauge,
   Loader2,
 } from "lucide-react";
 import { Icons8Icon } from "@/components/icons/Icons8Icon";
@@ -246,7 +245,7 @@ export function DashboardClient({
             className={isBusy ? "pointer-events-none opacity-50" : undefined}
           >
             <Link href="/" aria-disabled={isBusy}>
-              <Icons8Icon name="document" className="size-4 text-[#5E554A]" />
+              <Icons8Icon name="document" className="size-4.5" />
               <span>My Reports</span>
             </Link>
           </Button>
@@ -267,7 +266,13 @@ export function DashboardClient({
               )
             }
           >
-            {isBusy ? <Loader2 className="size-4 animate-spin" /> : <Icons8Icon name="add-file" className="size-4" />}
+            {isBusy ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              <span className="inline-flex size-5 items-center justify-center rounded bg-white/95">
+                <Icons8Icon name="add-file" className="size-4" />
+              </span>
+            )}
             <span>
               {isBusy
                 ? "Creating…"
@@ -285,7 +290,7 @@ export function DashboardClient({
           {needsProfileSetup && (
             <Alert variant="warning" className="items-center justify-between gap-3 p-4">
               <div className="flex items-center gap-2.5 min-w-0">
-                <Icons8Icon name="user" className="size-4 text-[#6B4E16]" />
+                <Icons8Icon name="user" className="size-5 shrink-0" />
                 <div className="min-w-0">
                   <AlertTitle className="text-xs font-medium text-[#1F1B16]">
                     Complete Intern Profile
@@ -307,7 +312,7 @@ export function DashboardClient({
           {templateStatus !== "confirmed" && (
             <Alert variant="accent" className="items-center justify-between gap-3 p-4">
               <div className="flex items-center gap-2.5 min-w-0">
-                <Icons8Icon name="template" className="size-4 text-[#1E40AF]" />
+                <Icons8Icon name="template" className="size-5 shrink-0" />
                 <div className="min-w-0">
                   <AlertTitle className="text-xs font-medium text-[#1F1B16]">
                     {templateStatus === "pending_review" ? "Confirm Word Template" : "Scan Word Template"}
@@ -334,7 +339,7 @@ export function DashboardClient({
           <Card className="p-5 space-y-2 h-full">
             <div className="flex items-center justify-between text-xs font-medium text-[#5E554A]">
               <span>OJT Hours Completed</span>
-              <Icons8Icon name="goal" className="size-4 text-[#7B7266]" />
+              <Icons8Icon name="goal" className="size-5" />
             </div>
             <p className="text-3xl font-medium leading-none tracking-tight text-[#1F1B16] tabular-nums">
               <NumberTicker value={stats.completedHours} />{" "}
@@ -352,7 +357,7 @@ export function DashboardClient({
           <Card className="p-5 space-y-2 h-full">
             <div className="flex items-center justify-between text-xs font-medium text-[#5E554A]">
               <span>Saved Reports</span>
-              <Icons8Icon name="document" className="size-4 text-[#7B7266]" />
+              <Icons8Icon name="document" className="size-5" />
             </div>
             <p className="text-3xl font-medium leading-none tracking-tight text-[#1F1B16] tabular-nums">
               <NumberTicker value={reports.length} />
@@ -372,7 +377,7 @@ export function DashboardClient({
           <Card className="p-5 space-y-2 h-full">
             <div className="flex items-center justify-between text-xs font-medium text-[#5E554A]">
               <span>AI Prompts Today</span>
-              <Gauge className="size-4 stroke-[1.5] text-[#7B7266]" />
+              <Icons8Icon name="analytics" className="size-5" />
             </div>
             <p className="text-3xl font-medium leading-none tracking-tight text-[#1F1B16] tabular-nums">
               {quota.isAdmin ? "Unlimited" : <NumberTicker value={quota.remaining} />}
@@ -394,7 +399,7 @@ export function DashboardClient({
           <Card className="p-5 space-y-2 h-full">
             <div className="flex items-center justify-between text-xs font-medium text-[#5E554A]">
               <span>Next Report Week</span>
-              <Icons8Icon name="calendar" className="size-4 text-[#7B7266]" />
+              <Icons8Icon name="calendar" className="size-5" />
             </div>
             {nextWeekPreview ? (
               <>
@@ -426,7 +431,7 @@ export function DashboardClient({
               <p className="text-xs text-[#5E554A]">Click a week column to open its report</p>
             </div>
             <span className="inline-flex items-center gap-1.5 font-mono text-xs text-[#5E554A] tabular-nums">
-              <Icons8Icon name="clock" className="size-3.5 text-[#7B7266]" />
+              <Icons8Icon name="clock" className="size-4" />
               <span>Total {stats.completedHours} hrs</span>
             </span>
           </div>

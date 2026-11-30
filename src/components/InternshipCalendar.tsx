@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { CalendarDays, CalendarOff, CalendarRange, ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Icons8Icon } from "@/components/icons/Icons8Icon";
 import {
   addDays,
   buildInternshipWeeks,
@@ -216,7 +217,7 @@ export function InternshipCalendar({
       {/* Calendar Header */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <CalendarDays className="size-4 stroke-[1.5] text-[#7B7266]" />
+          <Icons8Icon name="calendar" className="size-4.5" />
           <span className="text-sm font-medium text-[#1F1B16]">{monthTitle}</span>
         </div>
         <div className="flex items-center gap-1">
@@ -245,7 +246,7 @@ export function InternshipCalendar({
                   : "border-[#D9D2C5] bg-white text-[#5E554A] hover:bg-[#F3EFE7]"
               }`}
             >
-              <CalendarRange className="size-3.5" />
+              <Icons8Icon name="calendar" className="size-4" />
               <span>Custom Dates</span>
             </button>
           )}
@@ -263,7 +264,7 @@ export function InternshipCalendar({
                   : "border-[#D9D2C5] bg-white text-[#5E554A] hover:bg-[#F3EFE7]"
               }`}
             >
-              <CalendarOff className="size-3.5" />
+              <Icons8Icon name="warning" className="size-4" />
               <span>{editingHolidays ? "Done Marking Holidays" : "Mark Holiday / Break Weeks"}</span>
             </button>
           )}

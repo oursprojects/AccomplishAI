@@ -69,7 +69,7 @@ function refreshClockCache() {
 }
 
 function subscribeClock(listener: () => void) {
-  if (typeof window === "undefined") return () => {};
+  if (typeof window === "undefined") return () => { };
   refreshClockCache();
   clockListeners.add(listener);
   if (clockTimer === null) {
@@ -315,7 +315,7 @@ export function AppShell({
             aria-label="Sign out"
             className="size-10 sm:size-8"
           >
-            <Icons8Icon name="logout" className="size-3.5" />
+            <Icons8Icon name="logout" className="size-4" />
           </Button>
         </div>
       </header>
@@ -373,7 +373,9 @@ export function AppShell({
                 {creatingReport || isNavTransition ? (
                   <Loader2 className="size-4 animate-spin" />
                 ) : (
-                  <Icons8Icon name="add-file" className="size-4" />
+                  <span className="inline-flex size-5 items-center justify-center rounded bg-white/95">
+                    <Icons8Icon name="add-file" className="size-4" />
+                  </span>
                 )}
                 <span>{creatingReport || isNavTransition ? "Creating…" : "New Report"}</span>
               </Button>
@@ -387,13 +389,12 @@ export function AppShell({
                       href={item.href}
                       aria-current={active ? "page" : undefined}
                       onClick={() => setMobileOpen(false)}
-                      className={`flex min-h-[44px] items-center gap-2.5 rounded-lg px-3 text-sm font-medium transition-[color,background-color,border-color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 ${
-                        active
-                          ? "bg-white text-[#1F1B16] border border-[#E6DFD3]"
-                          : "text-[#5E554A] hover:bg-[#E5DEC9]/70 hover:text-[#1F1B16]"
-                      }`}
+                      className={`flex min-h-[44px] items-center gap-2.5 rounded-lg px-3 text-sm font-medium transition-[color,background-color,border-color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 ${active
+                        ? "bg-white text-[#1F1B16] border border-[#E6DFD3]"
+                        : "text-[#5E554A] hover:bg-[#E5DEC9]/70 hover:text-[#1F1B16]"
+                        }`}
                     >
-                      <Icons8Icon name={item.iconName} className={`size-4 ${active ? "text-[#1F1B16]" : "text-[#7B7266]"}`} />
+                      <Icons8Icon name={item.iconName} className="size-4.5" />
                       <span className="flex-1">{item.label}</span>
                       {active && <span className="size-1.5 rounded-full bg-[#1D4ED8] shrink-0" />}
                       <NavPendingSpinner />
@@ -422,12 +423,21 @@ export function AppShell({
                 }}
                 className="w-full min-h-[44px]"
               >
-                <Icons8Icon name="logout" className="size-4 text-[#5E554A]" />
+                <Icons8Icon name="logout" className="size-4" />
                 <span>{signingOut ? "Signing out…" : "Sign out"}</span>
               </Button>
-              <p className="text-center text-xs text-[#7B7266]">
-                Created by Mike Ryno Santiago — DNX Intern
-              </p>
+              <div className="flex flex-col items-center gap-1 pt-0.5 text-center text-xs text-[#7B7266]">
+                <span>Created by Mike Ryno Santiago — DNX Intern</span>
+                <a
+                  href="https://www.facebook.com/Itsmike.santiago/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 rounded-full border border-[#D9D2C5] bg-white px-2.5 py-0.5 text-[11px] font-medium text-[#1F1B16] hover:bg-[#F7F4EE] transition-colors"
+                >
+                  <Icons8Icon name="facebook" className="size-3.5" />
+                  <span>Facebook</span>
+                </a>
+              </div>
             </div>
           </aside>
         </div>
@@ -436,9 +446,8 @@ export function AppShell({
       {/* Desktop sticky sidebar */}
       <aside
         aria-label="Sidebar navigation"
-        className={`relative z-20 hidden md:flex sticky top-0 h-dvh shrink-0 flex-col justify-between border-r border-[#E6DFD3] bg-[#EFE9DF] transition-[width,padding] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-          collapsed ? "w-[72px] p-3" : "w-64 p-4"
-        }`}
+        className={`relative z-20 hidden md:flex sticky top-0 h-dvh shrink-0 flex-col justify-between border-r border-[#E6DFD3] bg-[#EFE9DF] transition-[width,padding] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] ${collapsed ? "w-[72px] p-3" : "w-64 p-4"
+          }`}
       >
         <div className="space-y-4">
           <div className={`flex items-center ${collapsed ? "justify-center" : "justify-between px-0.5"}`}>
@@ -484,7 +493,9 @@ export function AppShell({
             {creatingReport || isNavTransition ? (
               <Loader2 className="size-4 animate-spin shrink-0" />
             ) : (
-              <Icons8Icon name="add-file" className="size-4" />
+              <span className="inline-flex size-5 items-center justify-center rounded bg-white/95 shrink-0">
+                <Icons8Icon name="add-file" className="size-4" />
+              </span>
             )}
             {!collapsed && <span>{creatingReport || isNavTransition ? "Creating…" : "New Report"}</span>}
           </Button>
@@ -498,15 +509,13 @@ export function AppShell({
                   href={item.href}
                   aria-current={active ? "page" : undefined}
                   title={collapsed ? item.label : undefined}
-                  className={`flex h-9 items-center ${
-                    collapsed ? "justify-center px-2" : "gap-2.5 px-3"
-                  } rounded-lg text-sm font-medium transition-[color,background-color,border-color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 ${
-                    active
+                  className={`flex h-9 items-center ${collapsed ? "justify-center px-2" : "gap-2.5 px-3"
+                    } rounded-lg text-sm font-medium transition-[color,background-color,border-color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 ${active
                       ? "bg-white text-[#1F1B16] border border-[#E6DFD3]"
                       : "text-[#5E554A] hover:bg-[#E5DEC9]/70 hover:text-[#1F1B16]"
-                  }`}
+                    }`}
                 >
-                  <Icons8Icon name={item.iconName} className={`size-4 ${active ? "text-[#1F1B16]" : "text-[#7B7266]"}`} />
+                  <Icons8Icon name={item.iconName} className="size-4.5" />
                   {!collapsed && <span className="flex-1 truncate">{item.label}</span>}
                   {!collapsed && active && <span className="size-1.5 rounded-full bg-[#1D4ED8] shrink-0" />}
                   {!collapsed && <NavPendingSpinner />}
@@ -537,14 +546,23 @@ export function AppShell({
             title="Sign out"
             className="w-full"
           >
-            <Icons8Icon name="logout" className="size-4 text-[#5E554A]" />
+            <Icons8Icon name="logout" className="size-4" />
             {!collapsed && <span>{signingOut ? "Signing out…" : "Sign out"}</span>}
           </Button>
 
           {!collapsed && (
-            <p className="pt-1 text-center text-xs leading-snug text-[#7B7266]">
-              Mike Ryno Santiago · DNX Intern
-            </p>
+            <div className="flex flex-col items-center gap-1 pt-1 text-center text-xs leading-snug text-[#7B7266]">
+              <span>Mike Ryno Santiago · DNX Intern</span>
+              <a
+                href="https://www.facebook.com/Itsmike.santiago/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 rounded-full border border-[#D9D2C5] bg-white px-2.5 py-0.5 text-[11px] font-medium text-[#1F1B16] hover:bg-[#F7F4EE] transition-colors"
+              >
+                <Icons8Icon name="facebook" className="size-3.5" />
+                <span>Facebook</span>
+              </a>
+            </div>
           )}
         </div>
       </aside>
@@ -586,9 +604,11 @@ export function AppShell({
               type="button"
               onClick={() => setGlobalAiOpen(true)}
               aria-label="Open Overall Accomplish AI"
-              className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-4 sm:right-6 z-40 inline-flex items-center justify-center gap-2 rounded-xl bg-[#1F1B16] text-[#F7F4EE] size-12 sm:w-auto sm:h-10 sm:px-4 shadow-[0_8px_24px_rgba(31,27,22,0.14)] border border-[#352F27] hover:bg-[#352F27] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2 transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer"
+              className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-4 sm:right-6 z-40 inline-flex items-center justify-center gap-2 rounded-xl bg-[#1F1B16] text-[#F7F4EE] size-12 sm:w-auto sm:h-10 sm:pl-2.5 sm:pr-4 shadow-[0_8px_24px_rgba(31,27,22,0.14)] border border-[#352F27] hover:bg-[#352F27] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2 transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer"
             >
-              <Icons8Icon name="bot" className="size-4" />
+              <span className="inline-flex size-6 items-center justify-center rounded-lg bg-[#F7F4EE]">
+                <Icons8Icon name="clawd" className="size-4.5" />
+              </span>
               <span className="hidden sm:inline text-xs font-medium">Overall AI</span>
               <kbd className="hidden lg:inline-flex items-center rounded border border-white/15 bg-white/10 px-1.5 py-0.5 font-mono text-xs text-[#F7F4EE]/90">
                 Ctrl K

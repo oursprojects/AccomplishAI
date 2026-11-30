@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { saveAs } from "file-saver";
-import { Download, FileText, Loader2, RotateCcw, X, ZoomIn, ZoomOut } from "lucide-react";
+import { Loader2, RotateCcw, X, ZoomIn, ZoomOut } from "lucide-react";
+import { Icons8Icon } from "@/components/icons/Icons8Icon";
 import { fetchCachedTemplateBytes, warmDocxPreview } from "@/lib/docx/client-cache";
 import { defaultReportFileName, DOCX_MIME, fillTemplate } from "@/lib/docx/fill";
 import { enhanceCsuPreviewChrome, PAPER_DIMENSIONS, type PaperSize } from "@/lib/docx/csu-template-chrome";
@@ -138,7 +139,7 @@ export function QuickDocxPreviewModal({
       <DialogContent className="flex h-[94dvh] max-h-[94dvh] w-full max-w-5xl flex-col bg-[#F7F4EE]">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E6DFD3] bg-white px-3 sm:px-4 py-2.5 sm:py-3 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
-            <FileText className="h-4 w-4 text-[#1D4ED8] shrink-0" />
+            <Icons8Icon name="document" className="size-4.5 shrink-0" />
             <h2 className="text-xs sm:text-sm font-medium text-[#1F1B16] truncate">
               {reportTitle ? `Preview — ${reportTitle}` : "Document Preview"}
             </h2>
@@ -187,7 +188,9 @@ export function QuickDocxPreviewModal({
             </div>
 
             <Button type="button" size="sm" disabled={loading || !filledBytes} onClick={handleDownload}>
-              <Download className="h-3.5 w-3.5" />
+              <span className="inline-flex size-4.5 items-center justify-center rounded bg-white/95">
+                <Icons8Icon name="download" className="size-3.5" />
+              </span>
               <span className="hidden sm:inline">Download .docx</span>
               <span className="sm:hidden">.docx</span>
             </Button>

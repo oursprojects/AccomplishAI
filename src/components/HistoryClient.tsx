@@ -678,7 +678,13 @@ export function HistoryClient({
                     }
                     className="w-full"
                   >
-                    {isCreatingReport ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Icons8Icon name="add-file" className="size-3.5" />}
+                    {isCreatingReport ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <span className="inline-flex size-4.5 items-center justify-center rounded bg-white/95">
+                        <Icons8Icon name="add-file" className="size-3.5" />
+                      </span>
+                    )}
                     <span>{isCreatingReport ? "Creating..." : `Create Week ${nextWeekPreview.weekNumber} Report`}</span>
                   </Button>
                 </div>
@@ -735,11 +741,10 @@ export function HistoryClient({
                     key={st}
                     type="button"
                     onClick={() => setStatusFilter(st)}
-                    className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium capitalize cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 transition-colors ${
-                      statusFilter === st
-                        ? "border-[#1F1B16] bg-[#1F1B16] text-[#F7F4EE]"
-                        : "border-[#D9D2C5] bg-white text-[#5E554A] hover:bg-[#F3EFE7]"
-                    }`}
+                    className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium capitalize cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 transition-colors ${statusFilter === st
+                      ? "border-[#1F1B16] bg-[#1F1B16] text-[#F7F4EE]"
+                      : "border-[#D9D2C5] bg-white text-[#5E554A] hover:bg-[#F3EFE7]"
+                      }`}
                   >
                     {st}
                   </button>
@@ -767,11 +772,10 @@ export function HistoryClient({
             <button
               type="button"
               onClick={() => setWeekFilter("all")}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 transition-colors ${
-                weekFilter === "all"
-                  ? "border-[#1D4ED8] bg-[#EEF4FF] text-[#1E40AF]"
-                  : "border-[#D9D2C5] bg-white text-[#5E554A] hover:bg-[#F3EFE7]"
-              }`}
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 transition-colors ${weekFilter === "all"
+                ? "border-[#1D4ED8] bg-[#EEF4FF] text-[#1E40AF]"
+                : "border-[#D9D2C5] bg-white text-[#5E554A] hover:bg-[#F3EFE7]"
+                }`}
             >
               <span>All weeks</span>
               <span className="font-mono text-xs text-[#7B7266] tabular-nums">{reports.length}</span>
@@ -784,11 +788,10 @@ export function HistoryClient({
                   type="button"
                   onClick={() => setWeekFilter(active ? "all" : meta.key)}
                   title={`${meta.rangeText} (${count} report${count === 1 ? "" : "s"})`}
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 transition-colors ${
-                    active
-                      ? "border-[#1D4ED8] bg-[#EEF4FF] text-[#1E40AF]"
-                      : "border-[#D9D2C5] bg-white text-[#5E554A] hover:bg-[#F3EFE7]"
-                  }`}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 transition-colors ${active
+                    ? "border-[#1D4ED8] bg-[#EEF4FF] text-[#1E40AF]"
+                    : "border-[#D9D2C5] bg-white text-[#5E554A] hover:bg-[#F3EFE7]"
+                    }`}
                 >
                   <Icons8Icon name="calendar" className="size-3.5 text-[#7B7266]" />
                   <span>{meta.label}</span>
@@ -804,8 +807,8 @@ export function HistoryClient({
 
       {reports.length === 0 ? (
         <Card className="border-dashed border-[#D9D2C5] p-10 text-center space-y-3">
-          <div className="mx-auto flex size-12 items-center justify-center rounded-xl bg-[#EFE9DF] text-[#5E554A]">
-            <Icons8Icon name="document" className="size-6" />
+          <div className="mx-auto flex size-13 items-center justify-center rounded-xl bg-[#EFE9DF]">
+            <Icons8Icon name="document" className="size-8" />
           </div>
           <div>
             <p className="text-sm font-medium text-[#1F1B16]">No reports created yet</p>
@@ -820,7 +823,13 @@ export function HistoryClient({
               disabled={!canCreateReport || isBusy}
               onClick={() => void handleCreateReport()}
             >
-              {isCreatingReport ? <Loader2 className="size-4 animate-spin" /> : <Icons8Icon name="add-file" className="size-4" />}
+              {isCreatingReport ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <span className="inline-flex size-5 items-center justify-center rounded bg-white/95">
+                  <Icons8Icon name="add-file" className="size-4" />
+                </span>
+              )}
               <span>{isCreatingReport ? "Creating…" : "Create First Report"}</span>
             </Button>
           </div>
@@ -1039,10 +1048,10 @@ export function HistoryClient({
                                   duplicateFromId: report.id,
                                   ...(nextRange
                                     ? {
-                                        weekStartDate: nextRange.fromText,
-                                        weekEndDate: nextRange.toText,
-                                        title: nextWkNum ? `Week ${nextWkNum}` : undefined,
-                                      }
+                                      weekStartDate: nextRange.fromText,
+                                      weekEndDate: nextRange.toText,
+                                      title: nextWkNum ? `Week ${nextWkNum}` : undefined,
+                                    }
                                     : {}),
                                 })
                               }
