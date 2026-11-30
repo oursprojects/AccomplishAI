@@ -1,6 +1,6 @@
 import "server-only";
 import type { AiProviderConnection } from "@/lib/ai-providers-shared";
-import { createAdminClient } from "@/lib/supabase/server";
+import { createAdminClient, createClient } from "@/lib/supabase/server";
 import { getAiProvidersConfig } from "@/lib/ai-providers-server";
 
 export interface UnifiedMessage {
@@ -359,7 +359,9 @@ export async function getActiveExternalProvidersPlan(): Promise<{
   orderedProviders: AiProviderConnection[];
 }> {
   try {
-    const supabase = createAdminClient();
+    const supabase = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()
+      ? createAdminClient()
+      : await createClient();
     const cfg = await getAiProvidersConfig(supabase, { sanitizeForClient: false });
     return {
       routingMode: cfg.routingMode,

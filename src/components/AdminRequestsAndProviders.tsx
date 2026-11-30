@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDown, ChevronUp, Loader2, Pencil, Save, Trash2 } from "lucide-react";
 import {
@@ -33,6 +33,7 @@ export interface AccountRequestRow {
 interface AdminRequestsAndProvidersProps {
   initialRequests: AccountRequestRow[];
   requestsSchemaReady: boolean;
+  requestsError?: string | null;
   initialProvidersConfig: AiProvidersRuntimeConfig;
 }
 
@@ -106,12 +107,60 @@ function providerToDraft(p: AiProviderConnection): DraftProviderForm {
 export function AdminRequestsAndProviders({
   initialRequests,
   requestsSchemaReady,
+  requestsError,
   initialProvidersConfig,
 }: AdminRequestsAndProvidersProps) {
   const router = useRouter();
   const [requests, setRequests] = useState<AccountRequestRow[]>(initialRequests);
+  const [schemaReady, setSchemaReady] = useState<boolean>(requestsSchemaReady);
+  const [reqLoadError, setReqLoadError] = useState<string | null>(requestsError ?? null);
+  const [refreshingReqs, setRefreshingReqs] = useState(false);
   const [reviewingId, setReviewingId] = useState<string | null>(null);
   const [showReviewedHistory, setShowReviewedHistory] = useState(false);
+
+  async function refreshRequestsList() {
+    setRefreshingReqs(true);
+    try {
+      const res = await fetch("/api/account-requests", { cache: "no-store" });
+      const json = (await res.json()) as {
+        requests?: AccountRequestRow[];
+        schemaReady?: boolean;
+        error?: string;
+      };
+      if (!res.ok) {
+        setReqLoadError(json.error ?? "Could not load intern requests.");
+        return;
+      }
+      setReqLoadError(null);
+      if (typeof json.schemaReady === "boolean") setSchemaReady(json.schemaReady);
+      if (Array.isArray(json.requests)) setRequests(json.requests);
+    } catch {
+      // Keep current list on transient offline error
+    } finally {
+      setRefreshingReqs(false);
+    }
+  }
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/account-requests", { cache: "no-store" })
+      .then((res) => res.json().then((json) => ({ ok: res.ok, json })))
+      .then(({ ok, json }) => {
+        if (cancelled) return;
+        const payload = json as { requests?: AccountRequestRow[]; schemaReady?: boolean; error?: string };
+        if (ok && Array.isArray(payload.requests)) {
+          setRequests(payload.requests);
+          setReqLoadError(null);
+          if (typeof payload.schemaReady === "boolean") setSchemaReady(payload.schemaReady);
+        } else if (!ok && payload.error) {
+          setReqLoadError(payload.error);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const [routingMode, setRoutingMode] = useState<AiRoutingMode>(initialProvidersConfig.routingMode);
   const [providers, setProviders] = useState<AiProviderConnection[]>(initialProvidersConfig.providers);
@@ -360,21 +409,37 @@ export function AdminRequestsAndProviders({
             </p>
           </div>
 
-          {reviewedRequests.length > 0 && (
+          <div className="flex items-center gap-2">
             <Button
               type="button"
               size="sm"
               variant="outline"
-              onClick={() => setShowReviewedHistory((v) => !v)}
+              disabled={refreshingReqs}
+              onClick={() => void refreshRequestsList()}
             >
-              <span>{showReviewedHistory ? "Hide reviewed" : `Show reviewed (${reviewedRequests.length})`}</span>
+              <Icons8Icon name="refresh" className={`size-3.5 ${refreshingReqs ? "animate-spin" : ""}`} />
+              <span>Refresh</span>
             </Button>
-          )}
+            {reviewedRequests.length > 0 && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => setShowReviewedHistory((v) => !v)}
+              >
+                <span>{showReviewedHistory ? "Hide reviewed" : `Show reviewed (${reviewedRequests.length})`}</span>
+              </Button>
+            )}
+          </div>
         </div>
 
-        {!requestsSchemaReady ? (
+        {!schemaReady ? (
           <div className="rounded-xl border border-dashed border-[#D9D2C5] bg-[#F7F4EE] px-4 py-3 text-xs text-[#5E554A]">
-            Run <code className="font-mono text-[#1F1B16]">supabase/migrations/0018_requests_and_ai_providers.sql</code> in Supabase SQL Editor to enable intern approval requests and external AI API persistence.
+            Run <code className="font-mono text-[#1F1B16]">supabase/migrations/0018_requests_and_ai_providers.sql</code> and <code className="font-mono text-[#1F1B16]">0019_account_requests_clerk_rls.sql</code> in Supabase SQL Editor to enable intern approval requests and external AI API persistence.
+          </div>
+        ) : reqLoadError ? (
+          <div className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-xs text-[#991B1B]">
+            Could not read access requests ({reqLoadError}). Ensure <code className="font-mono">0019_account_requests_clerk_rls.sql</code> is applied in Supabase SQL Editor.
           </div>
         ) : pendingRequests.length === 0 ? (
           <div className="rounded-xl border border-dashed border-[#E6DFD3] bg-[#F7F4EE]/60 px-4 py-3 text-xs text-[#7B7266]">

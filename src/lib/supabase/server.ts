@@ -155,14 +155,21 @@ async function resolveOrProvisionProfile(
 
   async function isBlockedByPendingOrRejectedRequest(emailToCheck?: string): Promise<boolean> {
     if (isOwnerAdmin || !emailToCheck) return false;
+    const normalized = emailToCheck.trim().toLowerCase();
     try {
-      const checkClient = createAdminClient();
-      const { data: reqRow } = await checkClient
-        .from("account_requests")
-        .select("status")
-        .eq("email", emailToCheck.trim().toLowerCase())
-        .maybeSingle();
-      return reqRow?.status === "pending" || reqRow?.status === "rejected";
+      if (process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) {
+        const checkClient = createAdminClient();
+        const { data: reqRow } = await checkClient
+          .from("account_requests")
+          .select("status")
+          .eq("email", normalized)
+          .maybeSingle();
+        return reqRow?.status === "pending" || reqRow?.status === "rejected";
+      }
+      const { data: statusText } = await supabase.rpc("get_account_request_status", {
+        p_email: normalized,
+      });
+      return statusText === "pending" || statusText === "rejected";
     } catch {
       return false;
     }

@@ -238,6 +238,22 @@ export type Database = {
         };
         Returns: Database["public"]["Tables"]["profiles"]["Row"];
       };
+      get_account_request_status: {
+        Args: {
+          p_email: string;
+        };
+        Returns: string;
+      };
+      submit_intern_account_request: {
+        Args: {
+          p_email: string;
+          p_clerk_user_id?: string | null;
+          p_full_name?: string;
+          p_office?: string;
+          p_auth_provider?: string;
+        };
+        Returns: string;
+      };
     };
     Enums: { [_ in never]: never };
     CompositeTypes: { [_ in never]: never };

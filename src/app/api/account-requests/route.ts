@@ -3,7 +3,7 @@ import { clerkClient } from "@clerk/nextjs/server";
 import { z } from "zod";
 import { createAntiBotChallenge, verifyAntiBotChallenge } from "@/lib/anti-bot";
 import { isAdminEmail, isAdminUser } from "@/lib/admin";
-import { createAdminClient, getUser } from "@/lib/supabase/server";
+import { createAdminClient, createClient, getUser } from "@/lib/supabase/server";
 
 const CreateRequestSchema = z.object({
   fullName: z.string().trim().min(2, "Please enter your full name.").max(120),
@@ -61,16 +61,10 @@ export async function POST(req: Request) {
 
   const email = parsed.data.email.toLowerCase();
   const office = parsed.data.office?.trim() || "DNX";
-  const adminClient = createAdminClient();
+  const hasServiceRole = Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY?.trim());
+  const db = hasServiceRole ? createAdminClient() : await createClient();
 
-  // Check if an approved account already exists
-  const { data: existingProfile } = await adminClient
-    .from("profiles")
-    .select("id")
-    .eq("email", email)
-    .maybeSingle();
-
-  if (existingProfile || isAdminEmail(email)) {
+  if (isAdminEmail(email)) {
     return NextResponse.json(
       {
         error: "An approved account already exists for this email. Please sign in instead.",
@@ -80,31 +74,61 @@ export async function POST(req: Request) {
     );
   }
 
-  const { data: existingReq, error: lookupErr } = await adminClient
-    .from("account_requests")
-    .select("id, status, clerk_user_id")
-    .eq("email", email)
-    .maybeSingle();
+  let existingClerkUserId: string | null = null;
+  if (hasServiceRole) {
+    const { data: existingProfile } = await db
+      .from("profiles")
+      .select("id")
+      .ilike("email", email)
+      .maybeSingle();
 
-  if (lookupErr && lookupErr.code === "42P01") {
-    return NextResponse.json(
-      { error: "Access request storage is not initialized yet. Please contact the administrator." },
-      { status: 503 },
-    );
-  }
+    if (existingProfile) {
+      return NextResponse.json(
+        {
+          error: "An approved account already exists for this email. Please sign in instead.",
+          freshChallenge: createAntiBotChallenge(),
+        },
+        { status: 409 },
+      );
+    }
 
-  if (existingReq?.status === "pending") {
-    return NextResponse.json({
-      ok: true,
-      alreadyPending: true,
-      message: "Your request is already pending administrator approval.",
-      freshChallenge: createAntiBotChallenge(),
-    });
+    const { data: existingReq, error: lookupErr } = await db
+      .from("account_requests")
+      .select("id, status, clerk_user_id")
+      .eq("email", email)
+      .maybeSingle();
+
+    if (lookupErr && lookupErr.code === "42P01") {
+      return NextResponse.json(
+        { error: "Access request storage is not initialized yet. Please contact the administrator." },
+        { status: 503 },
+      );
+    }
+
+    if (existingReq?.status === "pending") {
+      return NextResponse.json({
+        ok: true,
+        alreadyPending: true,
+        message: "Your request is already pending administrator approval.",
+        freshChallenge: createAntiBotChallenge(),
+      });
+    }
+    existingClerkUserId = existingReq?.clerk_user_id ?? null;
+  } else {
+    const { data: statusText } = await db.rpc("get_account_request_status", { p_email: email });
+    if (statusText === "pending") {
+      return NextResponse.json({
+        ok: true,
+        alreadyPending: true,
+        message: "Your request is already pending administrator approval.",
+        freshChallenge: createAntiBotChallenge(),
+      });
+    }
   }
 
   const { firstName, lastName } = splitName(parsed.data.fullName);
   const clerk = await clerkClient();
-  let clerkUserId = existingReq?.clerk_user_id ?? null;
+  let clerkUserId = existingClerkUserId;
 
   try {
     if (!clerkUserId) {
@@ -144,25 +168,61 @@ export async function POST(req: Request) {
     );
   }
 
-  const { error: upsertErr } = await adminClient.from("account_requests").upsert(
-    {
-      email,
-      clerk_user_id: clerkUserId,
-      full_name: parsed.data.fullName,
-      office,
-      auth_provider: "email",
-      status: "pending",
-      notes: "",
-      reviewed_at: null,
-    },
-    { onConflict: "email" },
-  );
-
-  if (upsertErr) {
-    return NextResponse.json(
-      { error: upsertErr.message, freshChallenge: createAntiBotChallenge() },
-      { status: 500 },
+  if (hasServiceRole) {
+    const { error: upsertErr } = await db.from("account_requests").upsert(
+      {
+        email,
+        clerk_user_id: clerkUserId,
+        full_name: parsed.data.fullName,
+        office,
+        auth_provider: "email",
+        status: "pending",
+        notes: "",
+        reviewed_at: null,
+      },
+      { onConflict: "email" },
     );
+
+    if (upsertErr) {
+      return NextResponse.json(
+        { error: upsertErr.message, freshChallenge: createAntiBotChallenge() },
+        { status: 500 },
+      );
+    }
+  } else {
+    const { data: rpcOutcome, error: rpcErr } = await db.rpc("submit_intern_account_request", {
+      p_email: email,
+      p_clerk_user_id: clerkUserId,
+      p_full_name: parsed.data.fullName,
+      p_office: office,
+      p_auth_provider: "email",
+    });
+    if (rpcErr) {
+      return NextResponse.json(
+        {
+          error: "Access request storage migration (0019) is pending. Please contact the administrator.",
+          freshChallenge: createAntiBotChallenge(),
+        },
+        { status: 500 },
+      );
+    }
+    if (rpcOutcome === "account_exists") {
+      return NextResponse.json(
+        {
+          error: "An approved account already exists for this email. Please sign in instead.",
+          freshChallenge: createAntiBotChallenge(),
+        },
+        { status: 409 },
+      );
+    }
+    if (rpcOutcome === "already_pending") {
+      return NextResponse.json({
+        ok: true,
+        alreadyPending: true,
+        message: "Your request is already pending administrator approval.",
+        freshChallenge: createAntiBotChallenge(),
+      });
+    }
   }
 
   return NextResponse.json({
@@ -174,12 +234,11 @@ export async function POST(req: Request) {
 }
 
 export async function GET() {
-  const { user } = await getUser();
+  const { supabase, user } = await getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   if (!isAdminUser(user)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
-  const adminClient = createAdminClient();
-  const { data, error } = await adminClient
+  const { data, error } = await supabase
     .from("account_requests")
     .select("*")
     .order("created_at", { ascending: false });
@@ -195,7 +254,7 @@ export async function GET() {
 }
 
 export async function PATCH(req: Request) {
-  const { user } = await getUser();
+  const { supabase, user } = await getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   if (!isAdminUser(user)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
@@ -211,19 +270,18 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ error: "Invalid review payload." }, { status: 400 });
   }
 
-  const adminClient = createAdminClient();
-  const { data: reqRow, error: fetchErr } = await adminClient
+  const { data: reqRow, error: fetchErr } = await supabase
     .from("account_requests")
     .select("*")
     .eq("id", parsed.data.id)
     .maybeSingle();
 
   if (fetchErr || !reqRow) {
-    return NextResponse.json({ error: "Account request not found." }, { status: 404 });
+    return NextResponse.json({ error: fetchErr?.message ?? "Account request not found." }, { status: 404 });
   }
 
   if (parsed.data.action === "reject") {
-    const { error: updErr } = await adminClient
+    const { error: updErr } = await supabase
       .from("account_requests")
       .update({
         status: "rejected",
@@ -259,15 +317,15 @@ export async function PATCH(req: Request) {
   const { nameLastFirst } = splitName(reqRow.full_name || "");
   const nameFirstLast = (reqRow.full_name || "").trim().toUpperCase();
 
-  const { data: existingProfile } = await adminClient
+  const { data: existingProfile } = await supabase
     .from("profiles")
     .select("id")
-    .eq("email", email)
+    .ilike("email", email)
     .maybeSingle();
 
   let profileId = existingProfile?.id;
   if (!profileId) {
-    const { data: insertedProfile, error: profileErr } = await adminClient
+    const { data: insertedProfile, error: profileErr } = await supabase
       .from("profiles")
       .insert({
         clerk_user_id: clerkUserId,
@@ -284,7 +342,7 @@ export async function PATCH(req: Request) {
     }
     profileId = insertedProfile.id;
   } else {
-    await adminClient
+    await supabase
       .from("profiles")
       .update({
         clerk_user_id: clerkUserId,
@@ -295,7 +353,7 @@ export async function PATCH(req: Request) {
       .eq("id", profileId);
   }
 
-  await adminClient.from("user_quotas").upsert(
+  await supabase.from("user_quotas").upsert(
     {
       user_id: profileId,
       email,
@@ -306,7 +364,7 @@ export async function PATCH(req: Request) {
     { onConflict: "user_id" },
   );
 
-  await adminClient
+  await supabase
     .from("account_requests")
     .update({
       status: "approved",

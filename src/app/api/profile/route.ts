@@ -3,7 +3,7 @@ import { clerkClient } from "@clerk/nextjs/server";
 import { z } from "zod";
 import { isAdminUser } from "@/lib/admin";
 import { jsonError, parseJsonBody, safeServerError } from "@/lib/api-utils";
-import { createAdminClient, getUser } from "@/lib/supabase/server";
+import { getUser } from "@/lib/supabase/server";
 
 const isoDateStrict = z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD date format.");
 
@@ -119,8 +119,6 @@ export async function DELETE(request: Request) {
     return jsonError(400, "Type DELETE to confirm permanent account removal.");
   }
 
-  const adminClient = createAdminClient();
-
   // Remove any template files stored in Supabase Storage
   const { data: tplRows } = await supabase
     .from("templates")
@@ -129,14 +127,14 @@ export async function DELETE(request: Request) {
 
   const storagePaths = (tplRows ?? []).map((t) => t.storage_path).filter(Boolean);
   if (storagePaths.length > 0) {
-    await adminClient.storage.from("templates").remove(storagePaths).catch(() => {});
+    await supabase.storage.from("templates").remove(storagePaths).catch(() => {});
   }
 
   if (user.email) {
-    await adminClient.from("account_requests").delete().eq("email", user.email.toLowerCase());
+    await supabase.from("account_requests").delete().eq("email", user.email.toLowerCase());
   }
 
-  const { error: deleteErr } = await adminClient.from("profiles").delete().eq("id", user.id);
+  const { error: deleteErr } = await supabase.from("profiles").delete().eq("id", user.id);
   if (deleteErr) {
     return safeServerError("api/profile DELETE", deleteErr, "Could not delete your account.");
   }

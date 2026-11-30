@@ -12,7 +12,7 @@ import {
   saveAiProvidersConfig,
 } from "@/lib/ai-providers-server";
 import { pingAiProvider } from "@/lib/ai/external-providers";
-import { createAdminClient, getUser } from "@/lib/supabase/server";
+import { getUser } from "@/lib/supabase/server";
 
 const ProviderInputSchema = z.object({
   id: z.string().optional(),
@@ -39,17 +39,16 @@ const SaveConfigSchema = z.object({
 });
 
 export async function GET() {
-  const { user } = await getUser();
+  const { supabase, user } = await getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   if (!isAdminUser(user)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
-  const adminClient = createAdminClient();
-  const config = await getAiProvidersConfig(adminClient, { sanitizeForClient: true, skipCache: true });
+  const config = await getAiProvidersConfig(supabase, { sanitizeForClient: true, skipCache: true });
   return NextResponse.json({ config });
 }
 
 export async function PUT(req: Request) {
-  const { user } = await getUser();
+  const { supabase, user } = await getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   if (!isAdminUser(user)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
@@ -68,8 +67,7 @@ export async function PUT(req: Request) {
     );
   }
 
-  const adminClient = createAdminClient();
-  const result = await saveAiProvidersConfig(adminClient, parsed.data);
+  const result = await saveAiProvidersConfig(supabase, parsed.data);
   if (!result.ok) {
     return NextResponse.json({ error: result.error }, { status: 400 });
   }
@@ -78,7 +76,7 @@ export async function PUT(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const { user } = await getUser();
+  const { supabase, user } = await getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   if (!isAdminUser(user)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
@@ -89,8 +87,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Invalid request payload." }, { status: 400 });
   }
 
-  const adminClient = createAdminClient();
-  const fullConfig = await getAiProvidersConfig(adminClient, { sanitizeForClient: false, skipCache: true });
+  const fullConfig = await getAiProvidersConfig(supabase, { sanitizeForClient: false, skipCache: true });
 
   let target: AiProviderConnection | undefined;
   if (body.providerId) {
@@ -142,7 +139,7 @@ export async function POST(req: Request) {
           }
         : p,
     );
-    await saveAiProvidersConfig(adminClient, {
+    await saveAiProvidersConfig(supabase, {
       routingMode: fullConfig.routingMode,
       providers: updatedProviders,
     });
