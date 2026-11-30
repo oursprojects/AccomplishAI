@@ -1,7 +1,4 @@
-"use client";
-
-import type { ReactNode } from "react";
-import { motion, useReducedMotion } from "motion/react";
+import type { CSSProperties, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 interface BlurFadeProps {
@@ -13,8 +10,8 @@ interface BlurFadeProps {
 }
 
 /**
- * Magic UI-style BlurFade entrance that animates transform/opacity smoothly
- * and respects user prefers-reduced-motion.
+ * Pure-CSS entrance animation that runs smoothly on first paint without
+ * baking `opacity: 0` inline into SSR HTML or blocking on JS hydration.
  */
 export function BlurFade({
   children,
@@ -23,20 +20,15 @@ export function BlurFade({
   duration = 0.32,
   yOffset = 8,
 }: BlurFadeProps) {
-  const prefersReduced = useReducedMotion();
-
-  if (prefersReduced) {
-    return <div className={className}>{children}</div>;
-  }
+  const style = {
+    "--blur-fade-delay": `${Math.round(delay * 1000)}ms`,
+    "--blur-fade-duration": `${Math.round(duration * 1000)}ms`,
+    "--blur-fade-y": `${yOffset}px`,
+  } as CSSProperties;
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: yOffset }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration, delay, ease: [0.22, 1, 0.36, 1] }}
-      className={cn(className)}
-    >
+    <div style={style} className={cn("blur-fade-enter", className)}>
       {children}
-    </motion.div>
+    </div>
   );
 }
