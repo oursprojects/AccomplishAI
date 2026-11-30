@@ -58,9 +58,7 @@ interface ReportEditorProps {
   data: ReportData;
   onChange: (next: ReportData) => void;
   onSave: () => void;
-  onUndo: () => void;
   onCancelChanges: () => void;
-  canUndo: boolean;
   saving: boolean;
   hasChanges: boolean;
   defaultVerifier?: string;
@@ -76,9 +74,7 @@ export function ReportEditor({
   data,
   onChange,
   onSave,
-  onUndo,
   onCancelChanges,
-  canUndo,
   saving,
   hasChanges,
   defaultVerifier = "",
@@ -165,39 +161,18 @@ export function ReportEditor({
 
   return (
     <div className="space-y-4">
-      {/* Quick readiness & Undo / Cancel strip */}
-      <Card className="bg-[#F7F4EE] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-xs text-[#5E554A] tabular-nums">
-          <Icons8Icon name="approval" className="size-4.5" />
-          <span>
-            <strong className="font-medium text-[#1F1B16]">{completedSections}/6</strong> main sections ·{" "}
-            <strong className="font-medium text-[#1F1B16]">{workedDaysCount}</strong> day
-            {workedDaysCount === 1 ? "" : "s"} logged
-          </span>
-        </div>
-        <div className="flex items-center gap-1.5">
-          {canUndo && (
-            <Button type="button" size="sm" variant="outline" onClick={onUndo}>
-              <Icons8Icon name="undo" className="size-3.5" />
-              <span>Undo</span>
-            </Button>
-          )}
-          {hasChanges && (
-            <Button type="button" size="sm" variant="outline" onClick={onCancelChanges}>
-              <RotateCcw className="h-3 w-3" />
-              <span>Cancel Edits</span>
-            </Button>
-          )}
-        </div>
-      </Card>
-
       {/* Header metadata */}
       <Card className="p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-medium text-[#1F1B16] flex items-center gap-1.5">
-            <Icons8Icon name="edit" className="size-4" />
-            <span>Report Title, Header &amp; Period</span>
-          </h3>
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-sm font-medium text-[#1F1B16] flex items-center gap-1.5">
+              <Icons8Icon name="edit" className="size-4" />
+              <span>Header &amp; Period</span>
+            </h3>
+            <span className="font-mono text-xs text-[#7B7266] tabular-nums">
+              · {completedSections}/6 sections · {workedDaysCount}d
+            </span>
+          </div>
           <div className="flex flex-wrap items-center gap-1.5">
             <Button type="button" size="sm" variant="accent" onClick={() => setCalendarOpen(true)}>
               <CalendarDays className="size-3.5" />

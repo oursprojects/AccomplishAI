@@ -652,9 +652,7 @@ export function WorkspaceClient({
               data={data}
               onChange={handleDataChange}
               onSave={handleSave}
-              onUndo={handleUndo}
               onCancelChanges={handleCancelChanges}
-              canUndo={undoStack.length > 0}
               saving={saving}
               hasChanges={hasChanges}
               defaultVerifier={profile.default_verifier}

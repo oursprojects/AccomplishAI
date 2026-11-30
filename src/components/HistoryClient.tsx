@@ -87,7 +87,6 @@ function isReportReady(d: Partial<ReportData>): boolean {
 
 export function HistoryClient({
   initialReports,
-  maxReports,
   canCreateReport,
   initialStartDate = null,
   initialHolidayMondays = [],
@@ -96,7 +95,7 @@ export function HistoryClient({
   profileSnapshot,
 }: {
   initialReports: ReportSummary[];
-  maxReports: number | null;
+  maxReports?: number | null;
   canCreateReport: boolean;
   initialStartDate?: string | null;
   initialHolidayMondays?: string[];
@@ -504,17 +503,11 @@ export function HistoryClient({
       {/* Unified Editorial Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span className="font-mono text-xs text-[#7B7266]">Weekly Reports</span>
-            <span className="font-mono text-xs text-[#7B7266] tabular-nums">
-              · {reports.length} {maxReports === null ? "saved" : `/ ${maxReports} max`}
-            </span>
-          </div>
-          <h1 className="mt-1 text-2xl sm:text-3xl font-medium tracking-tight text-[#1F1B16]">
+          <h1 className="text-2xl sm:text-3xl font-medium tracking-tight text-[#1F1B16]">
             My Weekly Reports
           </h1>
           <p className="mt-1 text-sm text-[#5E554A]">
-            Open any sheet to refine entries with Accomplish AI, edit directly, and export to Word
+            Open a sheet to draft with AI, edit entries, or export to Word
           </p>
         </div>
 
@@ -777,8 +770,8 @@ export function HistoryClient({
               <div className="flex items-center justify-between gap-2 px-1">
                 <div className="flex items-center gap-1.5">
                   <Icons8Icon name="calendar" className="size-4" />
-                  <h2 className="text-xs font-medium text-[#5E554A]">
-                    {group.meta.label}
+                  <h2 className="text-xs font-medium text-[#1F1B16]">
+                    {group.meta.shortLabel}
                   </h2>
                 </div>
                 <span className="font-mono text-xs text-[#7B7266] tabular-nums">{group.meta.rangeText}</span>
@@ -787,9 +780,9 @@ export function HistoryClient({
               <div className="space-y-2">
                 {group.items.map((report) => {
                   const d = report.structured_data;
-                  const dateFallback = [d.date_from, d.date_to].filter(Boolean).join(" – ") || "Untitled Weekly Report";
-                  const displayTitle = report.title.trim() || dateFallback;
                   const wkNum = resolveWeekNumber(startDate, d.date_from ?? "", holidayMondays);
+                  const dateFallback = [d.date_from, d.date_to].filter(Boolean).join(" – ") || "Untitled Weekly Report";
+                  const displayTitle = report.title.trim() || (wkNum !== null ? `Week ${wkNum}` : dateFallback);
                   const ready = isReportReady(d);
                   const isDetailsOpen = Boolean(expandedIds[report.id]);
                   const created = new Date(report.created_at).toLocaleDateString(undefined, {
@@ -887,7 +880,6 @@ export function HistoryClient({
 
                             <div className="flex items-center gap-2 shrink-0">
                               <span className="font-mono text-xs text-[#5E554A] tabular-nums">
-                                {wkNum !== null ? `W${wkNum} · ` : ""}
                                 <span className={ready ? "text-[#14532D] font-medium" : "text-[#6B4E16]"}>
                                   {ready ? "Ready" : "Draft"}
                                 </span>

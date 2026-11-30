@@ -409,8 +409,7 @@ export function AdminClient({
     <div className="mx-auto max-w-6xl space-y-6 pb-8">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <span className="font-mono text-xs text-[#7B7266]">Admin Console</span>
-          <h1 className="mt-1 text-2xl sm:text-3xl font-medium tracking-tight text-[#1F1B16]">
+          <h1 className="text-2xl sm:text-3xl font-medium tracking-tight text-[#1F1B16]">
             Interns, AI Controls &amp; API Usage
           </h1>
           <p className="mt-1 text-sm text-[#5E554A]">

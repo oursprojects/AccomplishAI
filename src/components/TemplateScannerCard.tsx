@@ -201,14 +201,13 @@ export function TemplateScannerCard({ initialReview, onConfirmed }: TemplateScan
       {/* Unified Editorial Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="min-w-0">
-          <span className="font-mono text-xs text-[#7B7266]">Official template · 8.5&quot; × 11&quot;</span>
-          <h1 className="mt-1 text-2xl sm:text-3xl font-medium tracking-tight text-[#1F1B16]">
-            {review ? "Official Report Template" : "Set Up Report Template"}
+          <h1 className="text-2xl sm:text-3xl font-medium tracking-tight text-[#1F1B16]">
+            {review ? "Report Template" : "Set Up Report Template"}
           </h1>
           <p className="mt-1 text-sm text-[#5E554A]">
-            Edit any heading, label, signatory, or footer text on{" "}
+            Edit labels, signatory, or footer text on{" "}
             <code className="font-mono text-xs text-[#1F1B16]">{review ? review.template.name : "2026-Weekly-Accomplishment-Report.docx"}</code>{" "}
-            without changing borders or layout
+            (8.5&quot; × 11&quot;) without changing layout
           </p>
         </div>
 
@@ -395,10 +394,10 @@ export function TemplateScannerCard({ initialReview, onConfirmed }: TemplateScan
                 className="w-full sm:w-auto rounded-lg bg-[#1F1B16] px-5 py-2.5 text-sm font-medium text-[#F7F4EE] hover:bg-[#352F27] active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer"
               >
                 {saving
-                  ? "Saving Template..."
+                  ? "Saving…"
                   : review.template.status === "confirmed" && !hasChanges
-                    ? "Template Up to Date"
-                    : "Save & Use This Template"}
+                    ? "Saved"
+                    : "Save Template"}
               </button>
             </div>
           </section>

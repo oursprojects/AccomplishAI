@@ -223,19 +223,15 @@ export function DashboardClient({
       {/* Page header & primary action */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-xs text-[#7B7266]">Dashboard</span>
-            <span className="text-xs font-mono text-[#7B7266] truncate">
-              · {displayName}{profile.office ? ` · ${profile.office}` : ""}
-            </span>
-          </div>
-          <h1 className="mt-1 text-2xl sm:text-3xl font-medium tracking-tight text-[#1F1B16] text-balance">
+          <h1 className="text-2xl sm:text-3xl font-medium tracking-tight text-[#1F1B16] text-balance">
             Internship Overview
           </h1>
           <p className="mt-1 text-sm text-[#5E554A] text-pretty">
+            {displayName}
+            {profile.office ? ` · ${profile.office}` : ""}
             {profile.internship_start_date
-              ? `Week 1 began ${normalizeDateToLongFormat(profile.internship_start_date)} · 1 report per Monday–Friday week`
-              : "Track cumulative OJT hours, weekly reports, and daily AI prompt allowance"}
+              ? ` · Week 1 began ${normalizeDateToLongFormat(profile.internship_start_date)}`
+              : ""}
           </p>
         </div>
 
@@ -502,7 +498,7 @@ export function DashboardClient({
                 href="/profile"
                 className="inline-flex items-center gap-1 text-xs font-medium text-[#1E40AF] hover:underline"
               >
-                <span>Open Profile Settings</span>
+                <span>Open Profile</span>
                 <ArrowRight className="size-3.5" />
               </Link>
             </div>
@@ -569,7 +565,7 @@ export function DashboardClient({
       {/* Recent Reports */}
       <Card className="overflow-hidden">
         <div className="border-b border-[#E6DFD3] px-5 py-3.5 flex items-center justify-between gap-2">
-          <h2 className="text-sm font-medium text-[#1F1B16]">Recent Weekly Reports</h2>
+          <h2 className="text-sm font-medium text-[#1F1B16]">Recent Reports</h2>
           <Link href="/" className="text-xs font-medium text-[#1E40AF] hover:underline">
             View all ({reports.length}) →
           </Link>
@@ -578,7 +574,7 @@ export function DashboardClient({
         {reports.length === 0 ? (
           <div className="p-6 text-center space-y-1.5">
             <p className="text-sm font-medium text-[#1F1B16]">No reports created yet</p>
-            <p className="text-xs text-[#5E554A]">Click Create Week 1 above to start your first report</p>
+            <p className="text-xs text-[#5E554A]">Click New Week 1 above to start your first report</p>
           </div>
         ) : (
           <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -590,7 +586,10 @@ export function DashboardClient({
                 startDateIso: profile.internship_start_date,
               });
               const ready = isReady(d);
-              const titleText = r.title.trim() || cat.rangeText;
+              const titleText = r.title.trim() || (cat.weekNumber !== null ? `Week ${cat.weekNumber}` : cat.rangeText);
+              const showWeekInMeta =
+                cat.weekNumber !== null && !titleText.toLowerCase().includes(`week ${cat.weekNumber}`);
+              const showRangeLine = titleText !== cat.rangeText;
 
               return (
                 <div
@@ -604,15 +603,17 @@ export function DashboardClient({
                       />
                       <span className="text-sm font-medium text-[#1F1B16] truncate">{titleText}</span>
                       <span className="font-mono text-xs text-[#7B7266] tabular-nums">
-                        {cat.weekNumber !== null ? `Week ${cat.weekNumber} · ` : ""}
+                        {showWeekInMeta ? `Week ${cat.weekNumber} · ` : ""}
                         {ready ? "Ready" : "Draft"}
-                        {d.hours_this_week ? ` · ${d.hours_this_week} hrs` : ""}
+                        {d.hours_this_week ? ` · ${d.hours_this_week}h` : ""}
                       </span>
                     </div>
-                    <p className="inline-flex items-center gap-1.5 text-xs text-[#5E554A] pl-3.5">
-                      <Calendar className="size-3.5 text-[#7B7266] shrink-0" />
-                      <span className="truncate">{cat.rangeText}</span>
-                    </p>
+                    {showRangeLine && (
+                      <p className="inline-flex items-center gap-1.5 text-xs text-[#5E554A] pl-3.5">
+                        <Calendar className="size-3.5 text-[#7B7266] shrink-0" />
+                        <span className="truncate">{cat.rangeText}</span>
+                      </p>
+                    )}
                   </div>
 
                   <Button asChild size="sm" variant="default" className="self-start sm:self-center shrink-0">

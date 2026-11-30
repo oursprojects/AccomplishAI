@@ -78,9 +78,8 @@ export function ProfileForm({ initial }: { initial: EditableProfile }) {
     <form onSubmit={handleSubmit} className="mx-auto max-w-6xl space-y-6 pb-8">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="min-w-0">
-          <span className="font-mono text-xs text-[#7B7266]">Intern Profile</span>
-          <h1 className="mt-1 text-2xl sm:text-3xl font-medium tracking-tight text-[#1F1B16]">
-            Intern Profile &amp; Calendar Anchor
+          <h1 className="text-2xl sm:text-3xl font-medium tracking-tight text-[#1F1B16]">
+            Profile &amp; Calendar Anchor
           </h1>
           <p className="mt-1 text-sm text-[#5E554A]">
             Saved defaults and your start date calculate Week 1, Week 2, and working weeks automatically
