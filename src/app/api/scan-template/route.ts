@@ -1,5 +1,3 @@
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { jsonError, parseJsonBody, safeServerError } from "@/lib/api-utils";
@@ -7,10 +5,14 @@ import { getUser } from "@/lib/supabase/server";
 import { isReportKey } from "@/lib/report-schema";
 import type { FieldAssignment } from "@/lib/docx/mapping";
 import { DEFAULT_TEMPLATE_TEXTS, type TemplateTextOverrides } from "@/lib/docx/types";
-import { confirmTemplate, loadActiveTemplateReview, scanAndStoreTemplate } from "@/lib/templates/pipeline";
+import {
+  confirmTemplate,
+  loadActiveTemplateReview,
+  readDefaultTemplateBuffer,
+  scanAndStoreTemplate,
+} from "@/lib/templates/pipeline";
 
 const DEFAULT_TEMPLATE_NAME = "2026-Weekly-Accomplishment-Report.docx";
-const DEFAULT_TEMPLATE_PATH = join(process.cwd(), "templates", DEFAULT_TEMPLATE_NAME);
 
 const customTextKeys = Object.keys(DEFAULT_TEMPLATE_TEXTS) as Array<keyof TemplateTextOverrides>;
 const customTextsSchema = z
@@ -56,7 +58,7 @@ export async function POST() {
   if (!user) return jsonError(401, "Unauthorized");
 
   try {
-    const buffer = await readFile(DEFAULT_TEMPLATE_PATH);
+    const buffer = await readDefaultTemplateBuffer();
     const review = await scanAndStoreTemplate(supabase, user.id, buffer, DEFAULT_TEMPLATE_NAME);
     return NextResponse.json({ review }, { status: 201 });
   } catch (err) {

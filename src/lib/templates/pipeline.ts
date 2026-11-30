@@ -11,6 +11,7 @@ import type { Candidate, DetectedField, TemplateTextOverrides } from "@/lib/docx
 import { DOCX_MIME } from "@/lib/docx/fill";
 import { mapCandidatesWithAI } from "@/lib/ai/field-mapper";
 import { TEMPLATE_BUCKET, templatePaths } from "@/lib/env";
+import { DEFAULT_TEMPLATE_B64 } from "./default-template-b64";
 
 type Supabase = SupabaseClient<Database>;
 
@@ -56,10 +57,14 @@ export async function readDefaultTemplateBuffer(): Promise<Buffer> {
   try {
     return await readFile(DEFAULT_TEMPLATE_PATH);
   } catch {
-    return await readFile(
-      /*turbopackIgnore: true*/
-      fileURLToPath(new URL("../../../templates/2026-Weekly-Accomplishment-Report.docx", import.meta.url)),
-    );
+    try {
+      return await readFile(
+        /*turbopackIgnore: true*/
+        fileURLToPath(new URL("../../../templates/2026-Weekly-Accomplishment-Report.docx", import.meta.url)),
+      );
+    } catch {
+      return Buffer.from(DEFAULT_TEMPLATE_B64, "base64");
+    }
   }
 }
 

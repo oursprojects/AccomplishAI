@@ -41,7 +41,17 @@ export async function GET(request: Request) {
   try {
     buffer = await loadTemplateMasterBuffer(supabase, user.id, tpl);
   } catch (dlError) {
-    return safeServerError("api/template-file GET", dlError, "Could not download template file.");
+    const code =
+      dlError && typeof dlError === "object" && "code" in dlError && typeof dlError.code === "string"
+        ? dlError.code
+        : dlError instanceof Error
+          ? dlError.name
+          : "ERR";
+    return safeServerError(
+      "api/template-file GET",
+      dlError,
+      `Could not download template file (${code}).`,
+    );
   }
 
   const safeName = tpl.name.replace(/["\r\n]/g, "").slice(0, 120) || "template.docx";
