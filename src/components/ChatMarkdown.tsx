@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { Check, Copy } from "lucide-react";
-import { parseChatFileSpec } from "@/lib/chat-file-export";
+import { parseChatFileSpec, type MessageVisualBlock } from "@/lib/chat-file-export";
 import { ChatChart, parseChartSpec } from "./ChatChart";
 import { ChatFileExport } from "./ChatFileExport";
 import { ChatMermaid } from "./ChatMermaid";
@@ -124,8 +124,39 @@ function splitCells(line: string): string[] {
  * Rich, safe ChatGPT-style Markdown renderer supporting interactive ```chart blocks,
  * fenced code blocks with copy button, tables, blockquotes, links, lists, headings, and inline formatting.
  */
+function collectMessageVisuals(lines: string[]): MessageVisualBlock[] {
+  const visuals: MessageVisualBlock[] = [];
+  let idx = 0;
+  while (idx < lines.length) {
+    const m = lines[idx].trim().match(/^```([a-zA-Z0-9_-]*)\s*$/);
+    if (!m) {
+      idx++;
+      continue;
+    }
+    const lang = (m[1] ?? "").toLowerCase();
+    idx++;
+    const buf: string[] = [];
+    while (idx < lines.length && !lines[idx].trim().startsWith("```")) {
+      buf.push(lines[idx]);
+      idx++;
+    }
+    if (idx < lines.length && lines[idx].trim().startsWith("```")) idx++;
+    const raw = buf.join("\n");
+    if (lang === "mermaid") {
+      visuals.push({ kind: "mermaid", code: raw });
+    } else if (lang === "chart" || lang === "json" || lang === "") {
+      const chartSpec = parseChartSpec(raw);
+      if (chartSpec && (lang === "chart" || /"(?:type|chartType|series|datasets)"\s*:/.test(raw))) {
+        visuals.push({ kind: "chart", spec: chartSpec });
+      }
+    }
+  }
+  return visuals;
+}
+
 export function ChatMarkdown({ content }: { content: string }) {
   const lines = content.replace(/\r\n/g, "\n").split("\n");
+  const messageVisuals = collectMessageVisuals(lines);
   const blocks: React.ReactNode[] = [];
   let i = 0;
 
@@ -146,21 +177,21 @@ export function ChatMarkdown({ content }: { content: string }) {
         i++;
       }
       const rawCode = codeLines.join("\n");
-      if (lang === "chart") {
-        const spec = parseChartSpec(rawCode);
-        if (spec) {
-          blocks.push(<ChatChart key={`chart-${i}`} spec={spec} />);
-          continue;
-        }
-      }
       if (lang === "mermaid") {
         blocks.push(<ChatMermaid key={`mmd-${i}`} code={rawCode} />);
         continue;
       }
-      if (lang === "file" || lang === "export" || lang === "document") {
+      if (lang === "file" || lang === "export" || lang === "document" || lang === "json") {
         const fileSpec = parseChatFileSpec(rawCode);
-        if (fileSpec) {
-          blocks.push(<ChatFileExport key={`file-${i}`} spec={fileSpec} />);
+        if (fileSpec && (lang !== "json" || /"(?:format|fileType)"\s*:/.test(rawCode))) {
+          blocks.push(<ChatFileExport key={`file-${i}`} spec={fileSpec} messageVisuals={messageVisuals} />);
+          continue;
+        }
+      }
+      if (lang === "chart" || lang === "json" || lang === "") {
+        const spec = parseChartSpec(rawCode);
+        if (spec && (lang === "chart" || /"(?:type|chartType|series|datasets)"\s*:/.test(rawCode))) {
+          blocks.push(<ChatChart key={`chart-${i}`} spec={spec} />);
           continue;
         }
       }

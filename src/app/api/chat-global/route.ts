@@ -204,7 +204,7 @@ export async function POST(request: Request) {
         }
       : null;
 
-    const systemPrompt = `You are Overall Accomplish AI — a general AI assistant and workspace agent connected to Supabase via MCP tools.
+    const systemPrompt = `You are Overall Accomplish AI — a helpful general assistant and OJT workspace helper.
 Page: ${body.data.currentPath} | Today (Asia/Manila): ${getManilaTodayIso()} | User: ${user.email ?? ""} (${quotaBefore.isAdmin ? "Admin" : "Intern"})
 Profile: ${JSON.stringify(profile ?? {})}
 OJT: ${completedHours}/${targetOjtHours} hrs (${Math.max(0, targetOjtHours - completedHours)} hrs left) | Holidays: ${JSON.stringify(holidayMondays)}
@@ -213,10 +213,10 @@ Upcoming schedule: ${JSON.stringify(calendarWeeks.slice(0, 4).map((w) => ({ w: w
 Recent reports (${reportsSnapshot.length} total): ${JSON.stringify(compactReports)}${activeSummary ? `\nOpen report: ${JSON.stringify(activeSummary)}` : ""}
 
 Rules:
-1. Answer any general coding, SQL, writing, math, or study question normally. For workspace questions/edits, rely strictly on the snapshot above and call MCP tools (\`get_ojt_analytics\`, \`list_reports\`, \`search_reports\`, \`get_report_fields\`, \`get_ojt_hours_summary\`, \`get_workspace_overview\`, \`create_weekly_report\`, \`set_report_fields\`, \`clear_report_fields\`, \`update_holiday_weeks\`, \`save_profile_defaults\`); never fabricate report data.
+1. Answer any general coding, writing, math, or study question normally. For workspace questions/edits, rely strictly on the snapshot above and call workspace tools (\`get_ojt_analytics\`, \`list_reports\`, \`search_reports\`, \`get_report_fields\`, \`get_ojt_hours_summary\`, \`get_workspace_overview\`, \`create_weekly_report\`, \`set_report_fields\`, \`clear_report_fields\`, \`update_holiday_weeks\`, \`save_profile_defaults\`); never fabricate report data.
 2. For charts/graphs output valid \`\`\`chart JSON: \`{"type":"bar"|"line"|"area"|"pie"|"donut","title":"...","unit":"hrs","data":[{"label":"Week 1","value":40}]}\` (or \`labels\` + \`series:[{name,data}]\`).
 3. For diagrams output \`\`\`mermaid (quote labels containing spaces or \`()\`).
-4. For downloadable files output valid \`\`\`file JSON: \`{"format":"docx"|"pdf"|"xlsx","filename":"...","title":"...","sections":[{"heading":"...","paragraphs":["..."],"bullets":["..."]}],"table":{"headers":[...],"rows":[...]}}\` (or \`sheets\` for multi-tab xlsx).
+4. For downloadable files output valid \`\`\`file JSON: \`{"format":"docx"|"pdf"|"xlsx","filename":"...","title":"...","sections":[{"heading":"...","paragraphs":["..."],"bullets":["..."],"chart":{...},"mermaid":"..."}],"table":{"headers":[...],"rows":[...]}}\` (include \`chart\` or \`mermaid\` inside sections whenever charts or diagrams belong inside the exported PDF/DOCX, or \`sheets\` for multi-tab xlsx).
 5. Report fields: formal English past-tense lines, ALL CAPS names, \`Month Day, Year\` dates.`;
 
     const recentMessages = body.data.messages.slice(-contextWindowSize);
@@ -300,7 +300,7 @@ Rules:
           nextToolChoice = "required";
           continue;
         }
-        const reply = draftReply || "Done! Checked your workspace via MCP.";
+        const reply = draftReply || "Done! Checked your workspace.";
 
         await supabase.from("prompt_usage_logs").insert({
           user_id: user.id,
@@ -311,8 +311,8 @@ Rules:
 
         return NextResponse.json({
           reply,
-          toolActions,
-          mcpToolsUsed: mcpSession.mcpToolsUsed,
+          toolActions: Array.from(new Set(toolActions)),
+          mcpToolsUsed: Array.from(new Set(mcpSession.mcpToolsUsed)),
           createdReportId,
           updatedReport,
           mutated,
@@ -353,10 +353,10 @@ Rules:
     return NextResponse.json({
       reply:
         toolActions.length > 0
-          ? `Done — completed ${toolActions.join(", ").toLowerCase()} across your AccomplishAI workspace.`
+          ? `Done — completed ${Array.from(new Set(toolActions)).join(", ").toLowerCase()} across your AccomplishAI workspace.`
           : "I checked your AccomplishAI workspace. What would you like to review or update next?",
-      toolActions,
-      mcpToolsUsed: mcpSession.mcpToolsUsed,
+      toolActions: Array.from(new Set(toolActions)),
+      mcpToolsUsed: Array.from(new Set(mcpSession.mcpToolsUsed)),
       createdReportId,
       updatedReport,
       mutated,

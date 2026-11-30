@@ -49,7 +49,15 @@ export type Icons8IconName =
   | "send"
   | "facebook"
   | "mail"
-  | "lock";
+  | "lock"
+  | "google"
+  | "api"
+  | "api-settings"
+  | "math"
+  | "globe"
+  | "plus"
+  | "cancel"
+  | "delete-user";
 
 interface Icons8IconProps {
   name: Icons8IconName;

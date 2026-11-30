@@ -73,6 +73,17 @@ export const createClient = cache(async function createClient(): Promise<Supabas
   return createAuthenticatedClient(token);
 });
 
+/** Creates a synchronous Supabase client using the server service role key for privileged operations. */
+export function createAdminClient(): SupabaseClient<Database> {
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  if (serviceRoleKey) {
+    return createSupabaseClient<Database>(publicEnv.supabaseUrl, serviceRoleKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+  }
+  return createAnonClient();
+}
+
 interface ResolvedIdentity {
   clerkId: string;
   token: string | null;
@@ -218,6 +229,15 @@ async function resolveOrProvisionProfile(
 
       if (linked) return linked;
     }
+  }
+
+  // Only auto-provision a brand-new profile for the primary administrator email.
+  // All intern accounts must exist in `profiles` via Admin creation or approved request.
+  const isOwnerAdmin =
+    Boolean(identity.emailVerified && identity.email) &&
+    identity.email === "mikorynosantiago@gmail.com";
+  if (!isOwnerAdmin) {
+    return null;
   }
 
   const upperFirstLast = [identity.firstName, identity.lastName]

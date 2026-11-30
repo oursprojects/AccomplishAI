@@ -5,7 +5,6 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   ExternalLink,
-  FileCode2,
   History,
   Loader2,
   Maximize2,
@@ -20,7 +19,6 @@ import {
 import type { QuotaStatus } from "@/lib/admin";
 import { getGlobalThinkingPhrases } from "@/lib/ai/thinking-status";
 import { Icons8Icon, type Icons8IconName } from "@/components/icons/Icons8Icon";
-import { exportChatFile } from "@/lib/chat-file-export";
 import {
   ACCEPTED_CHAT_FILE_EXTENSIONS,
   formatFileSize,
@@ -126,7 +124,7 @@ const INITIAL_WELCOME: GlobalChatTurn = {
   id: "global-welcome",
   role: "assistant",
   content:
-    "Hi! I'm **Overall Accomplish AI** — your full **ChatGPT-style assistant** connected via **MCP · Supabase**.\n\n- **Ask anything like ChatGPT:** coding, SQL, writing, emails, math, translations, **charts**, **Mermaid diagrams**, or **DOCX / PDF / Excel** exports.\n- **Analyze & manage your OJT workspace:** attach files (`.docx`, `.csv`, `.json`, `.txt`, code), type `/` for quick tools, forecast completion dates, and edit reports.",
+    "Hi! I'm **Overall Accomplish AI** — your workspace and general assistant.\n\n- **Ask anything:** coding, writing, emails, math, translations, charts, diagrams, or formatted documents.\n- **Manage your OJT workspace:** attach files (`.docx`, `.csv`, `.json`, `.txt`), type `/` for shortcuts, forecast completion dates, and edit reports.",
 };
 
 function makeEmptyThread(): SavedThread {
@@ -166,7 +164,6 @@ export function GlobalAssistantDrawer({
   const [sending, setSending] = useState(false);
   const [wideMode, setWideMode] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [thinkingIdx, setThinkingIdx] = useState(0);
   const [queueNotice, setQueueNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -278,14 +275,13 @@ export function GlobalAssistantDrawer({
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        if (exportMenuOpen) setExportMenuOpen(false);
-        else if (historyOpen) setHistoryOpen(false);
+        if (historyOpen) setHistoryOpen(false);
         else onOpenChange(false);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, onOpenChange, exportMenuOpen, historyOpen]);
+  }, [open, onOpenChange, historyOpen]);
 
   async function runChatTurn(
     historyToSend: GlobalChatTurn[],
@@ -469,45 +465,6 @@ export function GlobalAssistantDrawer({
     }
   }
 
-  async function handleExportThread(fmt: "docx" | "pdf" | "md") {
-    setExportMenuOpen(false);
-    const title = activeThread?.title && activeThread.title !== "New Chat" ? activeThread.title : "Overall AI Chat";
-    const filename = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "accomplish-chat";
-    const turns = messages.filter((m) => m.id !== "global-welcome");
-
-    if (fmt === "md") {
-      const mdText = [
-        `# ${title}`,
-        `_Exported from AccomplishAI on ${new Date().toLocaleString()}_`,
-        "",
-        ...turns.map((m) => `### ${m.role === "user" ? "You" : "Overall Accomplish AI"}\n\n${m.content}`),
-      ].join("\n\n");
-      const blob = new Blob([mdText], { type: "text/markdown;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `${filename}.md`;
-      a.click();
-      URL.revokeObjectURL(url);
-      return;
-    }
-
-    await exportChatFile(
-      {
-        format: fmt,
-        filename,
-        title,
-        subtitle: `Exported from Overall Accomplish AI · ${new Date().toLocaleDateString()}`,
-        sections: turns.map((m) => ({
-          heading: m.role === "user" ? "You" : "Overall Accomplish AI",
-          paragraphs: m.content.split(/\n{2,}/).filter(Boolean),
-        })),
-        sheets: [],
-      },
-      fmt,
-    );
-  }
-
   async function handleCopy(id: string, text: string) {
     try {
       await navigator.clipboard.writeText(text);
@@ -569,12 +526,9 @@ export function GlobalAssistantDrawer({
           <div className="flex items-center gap-2.5 min-w-0">
             <Icons8Icon name="clawd" className="size-6 shrink-0" />
             <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h2 className="text-sm font-medium text-[#1F1B16] truncate">Overall Accomplish AI</h2>
-                <span className="font-mono text-xs text-[#7B7266] shrink-0 hidden sm:inline">MCP</span>
-              </div>
+              <h2 className="text-sm font-medium text-[#1F1B16] truncate">Overall Accomplish AI</h2>
               <p className="text-xs text-[#5E554A] truncate">
-                Charts, Mermaid, DOCX/PDF/Excel &amp; workspace tools
+                General &amp; OJT workspace assistant
               </p>
             </div>
           </div>
@@ -585,7 +539,6 @@ export function GlobalAssistantDrawer({
               size="sm"
               variant={historyOpen ? "accent" : "outline"}
               onClick={() => {
-                setExportMenuOpen(false);
                 setHistoryOpen((v) => !v);
               }}
               title="Saved chat history"
@@ -605,52 +558,6 @@ export function GlobalAssistantDrawer({
               <Icons8Icon name="add-file" className="size-4" />
               <span className="hidden sm:inline text-xs">New</span>
             </Button>
-
-            {messages.length > 1 && (
-              <div className="relative">
-                <Button
-                  type="button"
-                  size="icon"
-                  variant="ghost"
-                  onClick={() => {
-                    setHistoryOpen(false);
-                    setExportMenuOpen((v) => !v);
-                  }}
-                  title="Export conversation"
-                  aria-label="Export conversation"
-                >
-                  <Icons8Icon name="download" className="size-4" />
-                </Button>
-                {exportMenuOpen && (
-                  <div className="absolute right-0 top-10 z-30 w-44 rounded-lg border border-[#E6DFD3] bg-white p-1 shadow-lg text-xs">
-                    <button
-                      type="button"
-                      onClick={() => void handleExportThread("pdf")}
-                      className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-[#EFE9DF] cursor-pointer"
-                    >
-                      <Icons8Icon name="pdf" className="size-4" />
-                      <span>Export PDF</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void handleExportThread("docx")}
-                      className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-[#EFE9DF] cursor-pointer"
-                    >
-                      <Icons8Icon name="document" className="size-4" />
-                      <span>Export Word (.docx)</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void handleExportThread("md")}
-                      className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-[#EFE9DF] cursor-pointer"
-                    >
-                      <FileCode2 className="size-3.5 text-[#7B7266]" />
-                      <span>Export Markdown</span>
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
 
             <Button
               type="button"
@@ -833,16 +740,10 @@ export function GlobalAssistantDrawer({
 
               {m.role === "assistant" && (
                 <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                  {m.toolActions?.map((act, idx) => (
+                  {Array.from(new Set(m.toolActions ?? [])).map((act, idx) => (
                     <Badge key={idx} variant="success" className="font-medium">
                       <Icons8Icon name="check" className="size-3.5" />
                       {act}
-                    </Badge>
-                  ))}
-                  {m.mcpToolsUsed?.map((tool) => (
-                    <Badge key={tool} variant="outline" className="font-mono text-[11px] gap-1">
-                      <Icons8Icon name="database" className="size-3" />
-                      <span>{`MCP: ${tool}`}</span>
                     </Badge>
                   ))}
                   {m.createdReportId && (
@@ -1063,8 +964,7 @@ export function GlobalAssistantDrawer({
           </div>
           <p className="text-xs text-[#7B7266] px-1">
             Type <kbd className="font-mono">/</kbd> for shortcuts · Drop{" "}
-            <span className="font-medium text-[#1F1B16]">.docx, .csv, .json, .txt</span> · Ask for{" "}
-            <span className="font-medium text-[#1F1B16]">charts, Mermaid, DOCX, PDF, Excel</span>
+            <span className="font-medium text-[#1F1B16]">.docx, .csv, .json, .txt</span>
           </p>
         </form>
       </aside>

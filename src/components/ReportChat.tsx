@@ -278,13 +278,6 @@ export function ReportChat({
 
         <div className="flex flex-wrap items-center gap-2">
           <span
-            title="AI reads & updates your database via AccomplishAI MCP (/api/mcp)"
-            className="inline-flex items-center gap-1 font-mono text-xs text-[#7B7266]"
-          >
-            <Icons8Icon name="database" className="size-4" />
-            <span>MCP</span>
-          </span>
-          <span
             title="Full conversation history with automatic sliding context window"
             className="font-mono text-xs text-[#7B7266] tabular-nums"
           >
@@ -342,21 +335,11 @@ export function ReportChat({
             </div>
             {m.role === "assistant" && (
               <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                {m.toolActions?.map((act, idx) => (
+                {Array.from(new Set(m.toolActions ?? [])).map((act, idx) => (
                   <Badge key={idx} variant="success" className="font-medium">
                     <AnimatedCheckIcon className="size-3" />
                     {act}
                   </Badge>
-                ))}
-                {m.mcpToolsUsed?.map((toolName) => (
-                  <span
-                    key={toolName}
-                    className="inline-flex items-center gap-1 rounded-md border border-[#E6DFD3] bg-white px-2 py-0.5 font-mono text-xs text-[#5E554A]"
-                    title="Executed over AccomplishAI's MCP server"
-                  >
-                    <Icons8Icon name="database" className="size-3.5" />
-                    <span>{toolName}</span>
-                  </span>
                 ))}
                 {m.id !== "welcome" && m.id !== "welcome-existing" && m.id !== "cleared-chat" && (
                   <button

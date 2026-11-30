@@ -118,6 +118,8 @@ export type Database = {
           max_bullets_per_day: number;
           max_chat_messages: number;
           global_rpm_limit: number;
+          ai_routing_mode: string;
+          ai_providers_json: Json;
           updated_at: string;
         };
         Insert: {
@@ -129,9 +131,39 @@ export type Database = {
           max_bullets_per_day?: number;
           max_chat_messages?: number;
           global_rpm_limit?: number;
+          ai_routing_mode?: string;
+          ai_providers_json?: Json;
           updated_at?: string;
         };
         Update: Partial<Database["public"]["Tables"]["admin_settings"]["Insert"]>;
+        Relationships: [];
+      };
+      account_requests: {
+        Row: {
+          id: string;
+          email: string;
+          clerk_user_id: string | null;
+          full_name: string;
+          office: string;
+          auth_provider: string;
+          status: string;
+          notes: string;
+          created_at: string;
+          reviewed_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          email: string;
+          clerk_user_id?: string | null;
+          full_name?: string;
+          office?: string;
+          auth_provider?: string;
+          status?: string;
+          notes?: string;
+          created_at?: string;
+          reviewed_at?: string | null;
+        };
+        Update: Partial<Database["public"]["Tables"]["account_requests"]["Insert"]>;
         Relationships: [];
       };
       user_quotas: {

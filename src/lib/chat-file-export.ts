@@ -1,6 +1,13 @@
 "use client";
 
+import { parseChartSpec, type ParsedChartSpec } from "@/components/ChatChart";
+import { renderChartSpecToPng, renderMermaidToPng, type RenderedVisualPng } from "@/lib/chat-visual-render";
+
 export type ExportFileFormat = "docx" | "pdf" | "xlsx";
+
+export type MessageVisualBlock =
+  | { kind: "chart"; spec: ParsedChartSpec }
+  | { kind: "mermaid"; code: string };
 
 export interface ExportTableSpec {
   headers: string[];
@@ -12,6 +19,8 @@ export interface ExportSectionSpec {
   paragraphs?: string[];
   bullets?: string[];
   table?: ExportTableSpec;
+  chart?: ParsedChartSpec;
+  mermaid?: string;
 }
 
 export interface ExportSheetSpec {
@@ -64,7 +73,8 @@ function parseTable(raw: unknown): ExportTableSpec | undefined {
 export function parseChatFileSpec(rawJson: string): ChatFileSpec | null {
   let obj: Record<string, unknown>;
   try {
-    const parsed = JSON.parse(rawJson.trim());
+    const cleaned = rawJson.trim().replace(/,\s*([}\]])/g, "$1");
+    const parsed = JSON.parse(cleaned);
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
     obj = parsed as Record<string, unknown>;
   } catch {
@@ -79,22 +89,36 @@ export function parseChatFileSpec(rawJson: string): ChatFileSpec | null {
   const sections: ExportSectionSpec[] = Array.isArray(obj.sections)
     ? obj.sections
         .filter((s): s is Record<string, unknown> => Boolean(s && typeof s === "object" && !Array.isArray(s)))
-        .map((s) => ({
-          heading: typeof s.heading === "string" && s.heading.trim() ? s.heading.trim() : undefined,
-          paragraphs: Array.isArray(s.paragraphs)
-            ? s.paragraphs.map((p) => String(p ?? "").trim()).filter(Boolean)
-            : typeof s.body === "string" && s.body.trim()
-              ? [s.body.trim()]
+        .map((s) => {
+          const chartRaw = s.chart && typeof s.chart === "object" ? parseChartSpec(JSON.stringify(s.chart)) : null;
+          const mermaidRaw = typeof s.mermaid === "string" && s.mermaid.trim() ? s.mermaid.trim() : undefined;
+          return {
+            heading: typeof s.heading === "string" && s.heading.trim() ? s.heading.trim() : undefined,
+            paragraphs: Array.isArray(s.paragraphs)
+              ? s.paragraphs.map((p) => String(p ?? "").trim()).filter(Boolean)
+              : typeof s.body === "string" && s.body.trim()
+                ? [s.body.trim()]
+                : undefined,
+            bullets: Array.isArray(s.bullets)
+              ? s.bullets.map((b) => String(b ?? "").trim()).filter(Boolean)
               : undefined,
-          bullets: Array.isArray(s.bullets)
-            ? s.bullets.map((b) => String(b ?? "").trim()).filter(Boolean)
-            : undefined,
-          table: parseTable(s.table),
-        }))
+            table: parseTable(s.table),
+            ...(chartRaw ? { chart: chartRaw } : {}),
+            ...(mermaidRaw ? { mermaid: mermaidRaw } : {}),
+          };
+        })
     : [];
 
   if (sections.length === 0 && typeof obj.content === "string" && obj.content.trim()) {
     sections.push({ paragraphs: obj.content.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean) });
+  }
+
+  if (obj.chart && typeof obj.chart === "object") {
+    const topChart = parseChartSpec(JSON.stringify(obj.chart));
+    if (topChart) sections.push({ heading: topChart.title, chart: topChart });
+  }
+  if (typeof obj.mermaid === "string" && obj.mermaid.trim()) {
+    sections.push({ heading: "Diagram", mermaid: obj.mermaid.trim() });
   }
 
   const table = parseTable(obj.table);
@@ -144,9 +168,19 @@ function collectAllTables(spec: ChatFileSpec): Array<{ label?: string; table: Ex
   return out;
 }
 
-async function exportDocx(spec: ChatFileSpec): Promise<void> {
+async function resolveVisualPngs(visuals: MessageVisualBlock[] = []): Promise<RenderedVisualPng[]> {
+  const rendered: RenderedVisualPng[] = [];
+  for (const v of visuals) {
+    const img = v.kind === "chart" ? await renderChartSpecToPng(v.spec) : await renderMermaidToPng(v.code);
+    if (img) rendered.push(img);
+  }
+  return rendered;
+}
+
+async function exportDocx(spec: ChatFileSpec, extraVisuals: MessageVisualBlock[] = []): Promise<void> {
   const {
     Document,
+    ImageRun,
     Packer,
     Paragraph,
     TextRun,
@@ -261,6 +295,47 @@ async function exportDocx(spec: ChatFileSpec): Promise<void> {
       children.push(buildWordTable(sec.table));
       children.push(new Paragraph({ text: "", spacing: { after: 120 } }));
     }
+    if (sec.chart) {
+      const img = await renderChartSpecToPng(sec.chart);
+      if (img) {
+        const w = 540;
+        const h = Math.round((img.height / img.width) * w);
+        children.push(
+          new Paragraph({
+            children: [new ImageRun({ data: img.pngBytes, transformation: { width: w, height: h }, type: "png" })],
+            spacing: { before: 80, after: 140 },
+          }),
+        );
+      }
+    }
+    if (sec.mermaid) {
+      const img = await renderMermaidToPng(sec.mermaid);
+      if (img) {
+        const w = 540;
+        const h = Math.round((img.height / img.width) * w);
+        children.push(
+          new Paragraph({
+            children: [new ImageRun({ data: img.pngBytes, transformation: { width: w, height: h }, type: "png" })],
+            spacing: { before: 80, after: 140 },
+          }),
+        );
+      }
+    }
+  }
+
+  const hasSectionVisuals = spec.sections.some((s) => Boolean(s.chart || s.mermaid));
+  if (!hasSectionVisuals && extraVisuals.length > 0) {
+    const extraPngs = await resolveVisualPngs(extraVisuals);
+    for (const img of extraPngs) {
+      const w = 540;
+      const h = Math.round((img.height / img.width) * w);
+      children.push(
+        new Paragraph({
+          children: [new ImageRun({ data: img.pngBytes, transformation: { width: w, height: h }, type: "png" })],
+          spacing: { before: 100, after: 140 },
+        }),
+      );
+    }
   }
 
   if (spec.table) {
@@ -287,7 +362,7 @@ async function exportDocx(spec: ChatFileSpec): Promise<void> {
   triggerBlobDownload(blob, `${spec.filename}.docx`);
 }
 
-async function exportPdf(spec: ChatFileSpec): Promise<void> {
+async function exportPdf(spec: ChatFileSpec, extraVisuals: MessageVisualBlock[] = []): Promise<void> {
   const { jsPDF } = await import("jspdf");
   const { default: autoTable } = await import("jspdf-autotable");
 
@@ -374,7 +449,39 @@ async function exportPdf(spec: ChatFileSpec): Promise<void> {
       ensureSpace(60);
       renderPdfTable(sec.table);
     }
+    if (sec.chart) {
+      const img = await renderChartSpecToPng(sec.chart);
+      if (img) {
+        const drawW = contentWidth;
+        const drawH = Math.min(270, (img.height / img.width) * drawW);
+        ensureSpace(drawH + 16);
+        doc.addImage(img.pngDataUrl, "PNG", margin, y, drawW, drawH);
+        y += drawH + 14;
+      }
+    }
+    if (sec.mermaid) {
+      const img = await renderMermaidToPng(sec.mermaid);
+      if (img) {
+        const drawW = contentWidth;
+        const drawH = Math.min(290, (img.height / img.width) * drawW);
+        ensureSpace(drawH + 16);
+        doc.addImage(img.pngDataUrl, "PNG", margin, y, drawW, drawH);
+        y += drawH + 14;
+      }
+    }
     y += 4;
+  }
+
+  const hasSectionVisuals = spec.sections.some((s) => Boolean(s.chart || s.mermaid));
+  if (!hasSectionVisuals && extraVisuals.length > 0) {
+    const extraPngs = await resolveVisualPngs(extraVisuals);
+    for (const img of extraPngs) {
+      const drawW = contentWidth;
+      const drawH = Math.min(290, (img.height / img.width) * drawW);
+      ensureSpace(drawH + 16);
+      doc.addImage(img.pngDataUrl, "PNG", margin, y, drawW, drawH);
+      y += drawH + 14;
+    }
   }
 
   if (spec.table) {
@@ -488,14 +595,18 @@ async function exportExcel(spec: ChatFileSpec): Promise<void> {
   await writeXlsxFile(multi).toFile(`${spec.filename}.xlsx`);
 }
 
-export async function exportChatFile(spec: ChatFileSpec, format: ExportFileFormat = spec.format): Promise<void> {
+export async function exportChatFile(
+  spec: ChatFileSpec,
+  format: ExportFileFormat = spec.format,
+  extraVisuals: MessageVisualBlock[] = [],
+): Promise<void> {
   if (format === "pdf") {
-    await exportPdf(spec);
+    await exportPdf(spec, extraVisuals);
     return;
   }
   if (format === "xlsx") {
     await exportExcel(spec);
     return;
   }
-  await exportDocx(spec);
+  await exportDocx(spec, extraVisuals);
 }

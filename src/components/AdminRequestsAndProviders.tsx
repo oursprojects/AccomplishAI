@@ -1,0 +1,947 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { ChevronDown, ChevronUp, Loader2, Pencil, Save, Trash2 } from "lucide-react";
+import {
+  AI_PROVIDER_PRESETS,
+  type AiProviderConnection,
+  type AiProviderKind,
+  type AiProvidersRuntimeConfig,
+  type AiRoutingMode,
+} from "@/lib/ai-providers-shared";
+import { Icons8Icon } from "@/components/icons/Icons8Icon";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { toast } from "@/components/ui/toast";
+
+export interface AccountRequestRow {
+  id: string;
+  email: string;
+  clerk_user_id: string | null;
+  full_name: string;
+  office: string;
+  auth_provider: string;
+  status: string;
+  notes: string;
+  created_at: string;
+  reviewed_at: string | null;
+}
+
+interface AdminRequestsAndProvidersProps {
+  initialRequests: AccountRequestRow[];
+  requestsSchemaReady: boolean;
+  initialProvidersConfig: AiProvidersRuntimeConfig;
+}
+
+function formatShortDate(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+}
+
+interface DraftProviderForm {
+  id?: string;
+  kind: AiProviderKind;
+  apiFormat: "openai_compatible" | "anthropic_messages";
+  label: string;
+  endpointUrl: string;
+  apiKey: string;
+  defaultModel: string;
+  fallbackModelsText: string;
+  autoChooseModel: boolean;
+  fallbackProviderId: string;
+  priority: number;
+  enabled: boolean;
+  timeoutSeconds: string;
+  temperature: string;
+  organizationId: string;
+  customHeadersJson: string;
+}
+
+function makeEmptyDraft(kind: AiProviderKind = "gemini", nextPriority = 10): DraftProviderForm {
+  const p = AI_PROVIDER_PRESETS[kind];
+  return {
+    kind,
+    apiFormat: p.format,
+    label: p.name,
+    endpointUrl: p.defaultEndpoint,
+    apiKey: "",
+    defaultModel: p.defaultModel,
+    fallbackModelsText: p.suggestedModels.slice(1).join(", "),
+    autoChooseModel: p.suggestedModels.length > 1,
+    fallbackProviderId: "",
+    priority: nextPriority,
+    enabled: true,
+    timeoutSeconds: "35",
+    temperature: "",
+    organizationId: "",
+    customHeadersJson: "",
+  };
+}
+
+function providerToDraft(p: AiProviderConnection): DraftProviderForm {
+  return {
+    id: p.id,
+    kind: p.kind,
+    apiFormat: p.apiFormat,
+    label: p.label,
+    endpointUrl: p.endpointUrl,
+    apiKey: "",
+    defaultModel: p.defaultModel,
+    fallbackModelsText: (p.fallbackModels ?? []).join(", "),
+    autoChooseModel: p.autoChooseModel,
+    fallbackProviderId: p.fallbackProviderId ?? "",
+    priority: p.priority,
+    enabled: p.enabled,
+    timeoutSeconds: p.timeoutSeconds ? String(p.timeoutSeconds) : "35",
+    temperature: p.temperature !== null && p.temperature !== undefined ? String(p.temperature) : "",
+    organizationId: p.organizationId ?? "",
+    customHeadersJson: p.customHeadersJson ?? "",
+  };
+}
+
+export function AdminRequestsAndProviders({
+  initialRequests,
+  requestsSchemaReady,
+  initialProvidersConfig,
+}: AdminRequestsAndProvidersProps) {
+  const router = useRouter();
+  const [requests, setRequests] = useState<AccountRequestRow[]>(initialRequests);
+  const [reviewingId, setReviewingId] = useState<string | null>(null);
+  const [showReviewedHistory, setShowReviewedHistory] = useState(false);
+
+  const [routingMode, setRoutingMode] = useState<AiRoutingMode>(initialProvidersConfig.routingMode);
+  const [providers, setProviders] = useState<AiProviderConnection[]>(initialProvidersConfig.providers);
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [showOptionalFields, setShowOptionalFields] = useState(false);
+  const [draft, setDraft] = useState<DraftProviderForm>(() => makeEmptyDraft("gemini", 10));
+  const [savingProviders, setSavingProviders] = useState(false);
+  const [testingId, setTestingId] = useState<string | null>(null);
+
+  const pendingRequests = requests.filter((r) => r.status === "pending");
+  const reviewedRequests = requests.filter((r) => r.status !== "pending");
+  const activeProviders = providers.filter((p) => p.enabled && p.hasApiKey);
+
+  async function handleReviewRequest(reqRow: AccountRequestRow, action: "approve" | "reject") {
+    if (reviewingId) return;
+    setReviewingId(reqRow.id);
+    try {
+      const res = await fetch("/api/account-requests", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: reqRow.id, action }),
+      });
+      const json = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok || !json.ok) {
+        throw new Error(json.error ?? `Failed to ${action} request.`);
+      }
+      setRequests((prev) =>
+        prev.map((r) =>
+          r.id === reqRow.id
+            ? { ...r, status: action === "approve" ? "approved" : "rejected", reviewed_at: new Date().toISOString() }
+            : r,
+        ),
+      );
+      toast.success(
+        action === "approve"
+          ? `Approved ${reqRow.email} — intern can now sign in.`
+          : `Declined access request for ${reqRow.email}.`,
+      );
+      if (action === "approve") {
+        router.refresh();
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not process request.");
+    } finally {
+      setReviewingId(null);
+    }
+  }
+
+  async function persistConfig(nextMode: AiRoutingMode, nextList: AiProviderConnection[]) {
+    setSavingProviders(true);
+    try {
+      const res = await fetch("/api/admin/providers", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          routingMode: nextMode,
+          providers: nextList.map((p) => ({
+            id: p.id,
+            kind: p.kind,
+            apiFormat: p.apiFormat,
+            label: p.label,
+            endpointUrl: p.endpointUrl,
+            ...(p.apiKey?.trim() ? { apiKey: p.apiKey.trim() } : {}),
+            defaultModel: p.defaultModel,
+            fallbackModels: p.fallbackModels,
+            autoChooseModel: p.autoChooseModel,
+            fallbackProviderId: p.fallbackProviderId,
+            priority: p.priority,
+            enabled: p.enabled,
+            temperature: p.temperature ?? null,
+            timeoutSeconds: p.timeoutSeconds ?? null,
+            organizationId: p.organizationId ?? "",
+            customHeadersJson: p.customHeadersJson ?? "",
+          })),
+        }),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        config?: AiProvidersRuntimeConfig;
+        error?: string;
+      };
+      if (!res.ok || !json.ok || !json.config) {
+        throw new Error(json.error ?? "Failed to save AI provider configuration.");
+      }
+      setRoutingMode(json.config.routingMode);
+      setProviders(json.config.providers);
+      toast.success("AI provider configuration saved.");
+      return true;
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not save provider settings.");
+      return false;
+    } finally {
+      setSavingProviders(false);
+    }
+  }
+
+  async function handleSaveDraftProvider(e: React.FormEvent) {
+    e.preventDefault();
+    const isEditing = Boolean(draft.id);
+    if (!isEditing && !draft.apiKey.trim()) {
+      toast.error("API Key is required when adding a new API connection.");
+      return;
+    }
+    if (!draft.label.trim() || !draft.endpointUrl.trim() || !draft.defaultModel.trim()) {
+      toast.error("Please fill all required fields (Label, Endpoint URL, and Primary Model).");
+      return;
+    }
+
+    const fallbackModels = draft.fallbackModelsText
+      .split(",")
+      .map((s) => s.trim())
+      .filter((m) => m && m !== draft.defaultModel.trim());
+
+    const nextConnection: AiProviderConnection = {
+      id: draft.id || `prov-${crypto.randomUUID()}`,
+      kind: draft.kind,
+      apiFormat: draft.apiFormat,
+      label: draft.label.trim(),
+      endpointUrl: draft.endpointUrl.trim(),
+      apiKey: draft.apiKey.trim() || undefined,
+      hasApiKey: isEditing || Boolean(draft.apiKey.trim()),
+      maskedApiKey: draft.apiKey.trim() ? "••••••••" : "",
+      defaultModel: draft.defaultModel.trim(),
+      fallbackModels,
+      autoChooseModel: draft.autoChooseModel,
+      fallbackProviderId: draft.fallbackProviderId || null,
+      priority: Number(draft.priority) || 10,
+      enabled: draft.enabled,
+      timeoutSeconds: draft.timeoutSeconds.trim() ? Number(draft.timeoutSeconds) || 35 : null,
+      temperature: draft.temperature.trim() ? Number(draft.temperature) : null,
+      organizationId: draft.organizationId.trim(),
+      customHeadersJson: draft.customHeadersJson.trim(),
+    };
+
+    const nextList = isEditing
+      ? providers.map((p) => (p.id === draft.id ? { ...p, ...nextConnection } : p))
+      : [...providers, nextConnection];
+
+    const ok = await persistConfig(routingMode, nextList);
+    if (ok) {
+      setEditorOpen(false);
+    }
+  }
+
+  async function handleTestProvider(providerId: string) {
+    if (testingId) return;
+    setTestingId(providerId);
+    try {
+      const res = await fetch("/api/admin/providers", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ providerId }),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        latencyMs?: number;
+        modelUsed?: string;
+        error?: string;
+        providers?: AiProviderConnection[];
+      };
+      if (json.providers) {
+        setProviders(json.providers);
+      }
+      if (json.ok) {
+        toast.success(`Connected cleanly to ${json.modelUsed} (${json.latencyMs}ms).`);
+      } else {
+        toast.error(json.error ?? "Connection test failed.");
+      }
+    } catch {
+      toast.error("Connection test request failed.");
+    } finally {
+      setTestingId(null);
+    }
+  }
+
+  async function handleTestUnsavedDraft() {
+    if (!draft.endpointUrl.trim() || !draft.defaultModel.trim()) {
+      toast.error("Enter Endpoint URL and Primary Model before testing.");
+      return;
+    }
+    if (!draft.id && !draft.apiKey.trim()) {
+      toast.error("Enter an API Key to test this new connection.");
+      return;
+    }
+    setTestingId("draft");
+    try {
+      const res = await fetch("/api/admin/providers", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          providerId: draft.id,
+          draft: {
+            id: draft.id,
+            kind: draft.kind,
+            apiFormat: draft.apiFormat,
+            label: draft.label.trim() || "Draft API",
+            endpointUrl: draft.endpointUrl.trim(),
+            ...(draft.apiKey.trim() ? { apiKey: draft.apiKey.trim() } : {}),
+            defaultModel: draft.defaultModel.trim(),
+            fallbackModels: draft.fallbackModelsText
+              .split(",")
+              .map((s) => s.trim())
+              .filter(Boolean),
+            autoChooseModel: draft.autoChooseModel,
+            fallbackProviderId: draft.fallbackProviderId || null,
+            priority: Number(draft.priority) || 10,
+            enabled: draft.enabled,
+            timeoutSeconds: draft.timeoutSeconds.trim() ? Number(draft.timeoutSeconds) || 35 : null,
+            temperature: draft.temperature.trim() ? Number(draft.temperature) : null,
+            organizationId: draft.organizationId.trim(),
+            customHeadersJson: draft.customHeadersJson.trim(),
+          },
+        }),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        latencyMs?: number;
+        modelUsed?: string;
+        error?: string;
+      };
+      if (json.ok) {
+        toast.success(`Test passed (${json.modelUsed} in ${json.latencyMs}ms)!`);
+      } else {
+        toast.error(json.error ?? "Test failed.");
+      }
+    } finally {
+      setTestingId(null);
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* 1. Pending Intern Account Requests */}
+      <Card className="p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-medium text-[#1F1B16] flex items-center gap-2">
+              <Icons8Icon name="approval" className="size-4.5" />
+              <span>Intern Account Access Requests</span>
+              <Badge variant={pendingRequests.length > 0 ? "warning" : "outline"} className="tabular-nums">
+                {pendingRequests.length} Pending
+              </Badge>
+            </h2>
+            <p className="text-xs text-[#5E554A] mt-0.5">
+              Review intern sign-up requests (email or Google) before granting workspace access
+            </p>
+          </div>
+
+          {reviewedRequests.length > 0 && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => setShowReviewedHistory((v) => !v)}
+            >
+              <span>{showReviewedHistory ? "Hide reviewed" : `Show reviewed (${reviewedRequests.length})`}</span>
+            </Button>
+          )}
+        </div>
+
+        {!requestsSchemaReady ? (
+          <div className="rounded-xl border border-dashed border-[#D9D2C5] bg-[#F7F4EE] px-4 py-3 text-xs text-[#5E554A]">
+            Run <code className="font-mono text-[#1F1B16]">supabase/migrations/0018_requests_and_ai_providers.sql</code> in Supabase SQL Editor to enable intern approval requests and external AI API persistence.
+          </div>
+        ) : pendingRequests.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-[#E6DFD3] bg-[#F7F4EE]/60 px-4 py-3 text-xs text-[#7B7266]">
+            No pending intern requests right now.
+          </div>
+        ) : (
+          <div className="divide-y divide-[#E6DFD3] rounded-xl border border-[#E6DFD3] bg-white overflow-hidden">
+            {pendingRequests.map((reqRow) => (
+              <div
+                key={reqRow.id}
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3"
+              >
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-medium text-[#1F1B16] truncate">
+                      {reqRow.full_name || "Intern Applicant"}
+                    </span>
+                    <Badge variant="outline" className="gap-1 text-[11px]">
+                      <Icons8Icon
+                        name={reqRow.auth_provider === "google" ? "google" : "mail"}
+                        className="size-3.5"
+                      />
+                      <span>{reqRow.auth_provider === "google" ? "Google" : "Email"}</span>
+                    </Badge>
+                    <Badge variant="outline" className="font-mono text-[11px]">
+                      {reqRow.office || "DNX"}
+                    </Badge>
+                  </div>
+                  <p className="text-xs text-[#5E554A] font-mono truncate">
+                    {reqRow.email} · Requested {formatShortDate(reqRow.created_at)}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={reviewingId !== null}
+                    onClick={() => void handleReviewRequest(reqRow, "reject")}
+                    className="border-[#FECACA] text-[#991B1B] hover:bg-[#FEF2F2]"
+                  >
+                    <Icons8Icon name="cancel" className="size-3.5" />
+                    <span>Decline</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="accent"
+                    disabled={reviewingId !== null}
+                    onClick={() => void handleReviewRequest(reqRow, "approve")}
+                  >
+                    {reviewingId === reqRow.id ? (
+                      <Loader2 className="size-3.5 animate-spin" />
+                    ) : (
+                      <Icons8Icon name="approval" className="size-3.5" />
+                    )}
+                    <span>Approve</span>
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {showReviewedHistory && reviewedRequests.length > 0 && (
+          <div className="rounded-xl border border-[#E6DFD3] bg-[#F7F4EE]/70 p-3 space-y-2">
+            <p className="text-xs font-medium text-[#5E554A]">Previously Reviewed Requests</p>
+            <div className="space-y-1.5">
+              {reviewedRequests.map((r) => (
+                <div
+                  key={r.id}
+                  className="flex flex-wrap items-center justify-between gap-2 text-xs bg-white rounded-lg border border-[#E6DFD3] px-3 py-2"
+                >
+                  <span className="font-mono text-[#1F1B16] truncate">
+                    {r.email} ({r.full_name || "No name"})
+                  </span>
+                  <Badge variant={r.status === "approved" ? "success" : "destructive"}>
+                    {r.status}
+                  </Badge>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </Card>
+
+      {/* 2. Connected External AI API Services & Multi-Provider Routing */}
+      <Card className="p-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-medium text-[#1F1B16] flex items-center gap-2">
+              <Icons8Icon name="api-settings" className="size-4.5" />
+              <span>AI Service Connections &amp; Fallback Routing</span>
+            </h2>
+            <p className="text-xs text-[#5E554A] mt-0.5">
+              Connect Gemini, Claude, OpenAI, OpenRouter, additional Groq keys, or custom endpoints with fallback chains and model auto-choose
+            </p>
+          </div>
+
+          <Button
+            type="button"
+            size="sm"
+            variant="accent"
+            disabled={!initialProvidersConfig.schemaReady}
+            onClick={() => {
+              const nextPrio = (providers.length + 1) * 10;
+              setDraft(makeEmptyDraft("gemini", nextPrio));
+              setShowOptionalFields(false);
+              setEditorOpen(true);
+            }}
+          >
+            <Icons8Icon name="plus" className="size-4" />
+            <span>Connect API</span>
+          </Button>
+        </div>
+
+        {/* Connected APIs Summary Strip */}
+        <div className="rounded-xl border border-[#E6DFD3] bg-[#F7F4EE] p-3.5 space-y-3">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="font-medium text-[#1F1B16] flex items-center gap-1.5">
+                <Icons8Icon name="globe" className="size-4" />
+                <span>Connected APIs ({activeProviders.length}):</span>
+              </span>
+              {activeProviders.length === 0 ? (
+                <span className="text-[#7B7266]">Built-in server pool active (no external APIs linked yet)</span>
+              ) : (
+                activeProviders.map((p) => (
+                  <Badge
+                    key={p.id}
+                    variant={p.lastStatus === "error" ? "destructive" : "success"}
+                    className="gap-1 font-medium"
+                  >
+                    <Icons8Icon name="api" className="size-3.5" />
+                    <span>{p.label}</span>
+                    <span className="font-mono text-[10px] opacity-80">({p.defaultModel})</span>
+                  </Badge>
+                ))
+              )}
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <label htmlFor="ai-routing-mode" className="text-xs font-medium text-[#5E554A]">
+                Routing:
+              </label>
+              <select
+                id="ai-routing-mode"
+                disabled={savingProviders || !initialProvidersConfig.schemaReady}
+                value={routingMode}
+                onChange={(e) => {
+                  const next = e.target.value as AiRoutingMode;
+                  setRoutingMode(next);
+                  void persistConfig(next, providers);
+                }}
+                className="rounded-lg border border-[#D9D2C5] bg-white px-2.5 py-1.5 text-xs font-medium text-[#1F1B16] cursor-pointer"
+              >
+                <option value="manual">Manual Priority &amp; Fallback</option>
+                <option value="auto">Auto Choose (Smart Provider Rotation)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        {/* List of Configured APIs */}
+        {providers.length > 0 && (
+          <div className="space-y-2.5">
+            {providers.map((p) => {
+              const allModels = [p.defaultModel, ...(p.fallbackModels ?? [])].filter(Boolean);
+              const fallbackTarget = p.fallbackProviderId
+                ? providers.find((x) => x.id === p.fallbackProviderId)?.label
+                : null;
+              return (
+                <div
+                  key={p.id}
+                  className="rounded-xl border border-[#E6DFD3] bg-white p-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Icons8Icon name="api" className="size-4 shrink-0" />
+                      <span className="text-sm font-medium text-[#1F1B16]">{p.label}</span>
+                      <Badge variant="outline" className="font-mono text-[11px] uppercase">
+                        {p.kind}
+                      </Badge>
+                      <Badge variant={p.enabled ? "success" : "outline"}>
+                        {p.enabled ? "Enabled" : "Paused"}
+                      </Badge>
+                      {p.lastStatus === "connected" && (
+                        <Badge variant="success" className="font-mono text-[11px]">
+                          Tested OK
+                        </Badge>
+                      )}
+                      {p.lastStatus === "error" && (
+                        <Badge variant="destructive" title={p.lastError ?? undefined}>
+                          Test Failed
+                        </Badge>
+                      )}
+                      {p.autoChooseModel && allModels.length > 1 && (
+                        <Badge variant="outline" className="text-[#1D4ED8] border-[#BFDBFE] bg-[#EFF6FF]">
+                          Auto-Choose ({allModels.length} models)
+                        </Badge>
+                      )}
+                    </div>
+                    <p className="text-xs text-[#5E554A] font-mono truncate">
+                      {p.endpointUrl} · Key: {p.maskedApiKey || "saved"} · Primary: {p.defaultModel}
+                    </p>
+                    <p className="text-xs text-[#7B7266]">
+                      Priority #{p.priority} ({p.priority < 50 ? "Primary before built-in" : "Fallback after built-in"})
+                      {allModels.length > 1 ? ` · Models: ${allModels.join(" → ")}` : ""}
+                      {fallbackTarget ? ` · Next fallback API: ${fallbackTarget}` : ""}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={testingId !== null}
+                      onClick={() => void handleTestProvider(p.id)}
+                    >
+                      {testingId === p.id ? (
+                        <Loader2 className="size-3.5 animate-spin" />
+                      ) : (
+                        <Icons8Icon name="refresh" className="size-3.5" />
+                      )}
+                      <span>Test</span>
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={savingProviders}
+                      onClick={() =>
+                        void persistConfig(
+                          routingMode,
+                          providers.map((item) =>
+                            item.id === p.id ? { ...item, enabled: !item.enabled } : item,
+                          ),
+                        )
+                      }
+                    >
+                      <span>{p.enabled ? "Pause" : "Enable"}</span>
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setDraft(providerToDraft(p));
+                        setShowOptionalFields(true);
+                        setEditorOpen(true);
+                      }}
+                    >
+                      <Pencil className="size-3.5" />
+                      <span>Edit</span>
+                    </Button>
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="ghost"
+                      disabled={savingProviders}
+                      onClick={() =>
+                        void persistConfig(
+                          routingMode,
+                          providers.filter((item) => item.id !== p.id),
+                        )
+                      }
+                      aria-label={`Remove ${p.label}`}
+                    >
+                      <Trash2 className="size-4 text-[#991B1B]" />
+                    </Button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Add / Edit API Service Panel */}
+        {editorOpen && (
+          <form
+            onSubmit={(e) => void handleSaveDraftProvider(e)}
+            className="rounded-xl border border-[#BFDBFE] bg-[#F7F4EE] p-4 space-y-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E6DFD3] pb-2.5">
+              <div className="flex items-center gap-2">
+                <Icons8Icon name="api" className="size-4.5" />
+                <h3 className="text-sm font-medium text-[#1F1B16]">
+                  {draft.id ? `Edit ${draft.label}` : "Connect New AI Service"}
+                </h3>
+              </div>
+              <Button type="button" size="sm" variant="ghost" onClick={() => setEditorOpen(false)}>
+                Cancel
+              </Button>
+            </div>
+
+            {/* Provider Presets */}
+            <div className="space-y-1.5">
+              <span className="block text-xs font-medium text-[#5E554A]">
+                Select Service Preset <Badge variant="outline" className="ml-1 text-[10px]">Required</Badge>
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {(Object.keys(AI_PROVIDER_PRESETS) as AiProviderKind[]).map((kindKey) => {
+                  const preset = AI_PROVIDER_PRESETS[kindKey];
+                  const active = draft.kind === kindKey;
+                  return (
+                    <button
+                      key={kindKey}
+                      type="button"
+                      onClick={() => {
+                        setDraft((prev) => ({
+                          ...prev,
+                          kind: kindKey,
+                          apiFormat: preset.format,
+                          label: prev.id ? prev.label : preset.name,
+                          endpointUrl: preset.defaultEndpoint,
+                          defaultModel: preset.defaultModel,
+                          fallbackModelsText: preset.suggestedModels.slice(1).join(", "),
+                        }));
+                      }}
+                      className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                        active
+                          ? "border-[#1D4ED8] bg-[#1D4ED8] text-white"
+                          : "border-[#D9D2C5] bg-white text-[#1F1B16] hover:bg-[#EFE9DF]"
+                      }`}
+                    >
+                      {preset.name}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="text-[11px] text-[#7B7266]">{AI_PROVIDER_PRESETS[draft.kind].notes}</p>
+            </div>
+
+            {/* Required Connection Fields */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="flex items-center gap-1.5 text-xs font-medium text-[#1F1B16] mb-1">
+                  <span>Connection Name</span>
+                  <Badge variant="destructive" className="text-[10px] px-1.5 py-0">Required</Badge>
+                </label>
+                <Input
+                  required
+                  value={draft.label}
+                  onChange={(e) => setDraft({ ...draft, label: e.target.value })}
+                  placeholder="e.g. Google Gemini Flash"
+                  className="bg-white text-xs"
+                />
+              </div>
+
+              <div>
+                <label className="flex items-center gap-1.5 text-xs font-medium text-[#1F1B16] mb-1">
+                  <span>API Endpoint URL</span>
+                  <Badge variant="destructive" className="text-[10px] px-1.5 py-0">Required</Badge>
+                </label>
+                <Input
+                  required
+                  type="url"
+                  value={draft.endpointUrl}
+                  onChange={(e) => setDraft({ ...draft, endpointUrl: e.target.value })}
+                  placeholder="https://..."
+                  className="bg-white font-mono text-xs"
+                />
+              </div>
+
+              <div>
+                <label className="flex items-center gap-1.5 text-xs font-medium text-[#1F1B16] mb-1">
+                  <span>API Key</span>
+                  <Badge variant={draft.id ? "outline" : "destructive"} className="text-[10px] px-1.5 py-0">
+                    {draft.id ? "Optional on edit (keeps current)" : "Required"}
+                  </Badge>
+                </label>
+                <Input
+                  type="password"
+                  required={!draft.id}
+                  value={draft.apiKey}
+                  onChange={(e) => setDraft({ ...draft, apiKey: e.target.value })}
+                  placeholder={
+                    draft.id ? "Leave blank to keep saved key" : AI_PROVIDER_PRESETS[draft.kind].keyPlaceholder
+                  }
+                  className="bg-white font-mono text-xs"
+                />
+              </div>
+
+              <div>
+                <label className="flex items-center gap-1.5 text-xs font-medium text-[#1F1B16] mb-1">
+                  <span>Primary Model ID</span>
+                  <Badge variant="destructive" className="text-[10px] px-1.5 py-0">Required</Badge>
+                </label>
+                <Input
+                  required
+                  value={draft.defaultModel}
+                  onChange={(e) => setDraft({ ...draft, defaultModel: e.target.value })}
+                  placeholder="e.g. gemini-2.5-flash"
+                  className="bg-white font-mono text-xs"
+                />
+              </div>
+            </div>
+
+            {/* Optional Model Fallback, Auto-Choose & Advanced Options */}
+            <div className="rounded-xl border border-[#E6DFD3] bg-white p-3 space-y-3">
+              <button
+                type="button"
+                onClick={() => setShowOptionalFields((v) => !v)}
+                className="w-full flex items-center justify-between text-xs font-medium text-[#1F1B16] cursor-pointer"
+              >
+                <span className="flex items-center gap-2">
+                  <span>Fallback Models, Auto-Choose &amp; Optional Settings</span>
+                  <Badge variant="outline" className="text-[10px]">Optional</Badge>
+                </span>
+                {showOptionalFields ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
+              </button>
+
+              {showOptionalFields && (
+                <div className="space-y-3 pt-2 border-t border-[#E6DFD3]">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="flex items-center gap-1.5 text-xs font-medium text-[#5E554A] mb-1">
+                        <span>Fallback Models (comma-separated)</span>
+                        <Badge variant="outline" className="text-[10px]">Optional</Badge>
+                      </label>
+                      <Input
+                        value={draft.fallbackModelsText}
+                        onChange={(e) => setDraft({ ...draft, fallbackModelsText: e.target.value })}
+                        placeholder="gemini-2.5-pro, gemini-2.0-flash"
+                        className="font-mono text-xs"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="flex items-center gap-1.5 text-xs font-medium text-[#5E554A] mb-1">
+                        <span>Fallback to Another Connected API</span>
+                        <Badge variant="outline" className="text-[10px]">Optional</Badge>
+                      </label>
+                      <select
+                        value={draft.fallbackProviderId}
+                        onChange={(e) => setDraft({ ...draft, fallbackProviderId: e.target.value })}
+                        className="w-full rounded-lg border border-[#D9D2C5] bg-white px-2.5 py-2 text-xs text-[#1F1B16]"
+                      >
+                        <option value="">Built-in default pool</option>
+                        {providers
+                          .filter((x) => x.id !== draft.id)
+                          .map((x) => (
+                            <option key={x.id} value={x.id}>
+                              {x.label} ({x.defaultModel})
+                            </option>
+                          ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <label className="flex items-center gap-2 text-xs font-medium text-[#1F1B16] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={draft.autoChooseModel}
+                      onChange={(e) => setDraft({ ...draft, autoChooseModel: e.target.checked })}
+                      className="size-4 accent-[#1D4ED8]"
+                    />
+                    <span>
+                      Auto-Choose from this API&apos;s model list (rotates &amp; falls back automatically across Primary + Fallback models)
+                    </span>
+                  </label>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+                    <div>
+                      <label className="block text-xs text-[#5E554A] mb-1">Priority (1 = First)</label>
+                      <Input
+                        type="number"
+                        min={1}
+                        max={999}
+                        value={draft.priority}
+                        onChange={(e) => setDraft({ ...draft, priority: Number(e.target.value) || 10 })}
+                        className="text-xs font-mono"
+                      />
+                      <span className="text-[10px] text-[#7B7266]">&lt;50 runs first · 50+ fallback</span>
+                    </div>
+                    <div>
+                      <label className="block text-xs text-[#5E554A] mb-1">API Protocol</label>
+                      <select
+                        value={draft.apiFormat}
+                        onChange={(e) =>
+                          setDraft({
+                            ...draft,
+                            apiFormat: e.target.value as "openai_compatible" | "anthropic_messages",
+                          })
+                        }
+                        className="w-full rounded-lg border border-[#D9D2C5] bg-white px-2 py-2 text-xs"
+                      >
+                        <option value="openai_compatible">OpenAI-Compatible</option>
+                        <option value="anthropic_messages">Anthropic Messages</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs text-[#5E554A] mb-1">Timeout (sec)</label>
+                      <Input
+                        type="number"
+                        min={5}
+                        max={180}
+                        value={draft.timeoutSeconds}
+                        onChange={(e) => setDraft({ ...draft, timeoutSeconds: e.target.value })}
+                        placeholder="35"
+                        className="text-xs font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs text-[#5E554A] mb-1">Temperature</label>
+                      <Input
+                        type="number"
+                        step="0.1"
+                        min={0}
+                        max={2}
+                        value={draft.temperature}
+                        onChange={(e) => setDraft({ ...draft, temperature: e.target.value })}
+                        placeholder="Default"
+                        className="text-xs font-mono"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block text-xs text-[#5E554A] mb-1">Organization / Project ID (opt.)</label>
+                      <Input
+                        value={draft.organizationId}
+                        onChange={(e) => setDraft({ ...draft, organizationId: e.target.value })}
+                        placeholder="Optional org header"
+                        className="text-xs font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs text-[#5E554A] mb-1">Custom Headers JSON (opt.)</label>
+                      <Input
+                        value={draft.customHeadersJson}
+                        onChange={(e) => setDraft({ ...draft, customHeadersJson: e.target.value })}
+                        placeholder='{"HTTP-Referer": "https://accomplishai.vercel.app"}'
+                        className="text-xs font-mono"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={testingId !== null || savingProviders}
+                onClick={() => void handleTestUnsavedDraft()}
+              >
+                {testingId === "draft" ? (
+                  <Loader2 className="size-3.5 animate-spin" />
+                ) : (
+                  <Icons8Icon name="refresh" className="size-3.5" />
+                )}
+                <span>Test Connection</span>
+              </Button>
+              <Button type="submit" size="sm" variant="accent" disabled={savingProviders}>
+                {savingProviders ? <Loader2 className="size-3.5 animate-spin" /> : <Save className="size-3.5" />}
+                <span>{draft.id ? "Update Connection" : "Save Connection"}</span>
+              </Button>
+            </div>
+          </form>
+        )}
+      </Card>
+    </div>
+  );
+}

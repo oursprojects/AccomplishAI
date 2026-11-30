@@ -5,7 +5,9 @@ import { getFastUser } from "@/lib/supabase/server";
 import { getUserQuotaStatus } from "@/lib/admin";
 import { normalizeHolidayMondays } from "@/lib/internship-calendar";
 import { AppShell } from "@/components/AppShell";
+import { currentUser } from "@clerk/nextjs/server";
 import { ProfileForm } from "@/components/ProfileForm";
+import { AccountSecurityPanel, type ConnectedGoogleInfo } from "@/components/AccountSecurityPanel";
 import SubpageLoading from "./loading";
 
 async function ProfileContent() {
@@ -37,9 +39,30 @@ async function ProfileContent() {
     holiday_mondays: normalizeHolidayMondays(user.user_metadata?.holiday_mondays),
   };
 
+  const clerkUser = await currentUser();
+  const googleAccount = clerkUser?.externalAccounts?.find(
+    (acc) => acc.provider === "google" || acc.provider === "oauth_google",
+  );
+  const connectedGoogle: ConnectedGoogleInfo | null = googleAccount
+    ? {
+        email: googleAccount.emailAddress || user.email || "",
+        displayName:
+          [googleAccount.firstName, googleAccount.lastName].filter(Boolean).join(" ").trim() ||
+          [clerkUser?.firstName, clerkUser?.lastName].filter(Boolean).join(" ").trim() ||
+          "Google Account",
+        imageUrl: googleAccount.imageUrl || null,
+        verified: googleAccount.verification?.status === "verified",
+      }
+    : null;
+
   return (
     <AppShell userEmail={user.email ?? ""} quota={quota}>
       <ProfileForm initial={initial} />
+      <AccountSecurityPanel
+        connectedGoogle={connectedGoogle}
+        userEmail={user.email ?? ""}
+        isAdmin={quota.isAdmin}
+      />
     </AppShell>
   );
 }

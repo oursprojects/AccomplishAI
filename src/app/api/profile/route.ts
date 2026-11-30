@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
+import { clerkClient } from "@clerk/nextjs/server";
 import { z } from "zod";
+import { isAdminUser } from "@/lib/admin";
 import { jsonError, parseJsonBody, safeServerError } from "@/lib/api-utils";
-import { getUser } from "@/lib/supabase/server";
+import { createAdminClient, getUser } from "@/lib/supabase/server";
 
 const isoDateStrict = z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD date format.");
 
@@ -97,4 +99,56 @@ export async function PUT(request: Request) {
     : nextHolidays;
 
   return NextResponse.json({ profile: { ...data, holiday_mondays: savedHolidays } });
+}
+
+export async function DELETE(request: Request) {
+  const { supabase, user } = await getUser();
+  if (!user) return jsonError(401, "Unauthorized");
+  if (isAdminUser(user)) {
+    return jsonError(400, "Primary administrator account cannot be deleted from profile settings.");
+  }
+
+  let body: { confirmText?: string } = {};
+  try {
+    body = (await request.json()) as { confirmText?: string };
+  } catch {
+    body = {};
+  }
+
+  if (body.confirmText !== "DELETE") {
+    return jsonError(400, "Type DELETE to confirm permanent account removal.");
+  }
+
+  const adminClient = createAdminClient();
+
+  // Remove any template files stored in Supabase Storage
+  const { data: tplRows } = await supabase
+    .from("templates")
+    .select("storage_path")
+    .eq("user_id", user.id);
+
+  const storagePaths = (tplRows ?? []).map((t) => t.storage_path).filter(Boolean);
+  if (storagePaths.length > 0) {
+    await adminClient.storage.from("templates").remove(storagePaths).catch(() => {});
+  }
+
+  if (user.email) {
+    await adminClient.from("account_requests").delete().eq("email", user.email.toLowerCase());
+  }
+
+  const { error: deleteErr } = await adminClient.from("profiles").delete().eq("id", user.id);
+  if (deleteErr) {
+    return safeServerError("api/profile DELETE", deleteErr, "Could not delete your account.");
+  }
+
+  if (user.clerkId) {
+    try {
+      const clerk = await clerkClient();
+      await clerk.users.deleteUser(user.clerkId);
+    } catch (err) {
+      console.warn("[api/profile DELETE clerk]", err);
+    }
+  }
+
+  return NextResponse.json({ ok: true });
 }

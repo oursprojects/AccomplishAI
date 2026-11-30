@@ -51,36 +51,71 @@ function normalizeType(raw: unknown): ChartType {
   return "bar";
 }
 
+function cleanChartJsonInput(raw: string): string {
+  return raw
+    .trim()
+    .replace(/^\uFEFF/, "")
+    .replace(/,\s*([}\]])/g, "$1");
+}
+
 /**
- * Parses a ```chart JSON block flexibly so slightly varied LLM schemas
- * (`data: [{ label, value }]` or `labels + values` or `labels + series`) render cleanly.
+ * Parses a ```chart (or chart-shaped ```json) block flexibly so slightly varied LLM schemas
+ * (`data: [{ label, value }]`, `labels + values`, `labels + series`, or Chart.js `datasets`) render cleanly.
  */
 export function parseChartSpec(rawJson: string): ParsedChartSpec | null {
-  let obj: Record<string, unknown>;
+  let parsed: unknown;
   try {
-    const parsed = JSON.parse(rawJson.trim());
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
-    obj = parsed as Record<string, unknown>;
+    parsed = JSON.parse(cleanChartJsonInput(rawJson));
   } catch {
     return null;
   }
 
-  const type = normalizeType(obj.type);
+  let obj: Record<string, unknown>;
+  if (Array.isArray(parsed)) {
+    obj = { type: "bar", title: "Chart", data: parsed };
+  } else if (parsed && typeof parsed === "object") {
+    const rec = parsed as Record<string, unknown>;
+    obj =
+      rec.chart && typeof rec.chart === "object" && !Array.isArray(rec.chart)
+        ? (rec.chart as Record<string, unknown>)
+        : rec;
+  } else {
+    return null;
+  }
+
+  const type = normalizeType(obj.type ?? obj.chartType);
   const title = typeof obj.title === "string" && obj.title.trim() ? obj.title.trim() : "Chart";
   const subtitle = typeof obj.subtitle === "string" && obj.subtitle.trim() ? obj.subtitle.trim() : undefined;
   const unit = typeof obj.unit === "string" && obj.unit.trim() ? obj.unit.trim() : undefined;
 
-  // Format A: { labels: [...], series: [{ name, data|values, color? }] }
-  if (Array.isArray(obj.labels) && Array.isArray(obj.series) && obj.series.length > 0) {
-    const labels = obj.labels.map((l, idx) => String(l ?? `Item ${idx + 1}`));
+  const rawLabels = Array.isArray(obj.labels)
+    ? obj.labels
+    : Array.isArray(obj.categories)
+      ? obj.categories
+      : null;
+  const rawSeriesList = Array.isArray(obj.series)
+    ? obj.series
+    : Array.isArray(obj.datasets)
+      ? obj.datasets
+      : null;
+
+  // Format A: { labels|categories: [...], series|datasets: [{ name|label, data|values, color? }] }
+  if (rawLabels && rawSeriesList && rawSeriesList.length > 0) {
+    const labels = rawLabels.map((l, idx) => String(l ?? `Item ${idx + 1}`));
     const series: NormalizedSeries[] = [];
-    obj.series.forEach((s, idx) => {
+    rawSeriesList.forEach((s, idx) => {
       if (!s || typeof s !== "object") return;
       const rec = s as Record<string, unknown>;
       const rawVals = Array.isArray(rec.data) ? rec.data : Array.isArray(rec.values) ? rec.values : null;
       if (!rawVals) return;
+      const seriesName =
+        typeof rec.name === "string" && rec.name.trim()
+          ? rec.name.trim()
+          : typeof rec.label === "string" && rec.label.trim()
+            ? rec.label.trim()
+            : `Series ${idx + 1}`;
       series.push({
-        name: typeof rec.name === "string" && rec.name.trim() ? rec.name.trim() : `Series ${idx + 1}`,
+        name: seriesName,
         color: typeof rec.color === "string" && rec.color.trim() ? rec.color.trim() : PALETTE[idx % PALETTE.length],
         values: labels.map((_, i) => toFiniteNumber(rawVals[i])),
       });
@@ -90,10 +125,15 @@ export function parseChartSpec(rawJson: string): ParsedChartSpec | null {
     }
   }
 
-  // Format B: { labels: [...], values: [...] }
-  if (Array.isArray(obj.labels) && Array.isArray(obj.values)) {
-    const labels = obj.labels.map((l, idx) => String(l ?? `Item ${idx + 1}`));
-    const values = labels.map((_, i) => toFiniteNumber((obj.values as unknown[])[i]));
+  // Format B: { labels|categories: [...], values|data: [number...] }
+  const simpleValues = Array.isArray(obj.values)
+    ? obj.values
+    : Array.isArray(obj.data) && obj.data.every((v) => typeof v === "number" || typeof v === "string")
+      ? obj.data
+      : null;
+  if (rawLabels && simpleValues) {
+    const labels = rawLabels.map((l, idx) => String(l ?? `Item ${idx + 1}`));
+    const values = labels.map((_, i) => toFiniteNumber(simpleValues[i]));
     if (labels.length > 0) {
       return {
         type,

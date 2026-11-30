@@ -1,188 +1,369 @@
 import "server-only";
 import Groq from "groq-sdk";
 import { PoolBusyError, runWithGroqLoadBalancer } from "./rate-limiter";
+import {
+  buildProviderModelCandidates,
+  getActiveExternalProvidersPlan,
+  invokeExternalProvider,
+  ProviderHttpError,
+  type UnifiedMessage,
+  type UnifiedTool,
+} from "./external-providers";
+import type { AiProviderConnection } from "@/lib/ai-providers-shared";
 
-// Active Groq models per current rate-limit catalog
 export const GROQ_TEXT_MODEL = "openai/gpt-oss-120b";
 export const GROQ_TEXT_FALLBACK_MODELS = ["openai/gpt-oss-20b", "qwen/qwen3.8-27b"] as const;
 export const GROQ_STT_MODEL = "whisper-large-v3-turbo";
 export const GROQ_STT_FALLBACK_MODEL = "whisper-large-v3";
 
-let client: Groq | null = null;
-
+let _groq: Groq | null = null;
 export function getGroq(): Groq {
+  if (_groq) return _groq;
   const apiKey = process.env.GROQ_API_KEY;
   if (!apiKey) throw new MissingGroqKeyError();
-  client ??= new Groq({ apiKey, maxRetries: 1, timeout: 30_000 });
-  return client;
+  _groq = new Groq({ apiKey });
+  return _groq;
 }
 
 export class MissingGroqKeyError extends Error {
   constructor() {
-    super("GROQ_API_KEY is not configured.");
+    super("GROQ_API_KEY is not set in environment variables.");
   }
 }
 
 export type ReasoningEffort = "low" | "medium" | "high";
 
-/** Strips accidental `<think>...</think>` blocks emitted by reasoning fallback models. */
 export function stripThinkingTags(text: string): string {
   return text.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
 }
 
-function parseJsonFlexible<T>(raw: string): T {
+function parseJsonFromContent<T>(raw: string): T {
   const cleaned = stripThinkingTags(raw)
     .replace(/^```(?:json)?\s*/i, "")
     .replace(/\s*```$/i, "")
     .trim();
-  return JSON.parse(cleaned || "{}") as T;
+  return JSON.parse(cleaned) as T;
 }
 
-/** Run a JSON-mode chat completion with load balancing and automatic fallback across active Groq models. */
+function toUnifiedMessages(messages: GroqMessage[]): UnifiedMessage[] {
+  return messages.map((m) => {
+    const rec = m as unknown as Record<string, unknown>;
+    const content =
+      typeof rec.content === "string"
+        ? rec.content
+        : Array.isArray(rec.content)
+          ? rec.content
+              .map((p) => (p && typeof p === "object" && "text" in p ? String((p as { text?: unknown }).text ?? "") : ""))
+              .join("\n")
+          : "";
+    return {
+      role: (rec.role as UnifiedMessage["role"]) || "user",
+      content,
+      ...(typeof rec.tool_call_id === "string" ? { tool_call_id: rec.tool_call_id } : {}),
+      ...(Array.isArray(rec.tool_calls)
+        ? { tool_calls: rec.tool_calls as UnifiedMessage["tool_calls"] }
+        : {}),
+    };
+  });
+}
+
+function toUnifiedTools(tools?: GroqTool[]): UnifiedTool[] | undefined {
+  if (!tools?.length) return undefined;
+  const out: UnifiedTool[] = [];
+  for (const t of tools) {
+    if (t.type === "function" && "function" in t && t.function) {
+      out.push({
+        type: "function",
+        function: {
+          name: t.function.name,
+          description: t.function.description,
+          parameters: (t.function.parameters as Record<string, unknown> | undefined) ?? {},
+        },
+      });
+    }
+  }
+  return out.length > 0 ? out : undefined;
+}
+
+async function tryExternalProvidersJson<T>(
+  providers: AiProviderConnection[],
+  opts: {
+    messages: { role: "system" | "user" | "assistant"; content: string }[];
+    temperature?: number;
+    maxTokens?: number;
+  },
+): Promise<{
+  data: T;
+  usage: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number } | null;
+  model: string;
+} | null> {
+  for (const provider of providers) {
+    const models = buildProviderModelCandidates(provider);
+    for (const candidateModel of models) {
+      try {
+        const res = await invokeExternalProvider({
+          provider,
+          model: candidateModel,
+          messages: opts.messages,
+          temperature: opts.temperature ?? 0.25,
+          maxTokens: opts.maxTokens ?? 3000,
+          jsonMode: true,
+        });
+        const content = res.choices[0]?.message?.content ?? "{}";
+        const data = parseJsonFromContent<T>(content);
+        return {
+          data,
+          usage: res.usage ?? null,
+          model: `${provider.kind}:${candidateModel}`,
+        };
+      } catch (err) {
+        console.warn(`[ai-router] ${provider.label} (${candidateModel}) JSON call failed:`, err);
+      }
+    }
+  }
+  return null;
+}
+
+async function tryExternalProvidersChat(
+  providers: AiProviderConnection[],
+  opts: {
+    messages: GroqMessage[];
+    tools?: GroqTool[];
+    toolChoice?: "auto" | "required" | "none";
+    temperature?: number;
+    maxTokens?: number;
+  },
+): Promise<{
+  completion: Groq.Chat.Completions.ChatCompletion;
+  model: string;
+} | null> {
+  const unifiedMessages = toUnifiedMessages(opts.messages);
+  const unifiedTools = toUnifiedTools(opts.tools);
+
+  for (const provider of providers) {
+    const models = buildProviderModelCandidates(provider);
+    for (const candidateModel of models) {
+      try {
+        const res = await invokeExternalProvider({
+          provider,
+          model: candidateModel,
+          messages: unifiedMessages,
+          tools: unifiedTools,
+          toolChoice: opts.toolChoice,
+          temperature: opts.temperature ?? 0.35,
+          maxTokens: opts.maxTokens ?? 2400,
+        });
+        return {
+          completion: res as unknown as Groq.Chat.Completions.ChatCompletion,
+          model: `${provider.kind}:${candidateModel}`,
+        };
+      } catch (err) {
+        console.warn(`[ai-router] ${provider.label} (${candidateModel}) chat call failed:`, err);
+      }
+    }
+  }
+  return null;
+}
+
 export async function groqJson<T = unknown>(opts: {
-  system: string;
-  user: string;
+  messages?: { role: "system" | "user" | "assistant"; content: string }[];
+  system?: string;
+  user?: string;
   temperature?: number;
   maxTokens?: number;
   preferredModel?: string;
   reasoningEffort?: ReasoningEffort;
-}): Promise<{ data: T; usage?: Groq.CompletionUsage; model: string }> {
+}): Promise<{ data: T; usage: Groq.Completions.CompletionUsage | null; model: string }> {
+  const resolvedMessages: { role: "system" | "user" | "assistant"; content: string }[] = opts.messages ?? [
+    ...(opts.system ? [{ role: "system" as const, content: opts.system }] : []),
+    ...(opts.user ? [{ role: "user" as const, content: opts.user }] : []),
+  ];
+
+  const plan = await getActiveExternalProvidersPlan();
+  const primaryExternal =
+    plan.routingMode === "auto"
+      ? plan.orderedProviders
+      : plan.orderedProviders.filter((p) => p.priority < 50);
+  const secondaryExternal =
+    plan.routingMode === "auto"
+      ? []
+      : plan.orderedProviders.filter((p) => p.priority >= 50);
+
+  if (primaryExternal.length > 0) {
+    const ext = await tryExternalProvidersJson<T>(primaryExternal, {
+      messages: resolvedMessages,
+      temperature: opts.temperature,
+      maxTokens: opts.maxTokens,
+    });
+    if (ext) {
+      return {
+        data: ext.data,
+        usage: ext.usage as Groq.Completions.CompletionUsage | null,
+        model: ext.model,
+      };
+    }
+  }
+
   const all = [GROQ_TEXT_MODEL, ...GROQ_TEXT_FALLBACK_MODELS];
-  const models = opts.preferredModel
-    ? [opts.preferredModel, ...all.filter((m) => m !== opts.preferredModel)]
-    : all;
+  const models = opts.preferredModel ? [opts.preferredModel, ...all.filter((m) => m !== opts.preferredModel)] : all;
 
-  const { result: res, model } = await runWithGroqLoadBalancer({
-    models,
-    preferredModel: opts.preferredModel,
-    execute: (m) => {
-      const supportsReasoningEffort = m.startsWith("openai/gpt-oss");
-      return getGroq().chat.completions.create({
-        model: m,
-        temperature: opts.temperature ?? 0.2,
-        max_completion_tokens: opts.maxTokens ?? 2048,
-        ...(supportsReasoningEffort ? { reasoning_effort: opts.reasoningEffort ?? ("low" as const) } : {}),
-        response_format: { type: "json_object" },
-        messages: [
-          { role: "system", content: opts.system },
-          { role: "user", content: opts.user },
-        ],
+  try {
+    const { result, model } = await runWithGroqLoadBalancer({
+      models,
+      preferredModel: opts.preferredModel,
+      execute: (activeModel) => {
+        const isReasoningModel = activeModel.includes("gpt-oss") || activeModel.includes("qwen3");
+        return getGroq().chat.completions.create({
+          model: activeModel,
+          messages: resolvedMessages,
+          temperature: opts.temperature ?? 0.25,
+          max_tokens: opts.maxTokens ?? 3000,
+          response_format: { type: "json_object" },
+          ...(isReasoningModel && opts.reasoningEffort ? { reasoning_effort: opts.reasoningEffort } : {}),
+        });
+      },
+    });
+
+    const content = result.choices[0]?.message?.content ?? "{}";
+    const data = parseJsonFromContent<T>(content);
+    return { data, usage: result.usage ?? null, model };
+  } catch (err) {
+    if (secondaryExternal.length > 0) {
+      const ext = await tryExternalProvidersJson<T>(secondaryExternal, {
+        messages: resolvedMessages,
+        temperature: opts.temperature,
+        maxTokens: opts.maxTokens,
       });
-    },
-  });
-
-  const content = res.choices[0]?.message?.content ?? "{}";
-  return { data: parseJsonFlexible<T>(content), usage: res.usage, model };
+      if (ext) {
+        return {
+          data: ext.data,
+          usage: ext.usage as Groq.Completions.CompletionUsage | null,
+          model: ext.model,
+        };
+      }
+    }
+    throw err;
+  }
 }
 
 export type GroqMessage = Groq.Chat.Completions.ChatCompletionMessageParam;
 export type GroqTool = Groq.Chat.Completions.ChatCompletionTool;
 
 function messageCharLength(m: GroqMessage): number {
-  const contentLen =
-    typeof m.content === "string"
-      ? m.content.length
-      : Array.isArray(m.content)
-        ? JSON.stringify(m.content).length
-        : 0;
-  const toolLen = "tool_calls" in m && m.tool_calls ? JSON.stringify(m.tool_calls).length : 0;
-  return contentLen + toolLen + 40;
+  const c = m.content;
+  if (typeof c === "string") return c.length;
+  if (Array.isArray(c)) {
+    return c.reduce((sum, part) => sum + ("text" in part && typeof part.text === "string" ? part.text.length : 0), 0);
+  }
+  return 0;
 }
 
 /**
- * Keeps the leading system prompt plus the newest conversation/tool turns within a safe
- * character budget so multi-turn chats stay under Groq free-tier 7K–8K ITPM limits.
+ * Trims conversation history from the oldest non-system turns forward so long threads
+ * stay well under Groq's free-tier per-request TPM ceiling (6K–12K tokens).
  */
 export function trimMessagesToBudget(messages: GroqMessage[], maxChars = 14_000): GroqMessage[] {
-  if (messages.length <= 2) return messages;
-  const systemMsg = messages[0]?.role === "system" ? messages[0] : null;
-  const rest = systemMsg ? messages.slice(1) : messages;
+  const systemMsgs = messages.filter((m) => m.role === "system");
+  const rest = messages.filter((m) => m.role !== "system");
 
-  let used = systemMsg ? messageCharLength(systemMsg) : 0;
-  const keptReversed: GroqMessage[] = [];
+  let total = systemMsgs.reduce((s, m) => s + messageCharLength(m), 0) + rest.reduce((s, m) => s + messageCharLength(m), 0);
+  const trimmed = [...rest];
 
-  for (let i = rest.length - 1; i >= 0; i--) {
-    const msg = rest[i];
-    const len = messageCharLength(msg);
-    if (keptReversed.length > 0 && used + len > maxChars) {
-      break;
-    }
-    keptReversed.push(msg);
-    used += len;
+  while (total > maxChars && trimmed.length > 2) {
+    const removed = trimmed.shift();
+    if (!removed) break;
+    total -= messageCharLength(removed);
   }
 
-  // Never start mid-tool-exchange if an orphaned leading `tool` message remains
-  while (keptReversed.length > 1 && keptReversed[keptReversed.length - 1]?.role === "tool") {
-    keptReversed.pop();
-  }
-
-  return systemMsg ? [systemMsg, ...keptReversed.reverse()] : keptReversed.reverse();
+  return [...systemMsgs, ...trimmed];
 }
 
-/** Run a chat completion (with optional tool calling) and automatic model fallback. */
 export async function groqChatWithTools(opts: {
   messages: GroqMessage[];
   tools?: GroqTool[];
-  toolChoice?: "auto" | "required";
+  toolChoice?: "auto" | "required" | "none";
   temperature?: number;
   maxTokens?: number;
   preferredModel?: string;
   reasoningEffort?: ReasoningEffort;
 }): Promise<{ completion: Groq.Chat.Completions.ChatCompletion; model: string }> {
+  const plan = await getActiveExternalProvidersPlan();
+  const primaryExternal =
+    plan.routingMode === "auto"
+      ? plan.orderedProviders
+      : plan.orderedProviders.filter((p) => p.priority < 50);
+  const secondaryExternal =
+    plan.routingMode === "auto"
+      ? []
+      : plan.orderedProviders.filter((p) => p.priority >= 50);
+
+  if (primaryExternal.length > 0) {
+    const ext = await tryExternalProvidersChat(primaryExternal, opts);
+    if (ext) return ext;
+  }
+
   const all = [GROQ_TEXT_MODEL, ...GROQ_TEXT_FALLBACK_MODELS];
-  const models = opts.preferredModel
-    ? [opts.preferredModel, ...all.filter((m) => m !== opts.preferredModel)]
-    : all;
+  const models = opts.preferredModel ? [opts.preferredModel, ...all.filter((m) => m !== opts.preferredModel)] : all;
+
   const trimmedMessages = trimMessagesToBudget(opts.messages);
 
-  const { result, model } = await runWithGroqLoadBalancer({
-    models,
-    preferredModel: opts.preferredModel,
-    execute: (m) => {
-      const supportsReasoningEffort = m.startsWith("openai/gpt-oss");
-      return getGroq().chat.completions.create({
-        model: m,
-        temperature: opts.temperature ?? 0.2,
-        max_completion_tokens: opts.maxTokens ?? 1500,
-        ...(supportsReasoningEffort ? { reasoning_effort: opts.reasoningEffort ?? ("low" as const) } : {}),
-        messages: trimmedMessages,
-        ...(opts.tools?.length
-          ? { tools: opts.tools, tool_choice: opts.toolChoice ?? ("auto" as const) }
-          : {}),
-      });
-    },
-  });
+  try {
+    const { result, model } = await runWithGroqLoadBalancer({
+      models,
+      preferredModel: opts.preferredModel,
+      execute: (activeModel) => {
+        const isReasoningModel = activeModel.includes("gpt-oss") || activeModel.includes("qwen3");
+        return getGroq().chat.completions.create({
+          model: activeModel,
+          messages: trimmedMessages,
+          ...(opts.tools && opts.tools.length > 0 ? { tools: opts.tools, tool_choice: opts.toolChoice ?? "auto" } : {}),
+          temperature: opts.temperature ?? 0.35,
+          max_tokens: opts.maxTokens ?? 2400,
+          ...(isReasoningModel && opts.reasoningEffort ? { reasoning_effort: opts.reasoningEffort } : {}),
+        });
+      },
+    });
 
-  return { completion: result, model };
+    return { completion: result, model };
+  } catch (err) {
+    if (secondaryExternal.length > 0) {
+      const ext = await tryExternalProvidersChat(secondaryExternal, opts);
+      if (ext) return ext;
+    }
+    throw err;
+  }
 }
 
-function redactSecrets(text: string): string {
-  return text.replace(/gsk_[A-Za-z0-9_-]+/gi, "[redacted]").replace(/sb_[a-z]+_[A-Za-z0-9_-]+/gi, "[redacted]");
-}
-
-/** Maps Groq SDK / pool errors to an HTTP status + user-safe message. */
 export function groqErrorResponse(err: unknown): { status: number; message: string; retryAfterSeconds?: number } {
   if (err instanceof MissingGroqKeyError) return { status: 500, message: err.message };
+  if (err instanceof ProviderHttpError) {
+    return { status: err.status >= 400 && err.status < 600 ? err.status : 502, message: err.message };
+  }
   if (err instanceof PoolBusyError) {
-    return { status: 429, message: err.message, retryAfterSeconds: err.retryAfterSeconds };
+    return {
+      status: 429,
+      message: err.message,
+      retryAfterSeconds: err.retryAfterSeconds,
+    };
   }
   if (err instanceof Groq.APIError) {
-    if (err.status === 413) {
-      return {
-        status: 413,
-        message: "This message or attached file is too large for the active AI model's token limit. Try starting a new chat or sending a shorter prompt.",
-      };
-    }
     if (err.status === 429) {
       return {
         status: 429,
-        message: "AI models are temporarily busy with concurrent users. Retrying shortly...",
+        message: "AI rate limit reached across active models. Please retry in a few seconds.",
         retryAfterSeconds: 6,
       };
     }
-    if (err.status === 401) return { status: 500, message: "AI service authentication error." };
-    return { status: 502, message: `Groq error: ${redactSecrets(err.message)}` };
+    if (err.status === 401) {
+      return { status: 502, message: "Invalid API key on server." };
+    }
+    if (err.status === 413) {
+      return { status: 413, message: "Message was too large for this model. Try shortening your prompt or clearing old chat turns." };
+    }
+    return { status: err.status ?? 502, message: `AI API error: ${err.message}` };
   }
-  if (err instanceof SyntaxError) return { status: 502, message: "AI returned malformed JSON. Please retry." };
-  return { status: 500, message: err instanceof Error ? redactSecrets(err.message) : "Unknown error" };
+  return {
+    status: 500,
+    message: err instanceof Error ? err.message : "Unknown AI request error.",
+  };
 }

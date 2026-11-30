@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Download, Loader2 } from "lucide-react";
 import { Icons8Icon, type Icons8IconName } from "@/components/icons/Icons8Icon";
-import { exportChatFile, type ChatFileSpec, type ExportFileFormat } from "@/lib/chat-file-export";
+import { exportChatFile, type ChatFileSpec, type ExportFileFormat, type MessageVisualBlock } from "@/lib/chat-file-export";
 
 const FORMAT_META: Record<
   ExportFileFormat,
@@ -29,7 +29,13 @@ const FORMAT_META: Record<
   },
 };
 
-export function ChatFileExport({ spec }: { spec: ChatFileSpec }) {
+export function ChatFileExport({
+  spec,
+  messageVisuals = [],
+}: {
+  spec: ChatFileSpec;
+  messageVisuals?: MessageVisualBlock[];
+}) {
   const [downloadingFormat, setDownloadingFormat] = useState<ExportFileFormat | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -45,7 +51,7 @@ export function ChatFileExport({ spec }: { spec: ChatFileSpec }) {
     setError(null);
     setDownloadingFormat(fmt);
     try {
-      await exportChatFile(spec, fmt);
+      await exportChatFile(spec, fmt, messageVisuals);
     } catch (err) {
       setError(err instanceof Error ? err.message : `Failed to generate .${fmt} file.`);
     } finally {
