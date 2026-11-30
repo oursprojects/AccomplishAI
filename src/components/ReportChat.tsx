@@ -11,6 +11,7 @@ import {
   Undo2,
 } from "lucide-react";
 import type { QuotaStatus } from "@/lib/admin";
+import { getReportThinkingPhrases } from "@/lib/ai/thinking-status";
 import { parseJsonResponse } from "@/lib/client-json";
 import { DAYS, type ReportData, type ReportKey } from "@/lib/report-schema";
 import { ReportPenIcon } from "@/components/icons/AccomplishIcons";
@@ -43,13 +44,6 @@ interface ReportChatProps {
   onClearChat: () => void;
   onOpenPreview: () => void;
 }
-
-const THINKING_PHRASES = [
-  "Reading your notes & organizing daily tasks...",
-  "Converting entries into past-tense report bullets...",
-  "Calculating weekly hours & checking dates...",
-  "Syncing updates to your live document preview...",
-] as const;
 
 function getMissingSummary(data: ReportData): string[] {
   const missing: string[] = [];
@@ -86,6 +80,14 @@ export function ReportChat({
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
+  const lastUserPrompt = (() => {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      if (messages[i].role === "user") return messages[i].content;
+    }
+    return "";
+  })();
+  const thinkingPhrases = getReportThinkingPhrases(lastUserPrompt);
+
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
   }, [messages, sending]);
@@ -93,10 +95,10 @@ export function ReportChat({
   useEffect(() => {
     if (!sending) return;
     const id = window.setInterval(() => {
-      setThinkingIdx((prev) => (prev + 1) % THINKING_PHRASES.length);
+      setThinkingIdx((prev) => (prev + 1) % thinkingPhrases.length);
     }, 1800);
     return () => window.clearInterval(id);
-  }, [sending]);
+  }, [sending, thinkingPhrases.length]);
 
   async function handleCopyReply(id: string, text: string) {
     try {
@@ -239,6 +241,7 @@ export function ReportChat({
         inputRef.current.style.overflowY = "hidden";
       }
     }
+    setThinkingIdx(0);
     setSending(true);
     try {
       await submitHistory(nextHistory, 0);
@@ -251,6 +254,7 @@ export function ReportChat({
     if (!failedRetryPayload || sending) return;
     setError(null);
     setQueueNotice(null);
+    setThinkingIdx(0);
     setSending(true);
     try {
       await submitHistory(failedRetryPayload, 0);
@@ -389,7 +393,7 @@ export function ReportChat({
           <div className="flex items-start">
             <div className="inline-flex items-center gap-2 rounded-xl rounded-bl-xs border border-[#E6DFD3] bg-white px-3.5 py-2 text-xs text-[#5E554A]">
               <Loader2 className="size-3.5 animate-spin text-[#1D4ED8]" />
-              <span className="font-medium">{queueNotice ?? THINKING_PHRASES[thinkingIdx]}</span>
+              <span className="font-medium">{queueNotice ?? thinkingPhrases[thinkingIdx % thinkingPhrases.length]}</span>
             </div>
           </div>
         )}

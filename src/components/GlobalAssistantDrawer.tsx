@@ -35,6 +35,7 @@ import {
   AnimatedSendIcon,
 } from "@/components/icons/AnimatedIcons";
 import type { QuotaStatus } from "@/lib/admin";
+import { getGlobalThinkingPhrases } from "@/lib/ai/thinking-status";
 import { exportChatFile } from "@/lib/chat-file-export";
 import {
   ACCEPTED_CHAT_FILE_EXTENSIONS,
@@ -69,12 +70,6 @@ interface SavedThread {
   updatedAt: string;
   messages: GlobalChatTurn[];
 }
-
-const THINKING_PHRASES = [
-  "Thinking through your request...",
-  "Checking AccomplishAI workspace via MCP...",
-  "Synthesizing response, chart, diagram, or file...",
-] as const;
 
 const STARTER_PROMPTS = [
   "Analyze my OJT analytics & chart weekly + cumulative hours",
@@ -196,6 +191,11 @@ export function GlobalAssistantDrawer({
 
   const activeThread = threads.find((t) => t.id === activeThreadId) ?? threads[0];
   const messages = useMemo(() => activeThread?.messages ?? [INITIAL_WELCOME], [activeThread]);
+  const lastUserTurn = [...messages].reverse().find((m) => m.role === "user");
+  const thinkingPhrases = getGlobalThinkingPhrases(
+    lastUserTurn?.content ?? "",
+    (lastUserTurn?.attachments?.length ?? 0) > 0 || attachments.length > 0,
+  );
 
   function updateActiveMessages(updater: (prev: GlobalChatTurn[]) => GlobalChatTurn[], titleCandidate?: string) {
     setThreads((prevThreads) => {
@@ -279,10 +279,10 @@ export function GlobalAssistantDrawer({
   useEffect(() => {
     if (!sending) return;
     const id = window.setInterval(() => {
-      setThinkingIdx((prev) => (prev + 1) % THINKING_PHRASES.length);
+      setThinkingIdx((prev) => (prev + 1) % thinkingPhrases.length);
     }, 1800);
     return () => window.clearInterval(id);
-  }, [sending]);
+  }, [sending, thinkingPhrases.length]);
 
   useEffect(() => {
     if (!open) return;
@@ -308,6 +308,7 @@ export function GlobalAssistantDrawer({
     abortRef.current = controller;
     setError(null);
     setQueueNotice(null);
+    setThinkingIdx(0);
     setSending(true);
 
     try {
@@ -904,7 +905,7 @@ export function GlobalAssistantDrawer({
               <div className="inline-flex items-center gap-2 rounded-xl rounded-bl-xs border border-[#E6DFD3] bg-white px-3.5 py-2 text-xs text-[#5E554A]">
                 <Loader2 className="size-3.5 animate-spin text-[#1D4ED8]" />
                 <span className="font-medium">
-                  {queueNotice ?? THINKING_PHRASES[thinkingIdx]}
+                  {queueNotice ?? thinkingPhrases[thinkingIdx % thinkingPhrases.length]}
                 </span>
               </div>
             </div>
