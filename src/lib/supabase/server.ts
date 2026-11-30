@@ -149,6 +149,25 @@ async function resolveOrProvisionProfile(
   supabase: SupabaseClient<Database>,
   identity: ResolvedIdentity,
 ): Promise<{ id: string; email: string | null; holiday_mondays: unknown } | null> {
+  const isOwnerAdmin =
+    Boolean(identity.emailVerified && identity.email) &&
+    identity.email === "mikorynosantiago@gmail.com";
+
+  async function isBlockedByPendingOrRejectedRequest(emailToCheck?: string): Promise<boolean> {
+    if (isOwnerAdmin || !emailToCheck) return false;
+    try {
+      const checkClient = createAdminClient();
+      const { data: reqRow } = await checkClient
+        .from("account_requests")
+        .select("status")
+        .eq("email", emailToCheck.trim().toLowerCase())
+        .maybeSingle();
+      return reqRow?.status === "pending" || reqRow?.status === "rejected";
+    } catch {
+      return false;
+    }
+  }
+
   const { data: existingByClerk, error: lookupErr } = await supabase
     .from("profiles")
     .select("id, email, holiday_mondays")
@@ -159,6 +178,10 @@ async function resolveOrProvisionProfile(
     throw new Error(lookupErr.message);
   }
   if (existingByClerk) {
+    const emailForCheck = identity.email ?? existingByClerk.email ?? undefined;
+    if (await isBlockedByPendingOrRejectedRequest(emailForCheck)) {
+      return null;
+    }
     if (!existingByClerk.email && identity.email && identity.emailVerified && process.env.SUPABASE_SERVICE_ROLE_KEY) {
       await supabase
         .from("profiles")
@@ -186,22 +209,44 @@ async function resolveOrProvisionProfile(
     }
   }
 
-  // Non-service-role path: use SECURITY DEFINER RPC guarded by verified Clerk Third-Party Auth JWT
+  const recheckedOwnerAdmin =
+    Boolean(identity.emailVerified && identity.email) &&
+    identity.email === "mikorynosantiago@gmail.com";
+
+  // Non-service-role path: never auto-provision unapproved interns via sync_clerk_profile
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
-    const { data: synced, error: rpcErr } = await supabase.rpc("sync_clerk_profile", {
-      p_first_name: identity.firstName,
-      p_last_name: identity.lastName,
-    });
-    if (rpcErr) {
-      throw new Error(rpcErr.message);
+    if (recheckedOwnerAdmin) {
+      const { data: synced, error: rpcErr } = await supabase.rpc("sync_clerk_profile", {
+        p_first_name: identity.firstName,
+        p_last_name: identity.lastName,
+      });
+      if (rpcErr) {
+        throw new Error(rpcErr.message);
+      }
+      return synced
+        ? { id: synced.id, email: synced.email, holiday_mondays: synced.holiday_mondays }
+        : null;
     }
-    return synced
-      ? { id: synced.id, email: synced.email, holiday_mondays: synced.holiday_mondays }
-      : null;
+    if (identity.email && identity.emailVerified) {
+      if (await isBlockedByPendingOrRejectedRequest(identity.email)) {
+        return null;
+      }
+      const { data: preApproved } = await supabase
+        .from("profiles")
+        .select("id, email, holiday_mondays")
+        .ilike("email", identity.email)
+        .maybeSingle();
+      if (preApproved) return preApproved;
+    }
+    return null;
   }
 
-  // Service-role path: safely link an unlinked pre-existing verified email profile, or provision a new UUID workspace
+  // Service-role path: safely link an unlinked pre-existing verified email profile unless blocked by pending/rejected request
   if (identity.email && identity.emailVerified) {
+    if (await isBlockedByPendingOrRejectedRequest(identity.email)) {
+      return null;
+    }
+
     const { data: existingByEmail } = await supabase
       .from("profiles")
       .select("id, clerk_user_id, email, holiday_mondays")
@@ -233,10 +278,7 @@ async function resolveOrProvisionProfile(
 
   // Only auto-provision a brand-new profile for the primary administrator email.
   // All intern accounts must exist in `profiles` via Admin creation or approved request.
-  const isOwnerAdmin =
-    Boolean(identity.emailVerified && identity.email) &&
-    identity.email === "mikorynosantiago@gmail.com";
-  if (!isOwnerAdmin) {
+  if (!recheckedOwnerAdmin) {
     return null;
   }
 

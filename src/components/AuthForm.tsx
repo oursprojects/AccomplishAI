@@ -234,9 +234,17 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
         }`;
       }
 
+      // Always clear any lingering browser auth session first so switching Google accounts never collides
+      await Promise.race([
+        signOut().catch(() => {}),
+        new Promise<void>((resolve) => setTimeout(resolve, 600)),
+      ]);
+
+      // Route BOTH redirectUrl and redirectCallbackUrl through /sso-callback so returning Google users
+      // cannot bypass the database approval / request gate.
       const { error: ssoErr } = await signIn.sso({
         strategy: "oauth_google",
-        redirectUrl: safeNext,
+        redirectUrl: callbackUrl,
         redirectCallbackUrl: callbackUrl,
       });
       if (ssoErr) {

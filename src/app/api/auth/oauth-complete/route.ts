@@ -32,32 +32,61 @@ export async function POST(req: Request) {
   }
 
   const adminClient = createAdminClient();
+  const isOwner = isAdminEmail(primaryEmail);
+  let requestStatus: string | null = null;
 
-  // Check if user already has an approved database profile (by clerk_user_id or email)
-  const { data: profileByClerk } = await adminClient
-    .from("profiles")
-    .select("id, clerk_user_id, email")
-    .eq("clerk_user_id", userId)
-    .maybeSingle();
+  // Check request status FIRST so any pending or rejected account cannot enter even if an old profile row existed
+  if (!isOwner) {
+    const { data: reqStatusRow } = await adminClient
+      .from("account_requests")
+      .select("status")
+      .eq("email", primaryEmail)
+      .maybeSingle();
 
-  if (profileByClerk) {
-    return NextResponse.json({ approved: true, email: primaryEmail });
+    requestStatus = reqStatusRow?.status ?? null;
+    if (requestStatus === "pending") {
+      return NextResponse.json({
+        approved: false,
+        reason: body.intent === "request" ? "already_pending" : "pending_approval",
+        email: primaryEmail,
+      });
+    }
+    if (requestStatus === "rejected" && body.intent !== "request") {
+      return NextResponse.json({
+        approved: false,
+        reason: "request_rejected",
+        email: primaryEmail,
+      });
+    }
   }
 
-  const { data: profileByEmail } = await adminClient
-    .from("profiles")
-    .select("id, clerk_user_id, email")
-    .eq("email", primaryEmail)
-    .maybeSingle();
+  // Only allow existing profile auto-entry when not currently re-requesting after rejection
+  if (requestStatus !== "rejected") {
+    const { data: profileByClerk } = await adminClient
+      .from("profiles")
+      .select("id, clerk_user_id, email")
+      .eq("clerk_user_id", userId)
+      .maybeSingle();
 
-  if (profileByEmail) {
-    if (profileByEmail.clerk_user_id !== userId) {
-      await adminClient
-        .from("profiles")
-        .update({ clerk_user_id: userId })
-        .eq("id", profileByEmail.id);
+    if (profileByClerk) {
+      return NextResponse.json({ approved: true, email: primaryEmail });
     }
-    return NextResponse.json({ approved: true, email: primaryEmail });
+
+    const { data: profileByEmail } = await adminClient
+      .from("profiles")
+      .select("id, clerk_user_id, email")
+      .eq("email", primaryEmail)
+      .maybeSingle();
+
+    if (profileByEmail) {
+      if (profileByEmail.clerk_user_id !== userId) {
+        await adminClient
+          .from("profiles")
+          .update({ clerk_user_id: userId })
+          .eq("id", profileByEmail.id);
+      }
+      return NextResponse.json({ approved: true, email: primaryEmail });
+    }
   }
 
   // Admin account auto-provisions seamlessly so owner can never be locked out

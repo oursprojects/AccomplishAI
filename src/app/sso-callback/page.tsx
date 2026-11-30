@@ -1,20 +1,26 @@
 "use client";
 
 import { Suspense, useEffect, useRef, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useClerk } from "@clerk/nextjs";
 import { Loader2 } from "lucide-react";
 import { sanitizeRedirectPath } from "@/lib/redirect-safety";
 
+function boundedSignOut(signOut: () => Promise<void>, timeoutMs = 1200): Promise<void> {
+  return Promise.race([
+    signOut().catch(() => {}),
+    new Promise<void>((resolve) => setTimeout(resolve, timeoutMs)),
+  ]);
+}
+
 function SsoCallbackHandler() {
-  const { handleRedirectCallback, signOut } = useClerk();
-  const router = useRouter();
+  const { loaded, handleRedirectCallback, signOut } = useClerk();
   const searchParams = useSearchParams();
   const startedRef = useRef(false);
   const [statusText, setStatusText] = useState("Checking your account access…");
 
   useEffect(() => {
-    if (startedRef.current) return;
+    if (!loaded || startedRef.current) return;
     startedRef.current = true;
 
     const safeNext = sanitizeRedirectPath(searchParams.get("next"), "/");
@@ -23,16 +29,21 @@ function SsoCallbackHandler() {
 
     async function completeOAuth() {
       try {
-        await handleRedirectCallback(
-          {
-            signInFallbackRedirectUrl: "/sso-callback",
-            signUpFallbackRedirectUrl: "/sso-callback",
-          },
-          () => Promise.resolve(),
-        );
+        await Promise.race([
+          handleRedirectCallback(
+            {
+              signInFallbackRedirectUrl: "/sso-callback",
+              signUpFallbackRedirectUrl: "/sso-callback",
+            },
+            () => Promise.resolve(),
+          ),
+          new Promise<never>((_, reject) => setTimeout(() => reject(new Error("Callback timed out")), 9000)),
+        ]);
       } catch (err) {
         console.error("[sso-callback handleRedirectCallback]", err);
-        router.replace("/login?error=oauth_failed");
+        setStatusText("Returning to login…");
+        await boundedSignOut(signOut);
+        window.location.replace("/login?error=oauth_failed");
         return;
       }
 
@@ -50,12 +61,11 @@ function SsoCallbackHandler() {
 
         if (data.approved) {
           setStatusText("Opening workspace…");
-          router.replace(safeNext);
-          router.refresh();
+          window.location.replace(safeNext);
           return;
         }
 
-        // Not approved yet (no account, pending, rejected, or just requested) -> sign out cleanly
+        // Not approved yet (no account, pending, rejected, or just requested) -> sign out without blocking navigation
         setStatusText("Returning to login…");
         const reason = data.reason ?? "no_account";
         const emailParam = data.email ? `&email=${encodeURIComponent(data.email)}` : "";
@@ -65,14 +75,17 @@ function SsoCallbackHandler() {
             ? `/login?notice=${reason}${emailParam}`
             : `/login?error=${reason}${emailParam}`;
 
-        await signOut({ redirectUrl: redirectTarget });
+        await boundedSignOut(signOut);
+        window.location.replace(redirectTarget);
       } catch {
-        router.replace("/login?error=oauth_failed");
+        setStatusText("Returning to login…");
+        await boundedSignOut(signOut);
+        window.location.replace("/login?error=oauth_failed");
       }
     }
 
     void completeOAuth();
-  }, [handleRedirectCallback, router, searchParams, signOut]);
+  }, [loaded, handleRedirectCallback, searchParams, signOut]);
 
   return (
     <div className="min-h-dvh bg-[#F7F4EE] flex items-center justify-center p-6">
