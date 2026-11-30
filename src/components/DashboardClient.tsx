@@ -6,19 +6,12 @@ import { useRouter } from "next/navigation";
 import {
   ArrowRight,
   Calendar,
-  CalendarDays,
   CheckCircle2,
-  Clock,
   ExternalLink,
-  FileCheck2,
-  FilePlus2,
-  FolderKanban,
   Gauge,
   Loader2,
-  Target,
-  UserRound,
 } from "lucide-react";
-import { AnimatedFileTextIcon } from "@/components/icons/AnimatedIcons";
+import { Icons8Icon } from "@/components/icons/Icons8Icon";
 import { BlurFade } from "@/components/magicui/blur-fade";
 import { NumberTicker } from "@/components/magicui/number-ticker";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -253,7 +246,7 @@ export function DashboardClient({
             className={isBusy ? "pointer-events-none opacity-50" : undefined}
           >
             <Link href="/" aria-disabled={isBusy}>
-              <FolderKanban className="size-4 text-[#5E554A]" />
+              <Icons8Icon name="document" className="size-4 text-[#5E554A]" />
               <span>My Reports</span>
             </Link>
           </Button>
@@ -274,7 +267,7 @@ export function DashboardClient({
               )
             }
           >
-            {isBusy ? <Loader2 className="size-4 animate-spin" /> : <FilePlus2 className="size-4" />}
+            {isBusy ? <Loader2 className="size-4 animate-spin" /> : <Icons8Icon name="add-file" className="size-4" />}
             <span>
               {isBusy
                 ? "Creating…"
@@ -292,7 +285,7 @@ export function DashboardClient({
           {needsProfileSetup && (
             <Alert variant="warning" className="items-center justify-between gap-3 p-4">
               <div className="flex items-center gap-2.5 min-w-0">
-                <UserRound className="size-4 text-[#6B4E16] shrink-0" />
+                <Icons8Icon name="user" className="size-4 text-[#6B4E16]" />
                 <div className="min-w-0">
                   <AlertTitle className="text-xs font-medium text-[#1F1B16]">
                     Complete Intern Profile
@@ -314,7 +307,7 @@ export function DashboardClient({
           {templateStatus !== "confirmed" && (
             <Alert variant="accent" className="items-center justify-between gap-3 p-4">
               <div className="flex items-center gap-2.5 min-w-0">
-                <FileCheck2 className="size-4 text-[#1E40AF] shrink-0" />
+                <Icons8Icon name="template" className="size-4 text-[#1E40AF]" />
                 <div className="min-w-0">
                   <AlertTitle className="text-xs font-medium text-[#1F1B16]">
                     {templateStatus === "pending_review" ? "Confirm Word Template" : "Scan Word Template"}
@@ -341,7 +334,7 @@ export function DashboardClient({
           <Card className="p-5 space-y-2 h-full">
             <div className="flex items-center justify-between text-xs font-medium text-[#5E554A]">
               <span>OJT Hours Completed</span>
-              <Target className="size-4 stroke-[1.5] text-[#7B7266]" />
+              <Icons8Icon name="goal" className="size-4 text-[#7B7266]" />
             </div>
             <p className="text-3xl font-medium leading-none tracking-tight text-[#1F1B16] tabular-nums">
               <NumberTicker value={stats.completedHours} />{" "}
@@ -359,7 +352,7 @@ export function DashboardClient({
           <Card className="p-5 space-y-2 h-full">
             <div className="flex items-center justify-between text-xs font-medium text-[#5E554A]">
               <span>Saved Reports</span>
-              <AnimatedFileTextIcon className="size-4 text-[#7B7266]" />
+              <Icons8Icon name="document" className="size-4 text-[#7B7266]" />
             </div>
             <p className="text-3xl font-medium leading-none tracking-tight text-[#1F1B16] tabular-nums">
               <NumberTicker value={reports.length} />
@@ -401,7 +394,7 @@ export function DashboardClient({
           <Card className="p-5 space-y-2 h-full">
             <div className="flex items-center justify-between text-xs font-medium text-[#5E554A]">
               <span>Next Report Week</span>
-              <CalendarDays className="size-4 stroke-[1.5] text-[#7B7266]" />
+              <Icons8Icon name="calendar" className="size-4 text-[#7B7266]" />
             </div>
             {nextWeekPreview ? (
               <>
@@ -433,7 +426,7 @@ export function DashboardClient({
               <p className="text-xs text-[#5E554A]">Click a week column to open its report</p>
             </div>
             <span className="inline-flex items-center gap-1.5 font-mono text-xs text-[#5E554A] tabular-nums">
-              <Clock className="size-3.5 text-[#7B7266]" />
+              <Icons8Icon name="clock" className="size-3.5 text-[#7B7266]" />
               <span>Total {stats.completedHours} hrs</span>
             </span>
           </div>

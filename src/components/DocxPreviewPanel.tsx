@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { saveAs } from "file-saver";
-import { Check, Copy, Download, FileText, Maximize2, RefreshCw, RotateCcw, X, ZoomIn, ZoomOut } from "lucide-react";
+import { Check, Copy, Maximize2, RefreshCw, RotateCcw, X, ZoomIn, ZoomOut } from "lucide-react";
+import { Icons8Icon } from "@/components/icons/Icons8Icon";
 import { fetchCachedTemplateBytes, invalidateTemplateCache, warmDocxPreview } from "@/lib/docx/client-cache";
 import { defaultReportFileName, DOCX_MIME, fillTemplate } from "@/lib/docx/fill";
 import { enhanceCsuPreviewChrome, PAPER_DIMENSIONS, type PaperSize } from "@/lib/docx/csu-template-chrome";
@@ -285,7 +286,7 @@ export function DocxPreviewPanel({ templateId, templateVersion, fields, data, re
         {/* Toolbar */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E6DFD3] bg-[#F7F4EE] px-3 sm:px-4 py-2.5">
           <div className="flex items-center gap-2">
-            <FileText className="h-4 w-4 text-[#1D4ED8]" />
+            <Icons8Icon name="document" className="size-4 text-[#1D4ED8]" />
             <h3 className="text-sm font-medium text-[#1F1B16]">Live Document Preview</h3>
             {(loadingTemplate || rendering) && (
               <span className="inline-flex items-center gap-1.5 rounded-md bg-[#EFF4FF] px-2 py-0.5 text-[11px] font-medium text-[#1E40AF]">
@@ -358,7 +359,7 @@ export function DocxPreviewPanel({ templateId, templateVersion, fields, data, re
             </Button>
 
             <Button type="button" size="sm" onClick={openDownloadPrompt} disabled={loadingTemplate}>
-              <Download className="h-3.5 w-3.5" />
+              <Icons8Icon name="download" className="size-3.5" />
               <span>Download .docx</span>
             </Button>
           </div>
@@ -416,7 +417,7 @@ export function DocxPreviewPanel({ templateId, templateVersion, fields, data, re
         <DialogContent className="flex h-[94dvh] max-h-[94dvh] w-full max-w-5xl flex-col bg-[#F7F4EE]">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E6DFD3] bg-white px-3 sm:px-4 py-2.5 sm:py-3 shrink-0">
             <div className="flex items-center gap-2 min-w-0">
-              <FileText className="h-4 w-4 text-[#1D4ED8] shrink-0" />
+              <Icons8Icon name="document" className="size-4 text-[#1D4ED8]" />
               <h2 className="text-xs sm:text-sm font-medium text-[#1F1B16] truncate">Document Preview</h2>
             </div>
 
@@ -464,7 +465,7 @@ export function DocxPreviewPanel({ templateId, templateVersion, fields, data, re
               </div>
 
               <Button type="button" size="sm" onClick={openDownloadPrompt}>
-                <Download className="h-3.5 w-3.5" />
+                <Icons8Icon name="download" className="size-3.5" />
                 <span className="hidden sm:inline">Download .docx</span>
                 <span className="sm:hidden">.docx</span>
               </Button>
@@ -483,7 +484,7 @@ export function DocxPreviewPanel({ templateId, templateVersion, fields, data, re
 
           <div
             ref={modalStageRef}
-            className="docx-preview-stage flex-1 min-h-0 overflow-auto bg-[#ECEAE2] p-2.5 sm:p-4 flex justify-center"
+            className="docx-preview-stage flex-1 min-h-0 overflow-auto bg-[#EFE9DF] p-2.5 sm:p-4 flex justify-center"
           >
             <div
               style={{
@@ -513,7 +514,7 @@ export function DocxPreviewPanel({ templateId, templateVersion, fields, data, re
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-center gap-2.5">
                   <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#EFF4FF] text-[#1D4ED8]">
-                    <Download className="h-4 w-4" />
+                    <Icons8Icon name="download" className="size-4" />
                   </span>
                   <div>
                     <DialogTitle>Download Word Document</DialogTitle>
@@ -557,7 +558,7 @@ export function DocxPreviewPanel({ templateId, templateVersion, fields, data, re
                 Cancel
               </Button>
               <Button type="submit">
-                <Download className="h-3.5 w-3.5" />
+                <Icons8Icon name="download" className="size-3.5" />
                 <span>Download</span>
               </Button>
             </DialogFooter>

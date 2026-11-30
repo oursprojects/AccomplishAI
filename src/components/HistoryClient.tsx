@@ -6,25 +6,15 @@ import { useRouter } from "next/navigation";
 import PizZip from "pizzip";
 import { saveAs } from "file-saver";
 import {
-  Archive,
-  Calendar,
-  CalendarDays,
   Check,
   ChevronDown,
   ChevronUp,
   CopyPlus,
-  Download,
-  Eye,
   ExternalLink,
-  FilePlus2,
-  FileText,
   Loader2,
-  Pencil,
-  Search,
-  Target,
-  Trash2,
   X,
 } from "lucide-react";
+import { Icons8Icon } from "@/components/icons/Icons8Icon";
 import { fetchCachedTemplateBytes, prefetchTemplatePreview } from "@/lib/docx/client-cache";
 import { defaultReportFileName, DOCX_MIME, fillTemplate } from "@/lib/docx/fill";
 import { resolveTemplateTexts, type DetectedField } from "@/lib/docx/types";
@@ -534,7 +524,7 @@ export function HistoryClient({
               onClick={() => void handleExportAllZip()}
               title="Download all saved Weekly Accomplishment Reports bundled in a single .zip"
             >
-              {exportingAll ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Archive className="h-3.5 w-3.5 text-[#1D4ED8]" />}
+              {exportingAll ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Icons8Icon name="archive" className="size-3.5 text-[#1D4ED8]" />}
               <span>{exportingAll ? "Bundling..." : "Export All (.zip)"}</span>
             </Button>
           )}
@@ -550,7 +540,7 @@ export function HistoryClient({
                 : "Create a brand-new Weekly Report"
             }
           >
-            {creating ? <Loader2 className="h-4 w-4 animate-spin" /> : <FilePlus2 className="h-4 w-4" />}
+            {creating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Icons8Icon name="add-file" className="size-4" />}
             <span>
               {isCreatingReport
                 ? "Creating..."
@@ -567,7 +557,7 @@ export function HistoryClient({
         <Card className="lg:col-span-7 p-4 sm:p-5 flex flex-col justify-between gap-3">
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-2 text-xs font-medium text-[#5E554A]">
-              <Target className="size-4 stroke-[1.5] text-[#7B7266]" />
+              <Icons8Icon name="goal" className="size-4 text-[#7B7266]" />
               <span>OJT Hours Progress</span>
             </span>
             <span className="text-xs font-mono font-medium text-[#1F1B16] tabular-nums">
@@ -591,7 +581,7 @@ export function HistoryClient({
           <div className="flex items-start justify-between gap-2.5">
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 text-xs font-medium text-[#5E554A]">
-                <CalendarDays className="size-4 stroke-[1.5] text-[#7B7266] shrink-0" />
+                <Icons8Icon name="calendar" className="size-4 text-[#7B7266]" />
                 <span>Internship Calendar (Mon–Fri)</span>
               </div>
               <p className="mt-1 text-xs text-[#5E554A] line-clamp-2">
@@ -633,7 +623,7 @@ export function HistoryClient({
                 }
                 className="bg-white border border-[#D9D2C5]"
               >
-                <FilePlus2 className="size-3.5 text-[#1D4ED8]" />
+                <Icons8Icon name="add-file" className="size-3.5 text-[#1D4ED8]" />
                 <span>Create Week {nextWeekPreview.weekNumber}</span>
               </Button>
             </div>
@@ -688,7 +678,7 @@ export function HistoryClient({
                     }
                     className="w-full"
                   >
-                    {isCreatingReport ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FilePlus2 className="h-3.5 w-3.5" />}
+                    {isCreatingReport ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Icons8Icon name="add-file" className="size-3.5" />}
                     <span>{isCreatingReport ? "Creating..." : `Create Week ${nextWeekPreview.weekNumber} Report`}</span>
                   </Button>
                 </div>
@@ -728,7 +718,7 @@ export function HistoryClient({
           {/* Top toolbar: Search + Status + Sort */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
             <div className="relative flex-1 min-w-0 sm:max-w-md">
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-[#7B7266]" />
+              <Icons8Icon name="search" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-[#7B7266]" />
               <Input
                 type="search"
                 value={query}
@@ -800,7 +790,7 @@ export function HistoryClient({
                       : "border-[#D9D2C5] bg-white text-[#5E554A] hover:bg-[#F3EFE7]"
                   }`}
                 >
-                  <Calendar className="size-3.5 text-[#7B7266]" />
+                  <Icons8Icon name="calendar" className="size-3.5 text-[#7B7266]" />
                   <span>{meta.label}</span>
                   {meta.mondayIso !== null && (
                     <span className="font-mono text-xs text-[#14532D] tabular-nums">1/1</span>
@@ -815,7 +805,7 @@ export function HistoryClient({
       {reports.length === 0 ? (
         <Card className="border-dashed border-[#D9D2C5] p-10 text-center space-y-3">
           <div className="mx-auto flex size-12 items-center justify-center rounded-xl bg-[#EFE9DF] text-[#5E554A]">
-            <FileText className="size-6 stroke-[1.5]" />
+            <Icons8Icon name="document" className="size-6" />
           </div>
           <div>
             <p className="text-sm font-medium text-[#1F1B16]">No reports created yet</p>
@@ -830,7 +820,7 @@ export function HistoryClient({
               disabled={!canCreateReport || isBusy}
               onClick={() => void handleCreateReport()}
             >
-              {isCreatingReport ? <Loader2 className="size-4 animate-spin" /> : <FilePlus2 className="size-4" />}
+              {isCreatingReport ? <Loader2 className="size-4 animate-spin" /> : <Icons8Icon name="add-file" className="size-4" />}
               <span>{isCreatingReport ? "Creating…" : "Create First Report"}</span>
             </Button>
           </div>
@@ -848,7 +838,7 @@ export function HistoryClient({
             <section key={group.meta.key} className="space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E6DFD3] pb-1.5">
                 <div className="flex items-center gap-2">
-                  <CalendarDays className="size-4 stroke-[1.5] text-[#7B7266]" />
+                  <Icons8Icon name="calendar" className="size-4 text-[#7B7266]" />
                   <h2 className="text-xs font-medium text-[#1F1B16]">
                     {group.meta.label}
                   </h2>
@@ -959,7 +949,7 @@ export function HistoryClient({
                                 className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-[#7B7266] hover:bg-[#EFE9DF] hover:text-[#1F1B16] transition-colors cursor-pointer"
                                 title="Rename report"
                               >
-                                <Pencil className="size-3" />
+                                <Icons8Icon name="edit" className="size-3" />
                                 <span className="sr-only sm:not-sr-only">Rename</span>
                               </button>
                             </div>
@@ -976,7 +966,7 @@ export function HistoryClient({
                         )}
 
                         <p className="inline-flex flex-wrap items-center gap-1.5 text-xs text-[#5E554A] pl-3.5">
-                          <Calendar className="size-3.5 text-[#7B7266] shrink-0" />
+                          <Icons8Icon name="calendar" className="size-3.5 text-[#7B7266]" />
                           <span>Created {created}</span>
                           {d.intern_name_last_first ? <span>· {d.intern_name_last_first}</span> : null}
                           {[d.date_from, d.date_to].filter(Boolean).length > 0 ? (
@@ -1008,7 +998,7 @@ export function HistoryClient({
                                 onClick={() => setPreviewReport(report)}
                                 title="Preview 1-page Word document without leaving My Reports"
                               >
-                                <Eye className="h-3.5 w-3.5 text-[#1D4ED8]" />
+                                <Icons8Icon name="eye" className="size-3.5 text-[#1D4ED8]" />
                                 <span>Preview</span>
                               </Button>
                               <Button
@@ -1022,7 +1012,7 @@ export function HistoryClient({
                                 {downloadingId === report.id ? (
                                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                                 ) : (
-                                  <Download className="h-3.5 w-3.5 text-[#5E554A]" />
+                                  <Icons8Icon name="download" className="size-3.5 text-[#5E554A]" />
                                 )}
                                 <span>{downloadingId === report.id ? "Saving..." : "Download"}</span>
                               </Button>
@@ -1082,7 +1072,7 @@ export function HistoryClient({
                           disabled={isBusy}
                           className="ml-auto"
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          <Icons8Icon name="trash" className="size-3.5" />
                           <span className="hidden sm:inline">{deletingId === report.id ? "Deleting..." : "Delete"}</span>
                         </Button>
                       </div>
@@ -1124,7 +1114,7 @@ export function HistoryClient({
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-2.5">
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-600 border border-red-200">
-                  <Trash2 className="h-4 w-4" />
+                  <Icons8Icon name="trash" className="size-4" />
                 </span>
                 <div>
                   <DialogTitle>Delete Weekly Report?</DialogTitle>
@@ -1163,7 +1153,7 @@ export function HistoryClient({
               onClick={() => void handleConfirmDelete()}
               className="bg-red-600 text-white border-red-600 hover:bg-red-700"
             >
-              {deletingId ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+              {deletingId ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Icons8Icon name="trash" className="size-3.5" />}
               <span>{deletingId ? "Deleting..." : "Delete Report"}</span>
             </Button>
           </DialogFooter>

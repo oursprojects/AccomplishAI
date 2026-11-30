@@ -5,11 +5,7 @@ import Link from "next/link";
 import {
   ArrowLeft,
   ClipboardPaste,
-  Edit3,
-  Eye,
-  FileText,
   Loader2,
-  MessageSquareText,
   RotateCcw,
   Save,
   Undo2,
@@ -23,6 +19,7 @@ import type { TemplateReview } from "@/lib/templates/pipeline";
 import type { QuotaStatus } from "@/lib/admin";
 import { AccomplishCheckIcon } from "@/components/icons/AccomplishIcons";
 import { AnimatedCheckIcon } from "@/components/icons/AnimatedIcons";
+import { Icons8Icon } from "@/components/icons/Icons8Icon";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -487,7 +484,7 @@ export function WorkspaceClient({
             <span className="hidden sm:inline">Reports</span>
           </Link>
 
-          <FileText className="h-4 w-4 text-[#1D4ED8] shrink-0" />
+          <Icons8Icon name="document" className="size-4 text-[#1D4ED8]" />
           <div className="min-w-0 flex-1">
             <input
               type="text"
@@ -579,15 +576,15 @@ export function WorkspaceClient({
       >
         <TabsList className="grid w-full grid-cols-3 gap-1 rounded-xl bg-white/95 backdrop-blur p-1 h-auto">
           <TabsTrigger value="preview" className="min-h-[40px] rounded-lg py-2 font-medium">
-            <Eye className="h-3.5 w-3.5" />
+            <Icons8Icon name="eye" className="size-3.5" />
             <span>Document</span>
           </TabsTrigger>
           <TabsTrigger value="chat" className="min-h-[40px] rounded-lg py-2 font-medium">
-            <MessageSquareText className="h-3.5 w-3.5" />
+            <Icons8Icon name="chat" className="size-3.5" />
             <span>AI Chat</span>
           </TabsTrigger>
           <TabsTrigger value="edit" className="min-h-[40px] rounded-lg py-2 font-medium">
-            <Edit3 className="h-3.5 w-3.5" />
+            <Icons8Icon name="edit" className="size-3.5" />
             <span>Edit Fields</span>
           </TabsTrigger>
         </TabsList>
@@ -617,11 +614,11 @@ export function WorkspaceClient({
           >
             <TabsList className="grid w-full grid-cols-2 rounded-xl bg-white p-1 h-auto">
               <TabsTrigger value="chat" className="gap-2 rounded-lg py-2 font-medium">
-                <MessageSquareText className="h-3.5 w-3.5" />
+                <Icons8Icon name="chat" className="size-3.5" />
                 <span>AI Assistant</span>
               </TabsTrigger>
               <TabsTrigger value="edit" className="gap-2 rounded-lg py-2 font-medium">
-                <Edit3 className="h-3.5 w-3.5" />
+                <Icons8Icon name="edit" className="size-3.5" />
                 <span>Manual Edit</span>
               </TabsTrigger>
             </TabsList>

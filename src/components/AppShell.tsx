@@ -5,10 +5,7 @@ import Image from "next/image";
 import Link, { useLinkStatus } from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  Clock,
-  FilePlus2,
   Loader2,
-  LogOut,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
@@ -17,14 +14,7 @@ import {
 import { useClerk } from "@clerk/nextjs";
 import type { QuotaStatus } from "@/lib/admin";
 import { QuotaGaugeIcon } from "@/components/icons/AccomplishIcons";
-import {
-  AnimatedDashboardIcon,
-  AnimatedFileTextIcon,
-  AnimatedMessageCircleIcon,
-  AnimatedShieldIcon,
-  AnimatedTemplateIcon,
-  AnimatedUserIcon,
-} from "@/components/icons/AnimatedIcons";
+import { Icons8Icon, type Icons8IconName } from "@/components/icons/Icons8Icon";
 import { GlobalAssistantDrawer } from "@/components/GlobalAssistantDrawer";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -43,15 +33,15 @@ import { toast } from "@/components/ui/toast";
 interface NavItem {
   href: string;
   label: string;
-  icon: React.ComponentType<{ className?: string; active?: boolean }>;
+  iconName: Icons8IconName;
   matchPrefix?: string;
 }
 
 const BASE_NAV: NavItem[] = [
-  { href: "/dashboard", label: "Dashboard", icon: AnimatedDashboardIcon },
-  { href: "/", label: "My Reports", icon: AnimatedFileTextIcon, matchPrefix: "/reports" },
-  { href: "/template", label: "Template", icon: AnimatedTemplateIcon },
-  { href: "/profile", label: "Profile", icon: AnimatedUserIcon },
+  { href: "/dashboard", label: "Dashboard", iconName: "analytics" },
+  { href: "/", label: "My Reports", iconName: "document", matchPrefix: "/reports" },
+  { href: "/template", label: "Template", iconName: "template" },
+  { href: "/profile", label: "Profile", iconName: "user" },
 ];
 
 function formatClockSnapshot(compact: boolean): string {
@@ -122,7 +112,7 @@ function HeaderClock({ compact = false }: { compact?: boolean }) {
       className="inline-flex items-center gap-1.5 font-mono text-xs text-[#5E554A] tabular-nums"
       title="Current local date and time"
     >
-      <Clock className="size-3.5 text-[#7B7266] shrink-0" />
+      <Icons8Icon name="clock" className="size-3.5 text-[#7B7266]" />
       <span>{text}</span>
     </span>
   );
@@ -179,7 +169,7 @@ export function AppShell({
   const { signOut } = useClerk();
   const isAdmin = quota?.isAdmin ?? false;
   const navItems: NavItem[] = isAdmin
-    ? [...BASE_NAV, { href: "/admin", label: "Admin", icon: AnimatedShieldIcon }]
+    ? [...BASE_NAV, { href: "/admin", label: "Admin", iconName: "shield" }]
     : BASE_NAV;
 
   const [collapsed, setCollapsed] = useState(false);
@@ -325,7 +315,7 @@ export function AppShell({
             aria-label="Sign out"
             className="size-10 sm:size-8"
           >
-            <LogOut className="size-3.5" />
+            <Icons8Icon name="logout" className="size-3.5" />
           </Button>
         </div>
       </header>
@@ -383,14 +373,13 @@ export function AppShell({
                 {creatingReport || isNavTransition ? (
                   <Loader2 className="size-4 animate-spin" />
                 ) : (
-                  <FilePlus2 className="size-4" />
+                  <Icons8Icon name="add-file" className="size-4" />
                 )}
                 <span>{creatingReport || isNavTransition ? "Creating…" : "New Report"}</span>
               </Button>
 
               <nav aria-label="Main navigation" className={`space-y-1 ${isShellBusy ? "pointer-events-none opacity-60" : ""}`}>
                 {navItems.map((item) => {
-                  const Icon = item.icon;
                   const active = isNavActive(item);
                   return (
                     <Link
@@ -404,7 +393,7 @@ export function AppShell({
                           : "text-[#5E554A] hover:bg-[#E5DEC9]/70 hover:text-[#1F1B16]"
                       }`}
                     >
-                      <Icon active={active} className={`size-4 shrink-0 ${active ? "text-[#1F1B16]" : "text-[#7B7266]"}`} />
+                      <Icons8Icon name={item.iconName} className={`size-4 ${active ? "text-[#1F1B16]" : "text-[#7B7266]"}`} />
                       <span className="flex-1">{item.label}</span>
                       {active && <span className="size-1.5 rounded-full bg-[#1D4ED8] shrink-0" />}
                       <NavPendingSpinner />
@@ -433,7 +422,7 @@ export function AppShell({
                 }}
                 className="w-full min-h-[44px]"
               >
-                <LogOut className="size-4 text-[#5E554A]" />
+                <Icons8Icon name="logout" className="size-4 text-[#5E554A]" />
                 <span>{signingOut ? "Signing out…" : "Sign out"}</span>
               </Button>
               <p className="text-center text-xs text-[#7B7266]">
@@ -495,14 +484,13 @@ export function AppShell({
             {creatingReport || isNavTransition ? (
               <Loader2 className="size-4 animate-spin shrink-0" />
             ) : (
-              <FilePlus2 className="size-4 shrink-0" />
+              <Icons8Icon name="add-file" className="size-4" />
             )}
             {!collapsed && <span>{creatingReport || isNavTransition ? "Creating…" : "New Report"}</span>}
           </Button>
 
           <nav aria-label="Workspace links" className={`space-y-1 ${isShellBusy ? "pointer-events-none opacity-60" : ""}`}>
             {navItems.map((item) => {
-              const Icon = item.icon;
               const active = isNavActive(item);
               return (
                 <Link
@@ -518,7 +506,7 @@ export function AppShell({
                       : "text-[#5E554A] hover:bg-[#E5DEC9]/70 hover:text-[#1F1B16]"
                   }`}
                 >
-                  <Icon active={active} className={`size-4 shrink-0 ${active ? "text-[#1F1B16]" : "text-[#7B7266]"}`} />
+                  <Icons8Icon name={item.iconName} className={`size-4 ${active ? "text-[#1F1B16]" : "text-[#7B7266]"}`} />
                   {!collapsed && <span className="flex-1 truncate">{item.label}</span>}
                   {!collapsed && active && <span className="size-1.5 rounded-full bg-[#1D4ED8] shrink-0" />}
                   {!collapsed && <NavPendingSpinner />}
@@ -549,7 +537,7 @@ export function AppShell({
             title="Sign out"
             className="w-full"
           >
-            <LogOut className="size-4 text-[#5E554A] shrink-0" />
+            <Icons8Icon name="logout" className="size-4 text-[#5E554A]" />
             {!collapsed && <span>{signingOut ? "Signing out…" : "Sign out"}</span>}
           </Button>
 
@@ -600,7 +588,7 @@ export function AppShell({
               aria-label="Open Overall Accomplish AI"
               className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-4 sm:right-6 z-40 inline-flex items-center justify-center gap-2 rounded-xl bg-[#1F1B16] text-[#F7F4EE] size-12 sm:w-auto sm:h-10 sm:px-4 shadow-[0_8px_24px_rgba(31,27,22,0.14)] border border-[#352F27] hover:bg-[#352F27] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2 transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer"
             >
-              <AnimatedMessageCircleIcon className="size-4" />
+              <Icons8Icon name="bot" className="size-4" />
               <span className="hidden sm:inline text-xs font-medium">Overall AI</span>
               <kbd className="hidden lg:inline-flex items-center rounded border border-white/15 bg-white/10 px-1.5 py-0.5 font-mono text-xs text-[#F7F4EE]/90">
                 Ctrl K
@@ -630,7 +618,7 @@ export function AppShell({
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-2.5">
                 <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[#EFE9DF] text-[#5E554A] border border-[#E6DFD3]">
-                  <LogOut className="size-4" />
+                  <Icons8Icon name="logout" className="size-4" />
                 </span>
                 <div>
                   <DialogTitle>Sign out</DialogTitle>
@@ -667,7 +655,7 @@ export function AppShell({
               disabled={signingOut}
               onClick={() => void handleSignOut()}
             >
-              {signingOut ? <Loader2 className="size-4 animate-spin" /> : <LogOut className="size-4" />}
+              {signingOut ? <Loader2 className="size-4 animate-spin" /> : <Icons8Icon name="logout" className="size-4" />}
               <span>{signingOut ? "Signing out…" : "Confirm sign out"}</span>
             </Button>
           </DialogFooter>

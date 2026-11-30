@@ -17,7 +17,6 @@ import {
   History,
   Loader2,
   Maximize2,
-  MessageSquareText,
   Minimize2,
   Paperclip,
   Pencil,
@@ -36,6 +35,7 @@ import {
 } from "@/components/icons/AnimatedIcons";
 import type { QuotaStatus } from "@/lib/admin";
 import { getGlobalThinkingPhrases } from "@/lib/ai/thinking-status";
+import { Icons8Icon } from "@/components/icons/Icons8Icon";
 import { exportChatFile } from "@/lib/chat-file-export";
 import {
   ACCEPTED_CHAT_FILE_EXTENSIONS,
@@ -578,7 +578,7 @@ export function GlobalAssistantDrawer({
         <div className="flex items-center justify-between gap-2 border-b border-[#E6DFD3] bg-white px-4 py-3 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="flex size-9 items-center justify-center rounded-lg bg-[#EFE9DF] border border-[#E6DFD3] text-[#1F1B16] shrink-0">
-              <MessageSquareText className="size-4" />
+              <Icons8Icon name="bot" className="size-4.5" />
             </span>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
