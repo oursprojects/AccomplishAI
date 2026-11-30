@@ -7,9 +7,11 @@ import {
   ALLOWED_STT_MODELS,
   ALLOWED_TEXT_MODELS,
   getManilaDayStartIso,
+  isAdminEmail,
   isAdminUser,
   loadAdminDashboardData,
 } from "@/lib/admin";
+import { TEMPLATE_BUCKET } from "@/lib/env";
 import { getGroqPoolSnapshot } from "@/lib/ai/rate-limiter";
 
 const textModelIds = ALLOWED_TEXT_MODELS.map((m) => m.id) as [string, ...string[]];
@@ -73,6 +75,10 @@ const patchSchema = z.discriminatedUnion("action", [
     userId: z.string().uuid(),
   }),
 ]);
+
+const deleteMemberSchema = z.object({
+  userId: z.string().uuid(),
+});
 
 export async function GET() {
   const { supabase, user } = await getUser();
@@ -289,5 +295,91 @@ export async function PATCH(request: Request) {
     });
   } catch (err) {
     return safeServerError("api/admin/users PATCH", err, "Update failed.");
+  }
+}
+
+export async function DELETE(request: Request) {
+  const { supabase, user } = await getUser();
+  if (!user) return jsonError(401, "Unauthorized");
+  if (!isAdminUser(user)) return jsonError(403, "Forbidden");
+
+  const parsed = await parseJsonBody(request, deleteMemberSchema, "Invalid delete request.");
+  if (parsed.response) return parsed.response;
+
+  const targetId = parsed.data.userId;
+  if (targetId === user.id) {
+    return jsonError(400, "Admins cannot delete their own account.");
+  }
+
+  try {
+    const [{ data: profileRow }, { data: quotaRow }, { data: tplRows }] = await Promise.all([
+      supabase.from("profiles").select("id, email, clerk_user_id").eq("id", targetId).maybeSingle(),
+      supabase.from("user_quotas").select("email").eq("user_id", targetId).maybeSingle(),
+      supabase.from("templates").select("original_path, storage_path").eq("user_id", targetId),
+    ]);
+
+    const targetEmail = (profileRow?.email ?? quotaRow?.email ?? "").trim().toLowerCase();
+    if (!profileRow && !quotaRow) {
+      return jsonError(404, "Intern account not found.");
+    }
+    if (isAdminEmail(targetEmail)) {
+      return jsonError(400, "Admin accounts cannot be deleted.");
+    }
+
+    // Best-effort cleanup of uploaded template files in Supabase Storage.
+    const storagePaths = Array.from(
+      new Set(
+        (tplRows ?? [])
+          .flatMap((t) => [t.original_path, t.storage_path])
+          .filter((p): p is string => Boolean(p && p !== "bundled")),
+      ),
+    );
+    if (storagePaths.length > 0) {
+      await supabase.storage.from(TEMPLATE_BUCKET).remove(storagePaths).catch(() => null);
+    }
+
+    // Remove the Clerk account (matching clerk_user_id first, fallback by email).
+    const clerk = await clerkClient();
+    const clerkIdsToDelete = new Set<string>();
+    if (profileRow?.clerk_user_id) {
+      clerkIdsToDelete.add(profileRow.clerk_user_id);
+    } else if (targetEmail) {
+      const list = await clerk.users.getUserList({ emailAddress: [targetEmail], limit: 3 });
+      for (const cu of list.data) {
+        clerkIdsToDelete.add(cu.id);
+      }
+    }
+
+    for (const cid of clerkIdsToDelete) {
+      try {
+        await clerk.users.deleteUser(cid);
+      } catch (clerkErr) {
+        const status =
+          clerkErr && typeof clerkErr === "object" && "status" in clerkErr
+            ? Number((clerkErr as { status?: unknown }).status)
+            : 0;
+        if (status !== 404) {
+          throw clerkErr;
+        }
+      }
+    }
+
+    // Delete profile (ON DELETE CASCADE removes reports, templates, quotas, logs, drafts).
+    if (profileRow) {
+      const { error: delProfileErr } = await supabase.from("profiles").delete().eq("id", targetId);
+      if (delProfileErr) throw new Error(delProfileErr.message);
+    } else {
+      await supabase.from("prompt_usage_logs").delete().eq("user_id", targetId);
+      const { error: delQuotaErr } = await supabase.from("user_quotas").delete().eq("user_id", targetId);
+      if (delQuotaErr) throw new Error(delQuotaErr.message);
+    }
+
+    const data = await loadAdminDashboardData(supabase);
+    return NextResponse.json({
+      ...data,
+      poolStatus: getGroqPoolSnapshot(ALLOWED_TEXT_MODELS.map((m) => m.id)),
+    });
+  } catch (err) {
+    return safeServerError("api/admin/users DELETE", err, "Failed to delete intern account.");
   }
 }

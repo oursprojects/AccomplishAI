@@ -5,10 +5,12 @@ import {
   ChevronDown,
   ChevronUp,
   EyeOff,
+  Loader2,
   PauseCircle,
   PlayCircle,
   RotateCcw,
   Save,
+  Trash2,
   UserPlus,
   X,
 } from "lucide-react";
@@ -84,6 +86,8 @@ export function AdminClient({
   );
 
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [confirmDeleteMember, setConfirmDeleteMember] = useState<AdminMember | null>(null);
   const [savingDefault, setSavingDefault] = useState(false);
   const [savingAi, setSavingAi] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -357,6 +361,41 @@ export function AdminClient({
       toast.error(err instanceof Error ? err.message : "Reset failed.");
     } finally {
       setBusyId(null);
+    }
+  }
+
+  async function handleConfirmDeleteMember() {
+    if (!confirmDeleteMember || deletingId) return;
+    const target = confirmDeleteMember;
+    setDeletingId(target.userId);
+    try {
+      const res = await fetch("/api/admin/users", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: target.userId }),
+      });
+      const json = (await res.json()) as {
+        aiSettings?: AiRuntimeSettings;
+        members?: AdminMember[];
+        usageMonitor?: ApiUsageMonitor;
+        poolStatus?: PoolSnapshot;
+        error?: string;
+      };
+      if (!res.ok || !json.members || !json.aiSettings) {
+        throw new Error(json.error ?? "Failed to delete intern account.");
+      }
+      syncResponse({
+        aiSettings: json.aiSettings,
+        members: json.members,
+        usageMonitor: json.usageMonitor,
+        poolStatus: json.poolStatus,
+      });
+      setConfirmDeleteMember(null);
+      toast.success(`Deleted account ${target.email}.`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Delete failed.");
+    } finally {
+      setDeletingId(null);
     }
   }
 
@@ -693,7 +732,7 @@ export function AdminClient({
 
         <div className="divide-y divide-[#E6DFD3]">
           {members.map((m) => {
-            const anyMutationBusy = creating || savingAi || savingDefault || busyId !== null;
+            const anyMutationBusy = creating || savingAi || savingDefault || busyId !== null || deletingId !== null;
             const savedLimit = m.customDailyLimit === null ? "" : String(m.customDailyLimit);
             const savedReports = m.customMaxReports === null ? "" : String(m.customMaxReports);
             const memberChanged =
@@ -786,6 +825,20 @@ export function AdminClient({
                           <span>Pause</span>
                         </>
                       )}
+                    </Button>
+
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      disabled={anyMutationBusy}
+                      onClick={() => setConfirmDeleteMember(m)}
+                      aria-label={`Delete ${m.email}`}
+                      title="Delete intern account"
+                      className="text-[#7B7266] hover:text-red-700 hover:bg-red-50"
+                    >
+                      <Trash2 className="size-3.5" />
+                      <span className="hidden sm:inline">Delete</span>
                     </Button>
                   </div>
                 )}
@@ -1038,6 +1091,62 @@ export function AdminClient({
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Intern Account Confirmation Modal */}
+      <Dialog
+        open={confirmDeleteMember !== null}
+        onOpenChange={(open) => {
+          if (!open && !deletingId) setConfirmDeleteMember(null);
+        }}
+      >
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <Icons8Icon name="trash" className="size-6 shrink-0" />
+                <div>
+                  <DialogTitle>Delete Intern Account?</DialogTitle>
+                  <DialogDescription>
+                    Permanently deletes <strong className="font-medium text-[#1F1B16]">{confirmDeleteMember?.email}</strong>, login access,{" "}
+                    {confirmDeleteMember?.reportsCount ?? 0} saved report{confirmDeleteMember?.reportsCount === 1 ? "" : "s"}, and template data.
+                  </DialogDescription>
+                </div>
+              </div>
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                disabled={Boolean(deletingId)}
+                onClick={() => setConfirmDeleteMember(null)}
+                aria-label="Close delete confirmation"
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+          </DialogHeader>
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={Boolean(deletingId)}
+              onClick={() => setConfirmDeleteMember(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={Boolean(deletingId)}
+              onClick={() => void handleConfirmDeleteMember()}
+              className="bg-red-600 text-white border-red-600 hover:bg-red-700"
+            >
+              {deletingId ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}
+              <span>{deletingId ? "Deleting..." : "Delete Account"}</span>
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
