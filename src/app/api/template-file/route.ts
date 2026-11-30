@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { jsonError, safeServerError } from "@/lib/api-utils";
+import { jsonError } from "@/lib/api-utils";
 import { getUser } from "@/lib/supabase/server";
 import { DOCX_MIME } from "@/lib/docx/fill";
 import { loadTemplateMasterBuffer } from "@/lib/templates/pipeline";
@@ -9,13 +9,17 @@ const uuidSchema = z.string().uuid();
 
 export async function GET(request: Request) {
   const { supabase, user } = await getUser();
-  if (!user) return jsonError(401, "Unauthorized");
+  const noStoreHeaders = {
+    "Cache-Control": "no-store, private, max-age=0",
+  };
+
+  if (!user) return jsonError(401, "Unauthorized", undefined, noStoreHeaders);
 
   const { searchParams } = new URL(request.url);
   const templateId = searchParams.get("templateId");
   const version = searchParams.get("v");
   if (templateId && !uuidSchema.safeParse(templateId).success) {
-    return jsonError(400, "Invalid template ID.");
+    return jsonError(400, "Invalid template ID.", undefined, noStoreHeaders);
   }
 
   const query = templateId
@@ -34,7 +38,7 @@ export async function GET(request: Request) {
 
   const { data: tpl, error } = await query;
   if (error || !tpl) {
-    return jsonError(404, "No tagged template found. Scan your template first.");
+    return jsonError(404, "No tagged template found. Scan your template first.", undefined, noStoreHeaders);
   }
 
   let buffer: Buffer;
@@ -47,11 +51,8 @@ export async function GET(request: Request) {
         : dlError instanceof Error
           ? dlError.name
           : "ERR";
-    return safeServerError(
-      "api/template-file GET",
-      dlError,
-      `Could not download template file (${code}).`,
-    );
+    console.error("[api/template-file GET]", dlError);
+    return jsonError(500, `Could not download template file (${code}).`, undefined, noStoreHeaders);
   }
 
   const safeName = tpl.name.replace(/["\r\n]/g, "").slice(0, 120) || "template.docx";

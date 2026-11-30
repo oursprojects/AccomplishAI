@@ -19,28 +19,42 @@ export function warmDocxPreview(): Promise<typeof import("docx-preview")> {
 }
 
 /** Fetches and caches template `.docx` bytes across inline preview, modals, and list actions. */
-export function fetchCachedTemplateBytes(templateId: string, templateVersion?: string): Promise<ArrayBuffer> {
+export function fetchCachedTemplateBytes(
+  templateId: string,
+  templateVersion?: string,
+  options?: { forceReload?: boolean },
+): Promise<ArrayBuffer> {
   const key = cacheKey(templateId, templateVersion);
-  const existing = templateBytesPromiseCache.get(key);
-  if (existing) return existing;
+  if (options?.forceReload) {
+    templateBytesPromiseCache.delete(key);
+  } else {
+    const existing = templateBytesPromiseCache.get(key);
+    if (existing) return existing;
+  }
 
   const qs = new URLSearchParams({ templateId });
   if (templateVersion) qs.set("v", templateVersion);
+  const url = `/api/template-file?${qs.toString()}`;
 
-  const promise = fetch(`/api/template-file?${qs.toString()}`, {
-    cache: templateVersion ? "force-cache" : "no-store",
-  })
-    .then(async (res) => {
-      if (!res.ok) {
-        const j = (await res.json().catch(() => ({}))) as { error?: string };
-        throw new Error(j.error ?? "Failed to fetch tagged template.");
-      }
-      return res.arrayBuffer();
-    })
-    .catch((err) => {
-      templateBytesPromiseCache.delete(key);
-      throw err;
+  const promise = (async () => {
+    let res = await fetch(url, {
+      cache: options?.forceReload ? "reload" : templateVersion ? "force-cache" : "no-store",
     });
+
+    // Self-heal if Chromium served a previously cached 4xx/5xx error from disk cache under `force-cache`.
+    if (!res.ok && !options?.forceReload && templateVersion) {
+      res = await fetch(url, { cache: "reload" });
+    }
+
+    if (!res.ok) {
+      const j = (await res.json().catch(() => ({}))) as { error?: string };
+      throw new Error(j.error ?? "Failed to fetch tagged template.");
+    }
+    return res.arrayBuffer();
+  })().catch((err) => {
+    templateBytesPromiseCache.delete(key);
+    throw err;
+  });
 
   templateBytesPromiseCache.set(key, promise);
   return promise;

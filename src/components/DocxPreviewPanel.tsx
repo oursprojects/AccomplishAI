@@ -112,7 +112,9 @@ export function DocxPreviewPanel({ templateId, templateVersion, fields, data, re
 
     async function load() {
       try {
-        const buf = await fetchCachedTemplateBytes(templateId, templateVersion);
+        const buf = await fetchCachedTemplateBytes(templateId, templateVersion, {
+          forceReload: reloadNonce > 0,
+        });
         if (!cancelled) {
           templateBytesRef.current = buf;
           setError(null);
