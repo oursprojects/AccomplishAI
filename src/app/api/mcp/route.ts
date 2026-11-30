@@ -52,7 +52,7 @@ async function handleMcpRequest(request: Request) {
         jsonrpc: "2.0",
         error: {
           code: -32001,
-          message: "Unauthorized — sign in to Accomplish AI or pass a valid Supabase Bearer JWT.",
+          message: "Unauthorized — sign in to Accomplish AI or pass a valid Bearer JWT.",
         },
         id: null,
       },

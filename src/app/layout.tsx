@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { ClerkProvider } from "@clerk/nextjs";
 import { IBM_Plex_Mono, IBM_Plex_Sans, UnifrakturMaguntia } from "next/font/google";
 import { Providers } from "@/components/Providers";
 import { Toaster } from "@/components/ui/toast";
@@ -25,7 +26,7 @@ const oldEnglish = UnifrakturMaguntia({
 export const metadata: Metadata = {
   title: "Accomplish AI — Weekly Accomplishment Report System",
   description:
-    "Turn daily voice or text notes into a formatted, print-ready 2026 Weekly Accomplishment Report (.docx).",
+    "Turn daily notes into a formatted, print-ready 2026 Weekly Accomplishment Report (.docx).",
 };
 
 export const viewport: Viewport = {
@@ -38,10 +39,18 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${ibmPlexSans.variable} ${ibmPlexMono.variable} ${oldEnglish.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col bg-[#F8F8F6] text-[#141413]">
-        <Providers>
-          {children}
-          <Toaster />
-        </Providers>
+        <ClerkProvider
+          signInUrl="/login"
+          signUpUrl="/login"
+          signInFallbackRedirectUrl="/"
+          signUpFallbackRedirectUrl="/"
+          afterSignOutUrl="/login"
+        >
+          <Providers>
+            {children}
+            <Toaster />
+          </Providers>
+        </ClerkProvider>
       </body>
     </html>
   );

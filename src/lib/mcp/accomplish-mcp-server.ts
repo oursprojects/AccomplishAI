@@ -1,5 +1,5 @@
 import "server-only";
-import type { SupabaseClient, User } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { getUserQuotaStatus } from "@/lib/admin";
@@ -31,9 +31,15 @@ import type { Database, Json } from "@/lib/supabase/database.types";
 
 const INLINE_MARKDOWN = /[*_`]/g;
 
+export interface McpSessionUser {
+  id: string;
+  email?: string;
+  user_metadata?: Record<string, unknown>;
+}
+
 export interface AccomplishMcpSessionState {
   supabase: SupabaseClient<Database>;
-  user: User;
+  user: McpSessionUser;
   /** Optional in-memory live draft bound to /api/chat-report for zero-extra-roundtrip updates. */
   reportId?: string | null;
   workingData?: ReportData;
@@ -774,7 +780,10 @@ export function createAccomplishMcpServer(ctx: AccomplishMcpSessionState): McpSe
       }
 
       const updated = Array.from(current).sort().slice(0, 52);
-      const { error } = await ctx.supabase.auth.updateUser({ data: { holiday_mondays: updated } });
+      const { error } = await ctx.supabase
+        .from("profiles")
+        .update({ holiday_mondays: updated })
+        .eq("id", ctx.user.id);
       if (error) return jsonContent({ error: error.message });
 
       ctx.holidayMondays = updated;

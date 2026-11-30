@@ -11,6 +11,9 @@ export type Database = {
       profiles: {
         Row: {
           id: string;
+          clerk_user_id: string | null;
+          email: string | null;
+          holiday_mondays: string[];
           name_last_first: string;
           name_first_last: string;
           office: string;
@@ -22,7 +25,10 @@ export type Database = {
           updated_at: string;
         };
         Insert: {
-          id: string;
+          id?: string;
+          clerk_user_id?: string | null;
+          email?: string | null;
+          holiday_mondays?: string[];
           name_last_first?: string;
           name_first_last?: string;
           office?: string;
@@ -184,7 +190,19 @@ export type Database = {
       };
     };
     Views: { [_ in never]: never };
-    Functions: { [_ in never]: never };
+    Functions: {
+      get_global_rpm_count: {
+        Args: Record<PropertyKey, never>;
+        Returns: number;
+      };
+      sync_clerk_profile: {
+        Args: {
+          p_first_name?: string;
+          p_last_name?: string;
+        };
+        Returns: Database["public"]["Tables"]["profiles"]["Row"];
+      };
+    };
     Enums: { [_ in never]: never };
     CompositeTypes: { [_ in never]: never };
   };

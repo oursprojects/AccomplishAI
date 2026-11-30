@@ -61,6 +61,14 @@ export async function PUT(request: Request) {
   const body = await parseJsonBody(request, profileSchema, "Invalid profile data.");
   if (body.response) return body.response;
 
+  const existingHolidays = Array.isArray(user.user_metadata?.holiday_mondays)
+    ? user.user_metadata.holiday_mondays.filter((v): v is string => typeof v === "string")
+    : [];
+  const nextHolidays =
+    body.data.holiday_mondays !== undefined
+      ? Array.from(new Set(body.data.holiday_mondays)).sort()
+      : existingHolidays;
+
   const { data, error } = await supabase
     .from("profiles")
     .upsert(
@@ -73,24 +81,20 @@ export async function PUT(request: Request) {
         default_daily_hours: body.data.default_daily_hours,
         internship_start_date: body.data.internship_start_date ?? null,
         target_ojt_hours: body.data.target_ojt_hours,
+        ...(body.data.holiday_mondays !== undefined ? { holiday_mondays: nextHolidays } : {}),
       },
       { onConflict: "id" },
     )
     .select(
-      "id, name_last_first, name_first_last, office, default_verifier, default_daily_hours, internship_start_date, target_ojt_hours, updated_at",
+      "id, name_last_first, name_first_last, office, default_verifier, default_daily_hours, internship_start_date, target_ojt_hours, holiday_mondays, updated_at",
     )
     .single();
 
   if (error) return safeServerError("api/profile PUT", error, "Could not save profile.");
 
-  let savedHolidays = Array.isArray(user.user_metadata?.holiday_mondays)
-    ? user.user_metadata.holiday_mondays.filter((v): v is string => typeof v === "string")
-    : [];
-  if (body.data.holiday_mondays !== undefined) {
-    const cleaned = Array.from(new Set(body.data.holiday_mondays)).sort();
-    await supabase.auth.updateUser({ data: { holiday_mondays: cleaned } }).catch(() => null);
-    savedHolidays = cleaned;
-  }
+  const savedHolidays = Array.isArray(data?.holiday_mondays)
+    ? data.holiday_mondays.filter((v): v is string => typeof v === "string")
+    : nextHolidays;
 
   return NextResponse.json({ profile: { ...data, holiday_mondays: savedHolidays } });
 }

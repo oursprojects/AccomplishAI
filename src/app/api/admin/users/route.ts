@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createClient as createSupabaseClient } from "@supabase/supabase-js";
+import { clerkClient } from "@clerk/nextjs/server";
 import { z } from "zod";
 import { jsonError, parseJsonBody, safeServerError } from "@/lib/api-utils";
 import { getUser } from "@/lib/supabase/server";
@@ -11,8 +11,6 @@ import {
   loadAdminDashboardData,
 } from "@/lib/admin";
 import { getGroqPoolSnapshot } from "@/lib/ai/rate-limiter";
-import { publicEnv } from "@/lib/env";
-import type { Database } from "@/lib/supabase/database.types";
 
 const textModelIds = ALLOWED_TEXT_MODELS.map((m) => m.id) as [string, ...string[]];
 const sttModelIds = ALLOWED_STT_MODELS.map((m) => m.id) as [string, ...string[]];
@@ -26,9 +24,18 @@ const optionalIsoDate = z
   .optional()
   .transform((v) => (v ? v : null));
 
+const optionalPassword = z
+  .union([
+    z.literal(""),
+    z.null(),
+    z.string().min(8, "Password must be at least 8 characters (or leave blank for Google Sign-In).").max(128),
+  ])
+  .optional()
+  .transform((v) => (v && v.length > 0 ? v : undefined));
+
 const createMemberSchema = z.object({
   email: z.string().trim().email("Enter a valid email address."),
-  password: z.string().min(6, "Password must be at least 6 characters.").max(128),
+  password: optionalPassword,
   customDailyLimit: z.coerce.number().int().min(0).max(1000).nullable().optional(),
   customMaxReports: z.coerce.number().int().min(1).max(10000).nullable().optional(),
   nameLastFirst: z.string().trim().max(120).optional(),
@@ -105,10 +112,9 @@ export async function POST(request: Request) {
     internshipStartDate,
   } = body.data;
 
-  try {
-    let createdUserId: string | null = null;
-    let needsConfirmWarning = false;
+  const normalizedEmail = email.toLowerCase();
 
+  try {
     const profileMetadata = {
       name_last_first: (nameLastFirst ?? "").toUpperCase(),
       name_first_last: (nameFirstLast ?? "").toUpperCase(),
@@ -119,120 +125,99 @@ export async function POST(request: Request) {
       internship_start_date: internshipStartDate ?? null,
     };
 
-    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-    const adminServiceClient = serviceKey
-      ? createSupabaseClient<Database>(publicEnv.supabaseUrl, serviceKey, {
-          auth: { persistSession: false, autoRefreshToken: false },
-        })
-      : null;
+    const { data: existingProfile } = await supabase
+      .from("profiles")
+      .select("id, clerk_user_id")
+      .ilike("email", normalizedEmail)
+      .maybeSingle();
 
-    const anonClient = createSupabaseClient<Database>(publicEnv.supabaseUrl, publicEnv.supabaseAnonKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
+    const clerk = await clerkClient();
+    const existingClerkList = await clerk.users.getUserList({
+      emailAddress: [normalizedEmail],
+      limit: 1,
     });
 
-    if (adminServiceClient) {
-      const { data: created, error: createErr } = await adminServiceClient.auth.admin.createUser({
-        email,
-        password,
-        email_confirm: true,
-        user_metadata: profileMetadata,
-      });
-      if (createErr) {
-        if (/already\s*registered|already\s*been\s*registered|exists/i.test(createErr.message)) {
-          const { data: listData } = await adminServiceClient.auth.admin.listUsers();
-          const existingUser = listData?.users?.find((u) => u.email?.toLowerCase() === email.toLowerCase());
-          if (existingUser) {
-            createdUserId = existingUser.id;
-            await adminServiceClient.auth.admin.updateUserById(existingUser.id, {
-              password,
-              email_confirm: true,
-              user_metadata: { ...(existingUser.user_metadata ?? {}), ...profileMetadata },
-            });
-          } else {
-            return NextResponse.json({ error: createErr.message }, { status: 400 });
-          }
-        } else {
-          return NextResponse.json({ error: createErr.message }, { status: 400 });
-        }
-      } else {
-        createdUserId = created.user?.id ?? null;
+    let clerkUser = existingClerkList.data[0] ?? null;
+
+    if (clerkUser) {
+      if (password) {
+        await clerk.users.updateUser(clerkUser.id, { password });
       }
     } else {
-      // Stateless anon client so admin's own session cookies are untouched
-      const { data: signed, error: signErr } = await anonClient.auth.signUp({
-        email,
-        password,
-        options: { data: profileMetadata },
-      });
-      if (signErr) {
-        // Recover if a previous attempt created the auth user before quota/profile sync completed
-        if (/already\s*registered|already\s*been\s*registered/i.test(signErr.message)) {
-          const { data: recovered, error: recoverErr } = await anonClient.auth.signInWithPassword({
-            email,
-            password,
-          });
-          if (!recoverErr && recovered.user) {
-            createdUserId = recovered.user.id;
-            await anonClient.auth.updateUser({ data: profileMetadata }).catch(() => null);
-          } else {
-            const { data: existingQuota } = await supabase
-              .from("user_quotas")
-              .select("user_id")
-              .ilike("email", email)
-              .maybeSingle();
-            if (existingQuota?.user_id) {
-              createdUserId = existingQuota.user_id;
-            } else {
-              return NextResponse.json(
-                {
-                  error:
-                    "This email is already registered in Supabase Auth. Enter the same password used initially to finish linking their quota & profile, or use a different email.",
-                },
-                { status: 400 },
-              );
-            }
-          }
-        } else {
-          return NextResponse.json({ error: signErr.message }, { status: 400 });
-        }
-      } else {
-        createdUserId = signed.user?.id ?? null;
-        needsConfirmWarning = !signed.session;
+      const nameParts = (nameFirstLast ?? "").trim().split(/\s+/).filter(Boolean);
+      const firstName = nameParts.length > 0 ? nameParts.slice(0, -1).join(" ") || nameParts[0] : undefined;
+      const lastName = nameParts.length > 1 ? nameParts[nameParts.length - 1] : undefined;
+
+      try {
+        clerkUser = await clerk.users.createUser({
+          emailAddress: [normalizedEmail],
+          ...(password ? { password } : { skipPasswordRequirement: true }),
+          ...(firstName ? { firstName } : {}),
+          ...(lastName ? { lastName } : {}),
+          ...(existingProfile?.id ? { externalId: existingProfile.id } : {}),
+        });
+      } catch (clerkErr) {
+        const msg =
+          clerkErr && typeof clerkErr === "object" && "errors" in clerkErr
+            ? String(
+                ((clerkErr as { errors?: Array<{ longMessage?: string; message?: string }> }).errors?.[0]
+                  ?.longMessage ||
+                  (clerkErr as { errors?: Array<{ message?: string }> }).errors?.[0]?.message) ??
+                  "Could not create Clerk user.",
+              )
+            : clerkErr instanceof Error
+              ? clerkErr.message
+              : "Could not create Clerk user.";
+        return NextResponse.json({ error: msg }, { status: 400 });
       }
     }
 
-    if (createdUserId) {
-      const quotaWriter = adminServiceClient ?? supabase;
-      const profilePayload = {
-        id: createdUserId,
-        ...profileMetadata,
-      };
+    let profileId = existingProfile?.id ?? null;
 
-      const { error: quotaErr } = await quotaWriter.from("user_quotas").upsert(
-        {
-          user_id: createdUserId,
-          email,
-          custom_daily_limit: customDailyLimit ?? null,
-          custom_max_reports: customMaxReports ?? null,
-        },
-        { onConflict: "user_id" },
-      );
-      if (quotaErr) throw new Error(quotaErr.message);
-
-      // Try writing profile with service client, new user's own session client (passes profiles_update_own RLS), or admin client
-      const profileClient = adminServiceClient ?? anonClient;
-      const { error: pErr1 } = await profileClient.from("profiles").upsert(profilePayload, { onConflict: "id" });
-      if (pErr1) {
-        const { error: pErr2 } = await supabase.from("profiles").upsert(profilePayload, { onConflict: "id" });
-        if (pErr2) {
-          // Non-fatal: defaults are also stored in user_metadata and auto-synced when the intern signs in
-          console.warn("[api/admin/users POST] Profile RLS deferred to user_metadata sync:", pErr2.message);
-        }
-      }
+    if (profileId) {
+      const { error: upErr } = await supabase
+        .from("profiles")
+        .update({
+          clerk_user_id: clerkUser.id,
+          email: normalizedEmail,
+          ...profileMetadata,
+        })
+        .eq("id", profileId);
+      if (upErr) throw new Error(upErr.message);
+    } else {
+      const { data: inserted, error: insErr } = await supabase
+        .from("profiles")
+        .upsert(
+          {
+            clerk_user_id: clerkUser.id,
+            email: normalizedEmail,
+            ...profileMetadata,
+          },
+          { onConflict: "clerk_user_id" },
+        )
+        .select("id")
+        .single();
+      if (insErr || !inserted) throw new Error(insErr?.message ?? "Failed to create profile row.");
+      profileId = inserted.id;
     }
+
+    if (clerkUser.externalId !== profileId) {
+      await clerk.users.updateUser(clerkUser.id, { externalId: profileId }).catch(() => null);
+    }
+
+    const { error: quotaErr } = await supabase.from("user_quotas").upsert(
+      {
+        user_id: profileId,
+        email: normalizedEmail,
+        custom_daily_limit: customDailyLimit ?? null,
+        custom_max_reports: customMaxReports ?? null,
+      },
+      { onConflict: "user_id" },
+    );
+    if (quotaErr) throw new Error(quotaErr.message);
 
     const data = await loadAdminDashboardData(supabase);
-    return NextResponse.json({ ...data, needsConfirmWarning }, { status: 201 });
+    return NextResponse.json({ ...data, needsConfirmWarning: false }, { status: 201 });
   } catch (err) {
     return safeServerError("api/admin/users POST", err, "Failed to create intern account.");
   }

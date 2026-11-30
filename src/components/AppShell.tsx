@@ -14,7 +14,7 @@ import {
   PanelLeftOpen,
   X,
 } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
+import { useClerk } from "@clerk/nextjs";
 import type { QuotaStatus } from "@/lib/admin";
 import { QuotaGaugeIcon } from "@/components/icons/AccomplishIcons";
 import {
@@ -177,6 +177,7 @@ export function AppShell({
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  const { signOut } = useClerk();
   const isAdmin = quota?.isAdmin ?? false;
   const navItems: NavItem[] = isAdmin
     ? [...BASE_NAV, { href: "/admin", label: "Admin", icon: AnimatedShieldIcon }]
@@ -221,10 +222,7 @@ export function AppShell({
     if (signingOut) return;
     setSigningOut(true);
     try {
-      const supabase = createClient();
-      await supabase.auth.signOut();
-      router.push("/login");
-      router.refresh();
+      await signOut({ redirectUrl: "/login" });
     } finally {
       setSigningOut(false);
     }

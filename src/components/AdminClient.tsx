@@ -857,17 +857,16 @@ export function AdminClient({
 
               <div>
                 <label htmlFor="create-intern-password" className="block text-xs font-medium text-[#3D3D39] mb-1">
-                  Temporary Password
+                  Temporary Password <span className="text-[#7A7A73] font-normal">(optional for Google Sign-In)</span>
                 </label>
                 <div className="relative">
                   <Input
                     id="create-intern-password"
                     type={showNewPassword ? "text" : "password"}
-                    required
-                    minLength={6}
+                    minLength={8}
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="At least 6 characters"
+                    placeholder="Optional (at least 8 characters)"
                     className="pr-9"
                   />
                   <button
