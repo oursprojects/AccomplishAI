@@ -35,11 +35,73 @@ function summarize(candidates: Candidate[], fields: DetectedField[]) {
   };
 }
 
-async function upload(supabase: Supabase, path: string, bytes: Uint8Array | Buffer) {
+async function upload(supabase: Supabase, path: string, bytes: Uint8Array | Buffer): Promise<boolean> {
   const { error } = await supabase.storage
     .from(TEMPLATE_BUCKET)
     .upload(path, bytes, { contentType: DOCX_MIME, upsert: true, cacheControl: "0" });
-  if (error) throw new Error(`Storage upload failed (${path}): ${error.message}`);
+  if (error) {
+    console.warn(`[templates] Storage upload skipped (${path}):`, error.message);
+    return false;
+  }
+  return true;
+}
+
+async function downloadOriginalBuffer(
+  supabase: Supabase,
+  originalPath: string,
+  originalDocxB64?: string | null,
+): Promise<Buffer> {
+  if (originalDocxB64) {
+    return Buffer.from(originalDocxB64, "base64");
+  }
+  const { data: blob } = await supabase.storage.from(TEMPLATE_BUCKET).download(originalPath);
+  if (blob) {
+    return Buffer.from(await blob.arrayBuffer());
+  }
+  return await readFile(DEFAULT_TEMPLATE_PATH);
+}
+
+/**
+ * Loads the tagged master .docx for preview/export:
+ * 1. Tries Supabase Storage (`templates` bucket) first.
+ * 2. Falls back to `public.templates.master_docx_b64` (RLS-protected Postgres column).
+ * 3. If neither exists (e.g., Storage RLS rejected Clerk JWT), re-tags the original .docx
+ *    using the saved `schema` fields, caches `master_docx_b64`, and returns it cleanly.
+ */
+export async function loadTemplateMasterBuffer(
+  supabase: Supabase,
+  userId: string,
+  tpl: {
+    id: string;
+    original_path: string;
+    storage_path: string;
+    schema: Json;
+    master_docx_b64?: string | null;
+    original_docx_b64?: string | null;
+  },
+): Promise<Buffer> {
+  const { data: blob } = await supabase.storage.from(TEMPLATE_BUCKET).download(tpl.storage_path);
+  if (blob) {
+    return Buffer.from(await blob.arrayBuffer());
+  }
+
+  if (tpl.master_docx_b64) {
+    return Buffer.from(tpl.master_docx_b64, "base64");
+  }
+
+  const original = await downloadOriginalBuffer(supabase, tpl.original_path, tpl.original_docx_b64);
+  const fields = (Array.isArray(tpl.schema) ? tpl.schema : []) as unknown as DetectedField[];
+  const tagged = fields.length > 0 ? Buffer.from(tagDocx(original, fields)) : original;
+
+  // Cache cleanly in RLS-protected public.templates so subsequent preview/export hits are instant.
+  await supabase
+    .from("templates")
+    .update({ master_docx_b64: tagged.toString("base64") })
+    .eq("id", tpl.id)
+    .eq("user_id", userId)
+    .then(() => null, () => null);
+
+  return tagged;
 }
 
 /**
@@ -58,8 +120,7 @@ export async function scanAndStoreTemplate(
   const tagged = tagDocx(original, fields);
 
   const paths = templatePaths(userId);
-  await upload(supabase, paths.original, original);
-  await upload(supabase, paths.master, tagged);
+  await Promise.allSettled([upload(supabase, paths.original, original), upload(supabase, paths.master, tagged)]);
 
   // One active template per user (enforced by a partial unique index).
   await supabase.from("templates").update({ is_active: false }).eq("user_id", userId).eq("is_active", true);
@@ -70,6 +131,8 @@ export async function scanAndStoreTemplate(
       name: fileName,
       original_path: paths.original,
       storage_path: paths.master,
+      original_docx_b64: original.toString("base64"),
+      master_docx_b64: Buffer.from(tagged).toString("base64"),
       schema: fields as unknown as Json,
       status: "pending_review",
       is_active: true,
@@ -100,7 +163,7 @@ export async function confirmTemplate(
 ): Promise<TemplateReview> {
   const { data: tpl, error } = await supabase
     .from("templates")
-    .select("id, original_path, storage_path")
+    .select("id, original_path, storage_path, original_docx_b64")
     .eq("id", templateId)
     .eq("user_id", userId)
     .single();
@@ -108,11 +171,9 @@ export async function confirmTemplate(
 
   let original: Buffer;
   try {
-    original = await readFile(DEFAULT_TEMPLATE_PATH);
-  } catch {
-    const { data: blob, error: dlError } = await supabase.storage.from(TEMPLATE_BUCKET).download(tpl.original_path);
-    if (dlError || !blob) throw new Error(`Could not load original template: ${dlError?.message}`);
-    original = Buffer.from(await blob.arrayBuffer());
+    original = await downloadOriginalBuffer(supabase, tpl.original_path, tpl.original_docx_b64);
+  } catch (dlError) {
+    throw new Error(`Could not load original template: ${dlError instanceof Error ? dlError.message : String(dlError)}`);
   }
 
   const scan = scanDocx(original);
@@ -126,7 +187,12 @@ export async function confirmTemplate(
 
   const { data: row, error: upError } = await supabase
     .from("templates")
-    .update({ schema: fields as unknown as Json, status: "confirmed" })
+    .update({
+      schema: fields as unknown as Json,
+      status: "confirmed",
+      master_docx_b64: Buffer.from(tagged).toString("base64"),
+      original_docx_b64: original.toString("base64"),
+    })
     .eq("id", templateId)
     .eq("user_id", userId)
     .select("id, name, status, updated_at")
@@ -146,7 +212,7 @@ export async function loadActiveTemplateReview(
 ): Promise<TemplateReview | null> {
   const { data: tpl, error } = await supabase
     .from("templates")
-    .select("id, name, original_path, schema, status, updated_at")
+    .select("id, name, original_path, original_docx_b64, schema, status, updated_at")
     .eq("user_id", userId)
     .eq("is_active", true)
     .maybeSingle();
@@ -164,8 +230,13 @@ export async function loadActiveTemplateReview(
       warnings: [],
     };
   }
-  const { data: blob } = await supabase.storage.from(TEMPLATE_BUCKET).download(tpl.original_path);
-  if (!blob) {
+  let originalBuf: Buffer | null = null;
+  try {
+    originalBuf = await downloadOriginalBuffer(supabase, tpl.original_path, tpl.original_docx_b64);
+  } catch {
+    originalBuf = null;
+  }
+  if (!originalBuf) {
     return {
       template: { id: tpl.id, name: tpl.name, status: tpl.status, updated_at: tpl.updated_at },
       fields,
@@ -175,7 +246,7 @@ export async function loadActiveTemplateReview(
       warnings: [],
     };
   }
-  const scan = scanDocx(Buffer.from(await blob.arrayBuffer()));
+  const scan = scanDocx(originalBuf);
   return {
     template: { id: tpl.id, name: tpl.name, status: tpl.status, updated_at: tpl.updated_at },
     fields,

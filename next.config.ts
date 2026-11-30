@@ -8,6 +8,7 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/": ["./templates/**/*"],
     "/api/scan-template": ["./templates/**/*"],
+    "/api/template-file": ["./templates/**/*"],
   },
   async headers() {
     return [

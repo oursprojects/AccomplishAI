@@ -2,8 +2,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { jsonError, safeServerError } from "@/lib/api-utils";
 import { getUser } from "@/lib/supabase/server";
-import { TEMPLATE_BUCKET } from "@/lib/env";
 import { DOCX_MIME } from "@/lib/docx/fill";
+import { loadTemplateMasterBuffer } from "@/lib/templates/pipeline";
 
 const uuidSchema = z.string().uuid();
 
@@ -21,13 +21,13 @@ export async function GET(request: Request) {
   const query = templateId
     ? supabase
         .from("templates")
-        .select("name, storage_path")
+        .select("id, name, original_path, storage_path, schema, master_docx_b64, original_docx_b64")
         .eq("id", templateId)
         .eq("user_id", user.id)
         .maybeSingle()
     : supabase
         .from("templates")
-        .select("name, storage_path")
+        .select("id, name, original_path, storage_path, schema, master_docx_b64, original_docx_b64")
         .eq("user_id", user.id)
         .eq("is_active", true)
         .maybeSingle();
@@ -37,13 +37,15 @@ export async function GET(request: Request) {
     return jsonError(404, "No tagged template found. Scan your template first.");
   }
 
-  const { data: blob, error: dlError } = await supabase.storage.from(TEMPLATE_BUCKET).download(tpl.storage_path);
-  if (dlError || !blob) {
+  let buffer: Buffer;
+  try {
+    buffer = await loadTemplateMasterBuffer(supabase, user.id, tpl);
+  } catch (dlError) {
     return safeServerError("api/template-file GET", dlError, "Could not download template file.");
   }
 
   const safeName = tpl.name.replace(/["\r\n]/g, "").slice(0, 120) || "template.docx";
-  const bytes = await blob.arrayBuffer();
+  const bytes = new Uint8Array(buffer);
   return new NextResponse(bytes, {
     status: 200,
     headers: {

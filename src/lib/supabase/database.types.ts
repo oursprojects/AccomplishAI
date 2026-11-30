@@ -49,6 +49,8 @@ export type Database = {
           name: string;
           original_path: string;
           storage_path: string;
+          master_docx_b64: string | null;
+          original_docx_b64: string | null;
           schema: Json;
           status: "pending_review" | "confirmed";
           is_active: boolean;
@@ -61,6 +63,8 @@ export type Database = {
           name?: string;
           original_path: string;
           storage_path: string;
+          master_docx_b64?: string | null;
+          original_docx_b64?: string | null;
           schema?: Json;
           status?: "pending_review" | "confirmed";
           is_active?: boolean;
