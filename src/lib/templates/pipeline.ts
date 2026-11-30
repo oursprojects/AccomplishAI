@@ -54,9 +54,13 @@ async function downloadOriginalBuffer(
   if (originalDocxB64) {
     return Buffer.from(originalDocxB64, "base64");
   }
-  const { data: blob } = await supabase.storage.from(TEMPLATE_BUCKET).download(originalPath);
-  if (blob) {
-    return Buffer.from(await blob.arrayBuffer());
+  try {
+    const { data: blob } = await supabase.storage.from(TEMPLATE_BUCKET).download(originalPath);
+    if (blob) {
+      return Buffer.from(await blob.arrayBuffer());
+    }
+  } catch {
+    // Fall back cleanly to bundled default template when Storage rejects or throws.
   }
   return await readFile(DEFAULT_TEMPLATE_PATH);
 }
@@ -80,9 +84,13 @@ export async function loadTemplateMasterBuffer(
     original_docx_b64?: string | null;
   },
 ): Promise<Buffer> {
-  const { data: blob } = await supabase.storage.from(TEMPLATE_BUCKET).download(tpl.storage_path);
-  if (blob) {
-    return Buffer.from(await blob.arrayBuffer());
+  try {
+    const { data: blob } = await supabase.storage.from(TEMPLATE_BUCKET).download(tpl.storage_path);
+    if (blob) {
+      return Buffer.from(await blob.arrayBuffer());
+    }
+  } catch {
+    // Fall back cleanly to Postgres/default template if Storage throws.
   }
 
   if (tpl.master_docx_b64) {
