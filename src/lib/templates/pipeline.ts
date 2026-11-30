@@ -1,6 +1,7 @@
 import "server-only";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json, TemplateRow } from "@/lib/supabase/database.types";
 import { scanDocx } from "@/lib/docx/scanner";
@@ -36,14 +37,30 @@ function summarize(candidates: Candidate[], fields: DetectedField[]) {
 }
 
 async function upload(supabase: Supabase, path: string, bytes: Uint8Array | Buffer): Promise<boolean> {
-  const { error } = await supabase.storage
-    .from(TEMPLATE_BUCKET)
-    .upload(path, bytes, { contentType: DOCX_MIME, upsert: true, cacheControl: "0" });
-  if (error) {
-    console.warn(`[templates] Storage upload skipped (${path}):`, error.message);
+  try {
+    const { error } = await supabase.storage
+      .from(TEMPLATE_BUCKET)
+      .upload(path, bytes, { contentType: DOCX_MIME, upsert: true, cacheControl: "0" });
+    if (error) {
+      console.warn(`[templates] Storage upload skipped (${path}):`, error.message);
+      return false;
+    }
+    return true;
+  } catch (err) {
+    console.warn(`[templates] Storage upload threw (${path}):`, err);
     return false;
   }
-  return true;
+}
+
+export async function readDefaultTemplateBuffer(): Promise<Buffer> {
+  try {
+    return await readFile(DEFAULT_TEMPLATE_PATH);
+  } catch {
+    return await readFile(
+      /*turbopackIgnore: true*/
+      fileURLToPath(new URL("../../../templates/2026-Weekly-Accomplishment-Report.docx", import.meta.url)),
+    );
+  }
 }
 
 async function downloadOriginalBuffer(
@@ -62,15 +79,15 @@ async function downloadOriginalBuffer(
   } catch {
     // Fall back cleanly to bundled default template when Storage rejects or throws.
   }
-  return await readFile(DEFAULT_TEMPLATE_PATH);
+  return await readDefaultTemplateBuffer();
 }
 
 /**
  * Loads the tagged master .docx for preview/export:
- * 1. Tries Supabase Storage (`templates` bucket) first.
- * 2. Falls back to `public.templates.master_docx_b64` (RLS-protected Postgres column).
- * 3. If neither exists (e.g., Storage RLS rejected Clerk JWT), re-tags the original .docx
- *    using the saved `schema` fields, caches `master_docx_b64`, and returns it cleanly.
+ * 1. Uses `public.templates.master_docx_b64` (RLS-protected Postgres column) when present.
+ * 2. Else tries Supabase Storage (`templates` bucket).
+ * 3. Else re-tags the original .docx using the saved `schema` fields, caches `master_docx_b64`,
+ *    and returns it cleanly.
  */
 export async function loadTemplateMasterBuffer(
   supabase: Supabase,
@@ -84,6 +101,10 @@ export async function loadTemplateMasterBuffer(
     original_docx_b64?: string | null;
   },
 ): Promise<Buffer> {
+  if (tpl.master_docx_b64) {
+    return Buffer.from(tpl.master_docx_b64, "base64");
+  }
+
   try {
     const { data: blob } = await supabase.storage.from(TEMPLATE_BUCKET).download(tpl.storage_path);
     if (blob) {
@@ -91,10 +112,6 @@ export async function loadTemplateMasterBuffer(
     }
   } catch {
     // Fall back cleanly to Postgres/default template if Storage throws.
-  }
-
-  if (tpl.master_docx_b64) {
-    return Buffer.from(tpl.master_docx_b64, "base64");
   }
 
   const original = await downloadOriginalBuffer(supabase, tpl.original_path, tpl.original_docx_b64);
@@ -294,7 +311,7 @@ export async function ensureFastActiveTemplateReview(
     };
   }
 
-  const original = await readFile(DEFAULT_TEMPLATE_PATH);
+  const original = await readDefaultTemplateBuffer();
   return await scanAndStoreTemplate(supabase, userId, original, DEFAULT_TEMPLATE_NAME);
 }
 
@@ -309,6 +326,6 @@ export async function ensureActiveTemplateReview(
   const existing = await loadActiveTemplateReview(supabase, userId);
   if (existing) return existing;
 
-  const original = await readFile(DEFAULT_TEMPLATE_PATH);
+  const original = await readDefaultTemplateBuffer();
   return await scanAndStoreTemplate(supabase, userId, original, DEFAULT_TEMPLATE_NAME);
 }
