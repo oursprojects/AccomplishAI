@@ -47,14 +47,14 @@ function SsoCallbackHandler() {
 
 export default function SsoCallbackPage() {
   return (
-    <div className="min-h-dvh w-full flex flex-col items-center justify-center bg-[#F8F8F6] text-[#141413] px-4">
-      <div className="rounded-2xl border border-[#E2E2DC] bg-white px-7 py-6 shadow-sm flex flex-col items-center gap-3 text-center max-w-xs w-full">
+    <div className="min-h-dvh w-full flex flex-col items-center justify-center bg-[#F7F4EE] text-[#1F1B16] px-4">
+      <div className="rounded-2xl border border-[#E6DFD3] bg-white px-7 py-6 shadow-[0_8px_24px_rgba(31,27,22,0.06)] flex flex-col items-center gap-3 text-center max-w-xs w-full">
         <Image src="/logo.png" alt="Accomplish AI" width={36} height={36} className="size-9 rounded-lg object-contain" priority />
-        <div className="flex items-center gap-2 text-sm font-medium text-[#141413]">
+        <div className="flex items-center gap-2 text-sm font-medium text-[#1F1B16]">
           <Loader2 className="size-4 animate-spin text-[#1D4ED8]" />
           <span>Completing Google sign-in…</span>
         </div>
-        <p className="text-xs text-[#52524E]">Setting up your OJT workspace session.</p>
+        <p className="text-xs text-[#5E554A]">Preparing your OJT workspace</p>
       </div>
       <Suspense fallback={null}>
         <SsoCallbackHandler />

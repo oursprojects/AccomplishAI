@@ -196,36 +196,35 @@ export function TemplateScannerCard({ initialReview, onConfirmed }: TemplateScan
   }
 
   return (
-    <section className="rounded-2xl border border-[#E2E2DC] bg-white p-4 sm:p-6 shadow-xs space-y-5">
+    <div className="space-y-6">
+      {/* Unified Editorial Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <span className="inline-flex items-center rounded-full bg-[#F1F1EE] px-2.5 py-0.5 text-xs font-medium text-[#52524E]">
-            Official Template · Strict 8.5&quot; × 11&quot;
-          </span>
-          <h2 className="mt-1.5 text-lg font-semibold text-[#141413]">
-            {review ? `Template: ${review.template.name}` : "Set Up Your Official Report Template"}
-          </h2>
-          <p className="mt-1 text-sm text-[#5C5C57]">
-            Customize every heading, label, signatory, and footer text on{" "}
-            <code className="font-mono text-xs">2026-Weekly-Accomplishment-Report.docx</code> without altering its
-            borders or layout.
+        <div className="min-w-0">
+          <span className="font-mono text-xs text-[#7B7266]">Official template · 8.5&quot; × 11&quot;</span>
+          <h1 className="mt-1 text-2xl sm:text-3xl font-medium tracking-tight text-[#1F1B16]">
+            {review ? "Official Report Template" : "Set Up Report Template"}
+          </h1>
+          <p className="mt-1 text-sm text-[#5E554A]">
+            Edit any heading, label, signatory, or footer text on{" "}
+            <code className="font-mono text-xs text-[#1F1B16]">{review ? review.template.name : "2026-Weekly-Accomplishment-Report.docx"}</code>{" "}
+            without changing borders or layout
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0 self-start sm:self-center">
           <button
             type="button"
             onClick={scanDefault}
             disabled={isBusy}
-            className="rounded-xl bg-[#141413] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#34322E] disabled:pointer-events-none disabled:opacity-50 transition cursor-pointer"
+            className="rounded-lg bg-[#1F1B16] px-4 py-2 text-sm font-medium text-[#F7F4EE] hover:bg-[#352F27] active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer"
           >
-            {scanning ? "Scanning XML..." : review ? "Re-scan Built-in Template" : "Auto-Scan 2026 Template"}
+            {scanning ? "Scanning XML…" : review ? "Re-scan Built-in Template" : "Auto-Scan 2026 Template"}
           </button>
         </div>
       </div>
 
       {review && review.warnings.length > 0 && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800 space-y-1">
+        <div className="rounded-xl border border-[#EAD39C] bg-[#FDF7E8] px-4 py-3 text-xs text-[#6B4E16] space-y-1">
           {review.warnings.map((w, i) => (
             <p key={i}>{w}</p>
           ))}
@@ -233,26 +232,26 @@ export function TemplateScannerCard({ initialReview, onConfirmed }: TemplateScan
       )}
 
       {review && (
-        <div className="space-y-5">
+        <div className="space-y-6">
           {/* Editable Static Texts across the entire DOCX */}
-          <div className="rounded-2xl border border-[#E2E2DC] bg-[#F8F8F6] overflow-hidden">
-            <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 bg-[#F1F1EE] border-b border-[#E2E2DC]">
+          <section className="rounded-2xl border border-[#E6DFD3] bg-white shadow-[0_1px_2px_rgba(31,27,22,0.04)] overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 bg-[#EFE9DF] border-b border-[#E6DFD3]">
               <button
                 type="button"
                 onClick={() => setTextsExpanded((v) => !v)}
                 className="flex items-center gap-2 text-left cursor-pointer"
               >
-                <Type className="h-4 w-4 text-[#1D4ED8]" />
+                <Type className="size-4 stroke-[1.5] text-[#5E554A]" />
                 <div>
-                  <h3 className="text-sm font-semibold text-[#141413]">Edit Every Template Text</h3>
-                  <p className="text-xs text-[#5C5C57]">
-                    Update headers, school/college banner, column labels, signatory names, or footer text.
+                  <h3 className="text-sm font-medium text-[#1F1B16]">Edit Template Texts</h3>
+                  <p className="text-xs text-[#5E554A]">
+                    Update headers, school banner, column labels, signatory names, or footer text
                   </p>
                 </div>
                 {textsExpanded ? (
-                  <ChevronUp className="h-4 w-4 text-[#5C5C57]" />
+                  <ChevronUp className="size-4 text-[#5E554A]" />
                 ) : (
-                  <ChevronDown className="h-4 w-4 text-[#5C5C57]" />
+                  <ChevronDown className="size-4 text-[#5E554A]" />
                 )}
               </button>
 
@@ -260,10 +259,10 @@ export function TemplateScannerCard({ initialReview, onConfirmed }: TemplateScan
                 type="button"
                 onClick={() => setCustomTexts({ ...DEFAULT_TEMPLATE_TEXTS })}
                 disabled={isBusy}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#D8D8D0] bg-white px-2.5 py-1.5 text-xs font-medium text-[#3D3D39] hover:bg-[#F1F1EE] cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#D9D2C5] bg-white px-2.5 py-1.5 text-xs font-medium text-[#1F1B16] hover:bg-[#F3EFE7] cursor-pointer disabled:opacity-50"
               >
-                <RotateCcw className="h-3 w-3 text-[#1D4ED8]" />
-                <span>Reset Texts to Default</span>
+                <RotateCcw className="size-3.5 text-[#5E554A]" />
+                <span>Reset Defaults</span>
               </button>
             </div>
 
@@ -272,13 +271,13 @@ export function TemplateScannerCard({ initialReview, onConfirmed }: TemplateScan
                 {TEXT_GROUPS.map((group) => (
                   <div key={group.title} className="space-y-2.5">
                     <div>
-                      <h4 className="text-xs font-semibold uppercase tracking-wide text-[#52524E]">{group.title}</h4>
-                      <p className="text-[11px] text-[#52524E]">{group.description}</p>
+                      <h4 className="text-xs font-medium text-[#1F1B16]">{group.title}</h4>
+                      <p className="text-xs text-[#5E554A]">{group.description}</p>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
                       {group.fields.map((f) => (
                         <div key={f.key} className={f.multiline ? "sm:col-span-2 lg:col-span-3" : ""}>
-                          <label htmlFor={`template-text-${f.key}`} className="block text-[11px] font-medium text-[#3D3D39] mb-1">
+                          <label htmlFor={`template-text-${f.key}`} className="block text-xs font-medium text-[#5E554A] mb-1">
                             {f.label}
                           </label>
                           {f.multiline ? (
@@ -287,7 +286,7 @@ export function TemplateScannerCard({ initialReview, onConfirmed }: TemplateScan
                               rows={2}
                               value={customTexts[f.key]}
                               onChange={(e) => updateText(f.key, e.target.value)}
-                              className="w-full rounded-lg border border-[#D8D8D0] bg-white px-2.5 py-1.5 text-sm sm:text-xs text-[#141413] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/35 focus:border-[#1D4ED8]"
+                              className="w-full rounded-lg border border-[#D9D2C5] bg-white px-2.5 py-1.5 text-sm sm:text-xs text-[#1F1B16] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/35 focus:border-[#1D4ED8]"
                             />
                           ) : (
                             <input
@@ -295,7 +294,7 @@ export function TemplateScannerCard({ initialReview, onConfirmed }: TemplateScan
                               type="text"
                               value={customTexts[f.key]}
                               onChange={(e) => updateText(f.key, e.target.value)}
-                              className="w-full rounded-lg border border-[#D8D8D0] bg-white px-2.5 py-1.5 text-sm sm:text-xs text-[#141413] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/35 focus:border-[#1D4ED8]"
+                              className="w-full rounded-lg border border-[#D9D2C5] bg-white px-2.5 py-1.5 text-sm sm:text-xs text-[#1F1B16] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/35 focus:border-[#1D4ED8]"
                             />
                           )}
                         </div>
@@ -305,102 +304,105 @@ export function TemplateScannerCard({ initialReview, onConfirmed }: TemplateScan
                 ))}
               </div>
             )}
-          </div>
+          </section>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#F1F1EE] pt-4">
-            <div>
-              <h3 className="text-sm font-semibold text-[#141413]">
-                Detected Dynamic Fields ({rows.filter((r) => r.key).length} mapped)
-              </h3>
-              <p className="text-xs text-[#5C5C57]">
-                Map each fillable Word cell to a report schema tag while keeping borders and typography intact.
-              </p>
-            </div>
-            <span
-              className={`rounded-full px-2.5 py-1 text-xs font-medium ${
-                review.template.status === "confirmed"
-                  ? "bg-emerald-100 text-emerald-800"
-                  : "bg-amber-100 text-amber-800"
-              }`}
-            >
-              {review.template.status === "confirmed" ? "Confirmed" : "Pending one-time confirmation"}
-            </span>
-          </div>
-
-          <div className="divide-y divide-[#F1F1EE] rounded-xl border border-[#E2E2DC] overflow-hidden">
-            {rows.map((row, idx) => (
-              <div
-                key={row.candidateId}
-                className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 p-3 bg-white hover:bg-[#F8F8F6]/80"
-              >
-                <div className="sm:col-span-4 min-w-0">
-                  <p className="text-xs font-medium text-[#3D3D39] truncate">{row.context || row.candidateId}</p>
-                  <p className="text-xs text-[#5C5C57] truncate mt-0.5">
-                    Current:{" "}
-                    <span className="font-mono text-[11px] text-[#52524E]">
-                      {row.originalText ? row.originalText.replace(/\n/g, " / ") : "(blank cell)"}
-                    </span>
-                  </p>
-                </div>
-
-                <div className="sm:col-span-4">
-                  <label htmlFor={`field-label-${row.candidateId}`} className="sr-only">
-                    Field Label
-                  </label>
-                  <input
-                    id={`field-label-${row.candidateId}`}
-                    type="text"
-                    value={row.label}
-                    onChange={(e) => updateRow(idx, { label: e.target.value })}
-                    placeholder="Display label"
-                    className="w-full rounded-lg border border-[#D8D8D0] bg-white px-2.5 py-1.5 text-sm sm:text-xs text-[#141413] placeholder:text-[#5C5C57]/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/35 focus:border-[#1D4ED8]"
-                  />
-                </div>
-
-                <div className="sm:col-span-4">
-                  <label htmlFor={`field-key-${row.candidateId}`} className="sr-only">
-                    Schema Key
-                  </label>
-                  <select
-                    id={`field-key-${row.candidateId}`}
-                    value={row.key}
-                    onChange={(e) => {
-                      const nextKey = e.target.value as ReportKey | "";
-                      updateRow(idx, {
-                        key: nextKey,
-                        label: nextKey ? REPORT_FIELD_META[nextKey].label : row.label,
-                      });
-                    }}
-                    className="w-full rounded-lg border border-[#D8D8D0] bg-white px-2.5 py-1.5 text-sm sm:text-xs font-mono text-[#141413] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/35 focus:border-[#1D4ED8] cursor-pointer"
-                  >
-                    <option value="">-- Skip / Do not tag --</option>
-                    {REPORT_KEYS.map((k) => (
-                      <option key={k} value={k}>
-                        {`{${k}}`}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+          {/* Dynamic Field Mappings Card */}
+          <section className="rounded-2xl border border-[#E6DFD3] bg-white p-5 sm:p-6 shadow-[0_1px_2px_rgba(31,27,22,0.04)] space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-medium text-[#1F1B16]">
+                  Detected Dynamic Fields ({rows.filter((r) => r.key).length} mapped)
+                </h2>
+                <p className="text-xs text-[#5E554A]">
+                  Map each fillable Word cell while keeping borders and typography intact
+                </p>
               </div>
-            ))}
-          </div>
+              <span
+                className={`rounded-md border px-2.5 py-1 text-xs font-medium ${
+                  review.template.status === "confirmed"
+                    ? "border-[#BCE3CA] bg-[#EEF8F2] text-[#14532D]"
+                    : "border-[#EAD39C] bg-[#FDF7E8] text-[#6B4E16]"
+                }`}
+              >
+                {review.template.status === "confirmed" ? "Confirmed" : "Pending one-time confirmation"}
+              </span>
+            </div>
 
-          <div className="flex justify-end pt-1">
-            <button
-              type="button"
-              onClick={handleConfirm}
-              disabled={confirmDisabled}
-              className="w-full sm:w-auto rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-emerald-700 disabled:pointer-events-none disabled:opacity-50 transition cursor-pointer"
-            >
-              {saving
-                ? "Saving Template..."
-                : review.template.status === "confirmed" && !hasChanges
-                  ? "Template Up to Date"
-                  : "Save & Use This Template"}
-            </button>
-          </div>
+            <div className="divide-y divide-[#E6DFD3] rounded-xl border border-[#E6DFD3] overflow-hidden">
+              {rows.map((row, idx) => (
+                <div
+                  key={row.candidateId}
+                  className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 p-3 bg-white hover:bg-[#F7F4EE]/70 transition-colors"
+                >
+                  <div className="sm:col-span-4 min-w-0">
+                    <p className="text-xs font-medium text-[#1F1B16] truncate">{row.context || row.candidateId}</p>
+                    <p className="text-xs text-[#5E554A] truncate mt-0.5">
+                      Current:{" "}
+                      <span className="font-mono text-xs text-[#7B7266]">
+                        {row.originalText ? row.originalText.replace(/\n/g, " / ") : "(blank cell)"}
+                      </span>
+                    </p>
+                  </div>
+
+                  <div className="sm:col-span-4">
+                    <label htmlFor={`field-label-${row.candidateId}`} className="sr-only">
+                      Field Label
+                    </label>
+                    <input
+                      id={`field-label-${row.candidateId}`}
+                      type="text"
+                      value={row.label}
+                      onChange={(e) => updateRow(idx, { label: e.target.value })}
+                      placeholder="Display label"
+                      className="w-full rounded-lg border border-[#D9D2C5] bg-white px-2.5 py-1.5 text-sm sm:text-xs text-[#1F1B16] placeholder:text-[#7B7266] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/35 focus:border-[#1D4ED8]"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-4">
+                    <label htmlFor={`field-key-${row.candidateId}`} className="sr-only">
+                      Schema Key
+                    </label>
+                    <select
+                      id={`field-key-${row.candidateId}`}
+                      value={row.key}
+                      onChange={(e) => {
+                        const nextKey = e.target.value as ReportKey | "";
+                        updateRow(idx, {
+                          key: nextKey,
+                          label: nextKey ? REPORT_FIELD_META[nextKey].label : row.label,
+                        });
+                      }}
+                      className="w-full rounded-lg border border-[#D9D2C5] bg-white px-2.5 py-1.5 text-sm sm:text-xs font-mono text-[#1F1B16] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/35 focus:border-[#1D4ED8] cursor-pointer"
+                    >
+                      <option value="">-- Skip / Do not tag --</option>
+                      {REPORT_KEYS.map((k) => (
+                        <option key={k} value={k}>
+                          {`{${k}}`}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex justify-end pt-1">
+              <button
+                type="button"
+                onClick={handleConfirm}
+                disabled={confirmDisabled}
+                className="w-full sm:w-auto rounded-lg bg-[#1F1B16] px-5 py-2.5 text-sm font-medium text-[#F7F4EE] hover:bg-[#352F27] active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer"
+              >
+                {saving
+                  ? "Saving Template..."
+                  : review.template.status === "confirmed" && !hasChanges
+                    ? "Template Up to Date"
+                    : "Save & Use This Template"}
+              </button>
+            </div>
+          </section>
         </div>
       )}
-    </section>
+    </div>
   );
 }

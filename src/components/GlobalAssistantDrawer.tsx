@@ -34,7 +34,6 @@ import {
   AnimatedRefreshIcon,
   AnimatedSendIcon,
 } from "@/components/icons/AnimatedIcons";
-import { AnimatedShinyText } from "@/components/magicui/animated-shiny-text";
 import type { QuotaStatus } from "@/lib/admin";
 import { exportChatFile } from "@/lib/chat-file-export";
 import {
@@ -545,7 +544,7 @@ export function GlobalAssistantDrawer({
     <div className="fixed inset-0 z-50 flex justify-end">
       <div
         aria-hidden="true"
-        className="fixed inset-0 bg-[#141413]/40"
+        className="fixed inset-0 bg-[#1F1B16]/40"
         onClick={() => onOpenChange(false)}
       />
       <aside
@@ -562,34 +561,31 @@ export function GlobalAssistantDrawer({
           setDraggingFile(false);
           void handleFilesSelected(e.dataTransfer.files);
         }}
-        className={`relative z-10 flex h-full w-full flex-col border-l border-[#E2E2DC] bg-[#F8F8F6] shadow-2xl transition-[max-width] duration-150 ${wideMode ? "max-w-3xl" : "max-w-lg"
+        className={`relative z-10 flex h-full w-full flex-col border-l border-[#E6DFD3] bg-[#F7F4EE] shadow-[0_8px_24px_rgba(31,27,22,0.1)] transition-[max-width] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] ${wideMode ? "max-w-3xl" : "max-w-lg"
           }`}
       >
         {/* Drag overlay */}
         {draggingFile && (
           <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center bg-[#1D4ED8]/10 border-2 border-dashed border-[#1D4ED8] m-2 rounded-xl">
-            <div className="rounded-lg bg-white border border-[#E2E2DC] px-4 py-2.5 text-xs font-medium text-[#141413] shadow-md">
+            <div className="rounded-lg bg-white border border-[#E6DFD3] px-4 py-2.5 text-xs font-medium text-[#1F1B16] shadow-md">
               Drop .docx, .csv, .json, .txt, or code file to attach
             </div>
           </div>
         )}
 
         {/* Header */}
-        <div className="flex items-center justify-between gap-2 border-b border-[#E2E2DC] bg-white px-4 py-3 shrink-0">
+        <div className="flex items-center justify-between gap-2 border-b border-[#E6DFD3] bg-white px-4 py-3 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
-            <span className="flex size-9 items-center justify-center rounded-lg bg-[#1D4ED8] text-white shrink-0">
+            <span className="flex size-9 items-center justify-center rounded-lg bg-[#EFE9DF] border border-[#E6DFD3] text-[#1F1B16] shrink-0">
               <MessageSquareText className="size-4" />
             </span>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h2 className="text-sm font-medium text-[#141413] truncate">Overall Accomplish AI</h2>
-                <Badge variant="outline" className="text-[10px] gap-1 shrink-0 hidden sm:inline-flex">
-                  <Database className="size-2.5 text-[#1D4ED8]" />
-                  <span>MCP</span>
-                </Badge>
+                <h2 className="text-sm font-medium text-[#1F1B16] truncate">Overall Accomplish AI</h2>
+                <span className="font-mono text-xs text-[#7B7266] shrink-0 hidden sm:inline">MCP</span>
               </div>
-              <p className="text-[11px] text-[#52524E] truncate">
-                Charts, Mermaid, DOCX/PDF/Excel &amp; Supabase tools
+              <p className="text-xs text-[#5E554A] truncate">
+                Charts, Mermaid, DOCX/PDF/Excel &amp; workspace tools
               </p>
             </div>
           </div>
@@ -637,11 +633,11 @@ export function GlobalAssistantDrawer({
                   <Download className="size-4" />
                 </Button>
                 {exportMenuOpen && (
-                  <div className="absolute right-0 top-10 z-30 w-44 rounded-lg border border-[#E2E2DC] bg-white p-1 shadow-lg text-xs">
+                  <div className="absolute right-0 top-10 z-30 w-44 rounded-lg border border-[#E6DFD3] bg-white p-1 shadow-lg text-xs">
                     <button
                       type="button"
                       onClick={() => void handleExportThread("pdf")}
-                      className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-[#F1F1EE] cursor-pointer"
+                      className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-[#EFE9DF] cursor-pointer"
                     >
                       <FileType2 className="size-3.5 text-red-600" />
                       <span>Export PDF</span>
@@ -649,7 +645,7 @@ export function GlobalAssistantDrawer({
                     <button
                       type="button"
                       onClick={() => void handleExportThread("docx")}
-                      className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-[#F1F1EE] cursor-pointer"
+                      className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-[#EFE9DF] cursor-pointer"
                     >
                       <FileText className="size-3.5 text-[#1D4ED8]" />
                       <span>Export Word (.docx)</span>
@@ -657,9 +653,9 @@ export function GlobalAssistantDrawer({
                     <button
                       type="button"
                       onClick={() => void handleExportThread("md")}
-                      className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-[#F1F1EE] cursor-pointer"
+                      className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left hover:bg-[#EFE9DF] cursor-pointer"
                     >
-                      <FileCode2 className="size-3.5 text-[#52524E]" />
+                      <FileCode2 className="size-3.5 text-[#7B7266]" />
                       <span>Export Markdown</span>
                     </button>
                   </div>
@@ -692,15 +688,15 @@ export function GlobalAssistantDrawer({
 
         {/* Saved Threads Switcher Panel */}
         {historyOpen && (
-          <div className="border-b border-[#E2E2DC] bg-[#F1F1EE] px-4 py-2.5 space-y-2 max-h-56 overflow-y-auto shrink-0">
+          <div className="border-b border-[#E6DFD3] bg-[#EFE9DF] px-4 py-2.5 space-y-2 max-h-56 overflow-y-auto shrink-0">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-medium text-[#141413]/65">
+              <span className="text-xs font-medium text-[#5E554A]">
                 Saved Conversations ({threads.length})
               </span>
               <button
                 type="button"
                 onClick={handleNewChat}
-                className="text-[11px] font-medium text-[#1D4ED8] hover:underline cursor-pointer"
+                className="text-xs font-medium text-[#1E40AF] hover:underline cursor-pointer"
               >
                 + New Chat
               </button>
@@ -711,7 +707,7 @@ export function GlobalAssistantDrawer({
                 return (
                   <div
                     key={t.id}
-                    className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-xs transition ${isActive ? "border-[#1D4ED8] bg-white" : "border-[#E2E2DC] bg-white/80 hover:bg-white"
+                    className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-xs transition-colors ${isActive ? "border-[#1D4ED8] bg-white" : "border-[#E6DFD3] bg-white/80 hover:bg-white"
                       }`}
                   >
                     <button
@@ -723,8 +719,8 @@ export function GlobalAssistantDrawer({
                       }}
                       className="flex-1 min-w-0 text-left cursor-pointer"
                     >
-                      <span className="block font-medium text-[#141413] truncate">{t.title}</span>
-                      <span className="block text-[10px] text-[#52524E] tabular-nums">
+                      <span className="block font-medium text-[#1F1B16] truncate">{t.title}</span>
+                      <span className="block font-mono text-xs text-[#7B7266] tabular-nums">
                         {t.messages.length - 1} msg{t.messages.length - 1 === 1 ? "" : "s"} ·{" "}
                         {new Date(t.updatedAt).toLocaleDateString()}
                       </span>
@@ -735,7 +731,7 @@ export function GlobalAssistantDrawer({
                       onClick={() => handleDeleteThread(t.id)}
                       title="Delete conversation"
                       aria-label="Delete conversation"
-                      className="rounded-md p-1.5 text-[#52524E] hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 cursor-pointer disabled:opacity-40"
+                      className="rounded-md p-1.5 text-[#7B7266] hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 cursor-pointer disabled:opacity-40"
                     >
                       <Trash2 className="size-3.5" />
                     </button>
@@ -748,8 +744,8 @@ export function GlobalAssistantDrawer({
 
         {/* Starter suggestions when thread is fresh */}
         {messages.length === 1 && (
-          <div className="border-b border-[#E2E2DC] bg-[#F1F1EE]/70 px-4 py-2.5 space-y-1.5 shrink-0">
-            <p className="text-[11px] font-medium text-[#52524E]">
+          <div className="border-b border-[#E6DFD3] bg-[#EFE9DF]/70 px-4 py-2.5 space-y-1.5 shrink-0">
+            <p className="text-xs font-medium text-[#5E554A]">
               Suggested prompts
             </p>
             <div className="flex flex-wrap gap-1.5">
@@ -763,7 +759,7 @@ export function GlobalAssistantDrawer({
                   type="button"
                   disabled={sending || blocked}
                   onClick={() => void submitPrompt(q)}
-                  className="inline-flex items-center gap-1 rounded-md border border-[#D8D8D0] bg-white px-2.5 py-1 text-[11px] font-medium text-[#141413]/80 hover:bg-[#EFF4FF] hover:border-[#C7D7FE] hover:text-[#1D4ED8] transition duration-150 cursor-pointer disabled:opacity-50"
+                  className="inline-flex items-center gap-1 rounded-md border border-[#D9D2C5] bg-white px-2.5 py-1 text-xs font-medium text-[#5E554A] hover:bg-[#EFF4FF] hover:border-[#C7D7FE] hover:text-[#1D4ED8] transition-colors duration-150 cursor-pointer disabled:opacity-50"
                 >
                   {q.includes("chart") && <BarChart3 className="size-3 text-[#1D4ED8]" />}
                   <span>{q}</span>
@@ -784,7 +780,7 @@ export function GlobalAssistantDrawer({
                     value={editingText}
                     onChange={(e) => setEditingText(e.target.value)}
                     aria-label="Edit message"
-                    className="w-full bg-[#F8F8F6] rounded-lg border border-[#D8D8D0] p-2 text-base sm:text-sm text-[#141413] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/35 focus:border-[#1D4ED8]"
+                    className="w-full bg-[#F7F4EE] rounded-lg border border-[#D9D2C5] p-2 text-base sm:text-sm text-[#1F1B16] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/35 focus:border-[#1D4ED8]"
                   />
                   <div className="flex justify-end gap-1.5">
                     <Button type="button" size="sm" variant="outline" onClick={() => setEditingId(null)}>
@@ -804,8 +800,8 @@ export function GlobalAssistantDrawer({
               ) : (
                 <div
                   className={`rounded-xl px-3.5 py-2.5 text-sm leading-relaxed ${m.role === "user"
-                    ? "max-w-[85%] bg-[#141413] text-white rounded-br-xs whitespace-pre-wrap"
-                    : "w-full max-w-[96%] bg-white border border-[#E2E2DC] text-[#141413] rounded-bl-xs"
+                    ? "max-w-[85%] bg-[#1F1B16] text-[#F7F4EE] rounded-br-xs whitespace-pre-wrap"
+                    : "w-full max-w-[96%] bg-white border border-[#E6DFD3] text-[#1F1B16] rounded-bl-xs"
                     }`}
                 >
                   {m.role === "assistant" ? (
@@ -817,7 +813,7 @@ export function GlobalAssistantDrawer({
                           {m.attachments.map((att, aIdx) => (
                             <span
                               key={aIdx}
-                              className="inline-flex items-center gap-1 rounded bg-white/15 px-2 py-0.5 text-[10px] font-medium text-white/95"
+                              className="inline-flex items-center gap-1 rounded bg-white/15 px-2 py-0.5 text-[11px] font-medium text-[#F7F4EE]"
                             >
                               <Paperclip className="size-2.5" />
                               <span>{att.name}</span>
@@ -839,7 +835,7 @@ export function GlobalAssistantDrawer({
                     setEditingId(m.id);
                     setEditingText(m.content);
                   }}
-                  className="mt-1 inline-flex items-center gap-1 text-[10px] font-medium text-[#141413]/45 hover:text-[#141413] opacity-75 sm:opacity-0 sm:group-hover:opacity-100 transition cursor-pointer"
+                  className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-[#7B7266] hover:text-[#1F1B16] opacity-75 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity duration-150 cursor-pointer"
                 >
                   <Pencil className="size-2.5" />
                   <span>Edit</span>
@@ -855,7 +851,7 @@ export function GlobalAssistantDrawer({
                     </Badge>
                   ))}
                   {m.mcpToolsUsed?.map((tool) => (
-                    <Badge key={tool} variant="outline" className="font-mono text-[10px] gap-1">
+                    <Badge key={tool} variant="outline" className="font-mono text-[11px] gap-1">
                       <Database className="size-2.5 text-[#1D4ED8]" />
                       <span>{`MCP: ${tool}`}</span>
                     </Badge>
@@ -864,7 +860,7 @@ export function GlobalAssistantDrawer({
                     <Link
                       href={`/reports/${m.createdReportId}`}
                       onClick={() => onOpenChange(false)}
-                      className="inline-flex items-center gap-1 rounded-md bg-[#1D4ED8] px-2.5 py-0.5 text-[11px] font-medium text-white hover:bg-[#1E40AF] transition"
+                      className="inline-flex items-center gap-1 rounded-md bg-[#1D4ED8] px-2.5 py-0.5 text-[11px] font-medium text-white hover:bg-[#1E40AF] transition-colors duration-150"
                     >
                       <span>Open Report</span>
                       <ExternalLink className="size-3" />
@@ -875,7 +871,7 @@ export function GlobalAssistantDrawer({
                       <button
                         type="button"
                         onClick={() => void handleCopy(m.id, m.content)}
-                        className="inline-flex items-center gap-1 rounded-md border border-[#D8D8D0] bg-white px-2 py-0.5 text-[11px] font-medium text-[#141413]/70 hover:bg-[#F1F1EE] cursor-pointer"
+                        className="inline-flex items-center gap-1 rounded-md border border-[#D9D2C5] bg-white px-2 py-0.5 text-[11px] font-medium text-[#5E554A] hover:bg-[#EFE9DF] cursor-pointer"
                       >
                         {copiedId === m.id ? (
                           <AnimatedCheckIcon className="size-3 text-emerald-600" />
@@ -891,13 +887,13 @@ export function GlobalAssistantDrawer({
                       type="button"
                       disabled={blocked}
                       onClick={() => void handleRegenerate()}
-                      className="inline-flex items-center gap-1 rounded-md border border-[#D8D8D0] bg-white px-2 py-0.5 text-[11px] font-medium text-[#141413]/70 hover:bg-[#F1F1EE] cursor-pointer disabled:opacity-50"
+                      className="inline-flex items-center gap-1 rounded-md border border-[#D9D2C5] bg-white px-2 py-0.5 text-[11px] font-medium text-[#5E554A] hover:bg-[#EFE9DF] cursor-pointer disabled:opacity-50"
                     >
                       <AnimatedRefreshIcon className="size-3" />
                       <span>Regenerate</span>
                     </button>
                   )}
-                  {m.model && <span className="text-[10px] font-mono text-[#52524E] px-1">{m.model}</span>}
+                  {m.model && <span className="text-[11px] font-mono text-[#7B7266] px-1">{m.model}</span>}
                 </div>
               )}
             </div>
@@ -905,11 +901,11 @@ export function GlobalAssistantDrawer({
 
           {sending && (
             <div className="flex items-start">
-              <div className="inline-flex items-center gap-2 rounded-xl rounded-bl-xs border border-[#E2E2DC] bg-white px-3.5 py-2 text-xs text-[#141413]/65">
+              <div className="inline-flex items-center gap-2 rounded-xl rounded-bl-xs border border-[#E6DFD3] bg-white px-3.5 py-2 text-xs text-[#5E554A]">
                 <Loader2 className="size-3.5 animate-spin text-[#1D4ED8]" />
-                <AnimatedShinyText className="text-xs font-medium">
+                <span className="font-medium">
                   {queueNotice ?? THINKING_PHRASES[thinkingIdx]}
-                </AnimatedShinyText>
+                </span>
               </div>
             </div>
           )}
@@ -937,12 +933,12 @@ export function GlobalAssistantDrawer({
             e.preventDefault();
             void submitPrompt(input);
           }}
-          className="relative border-t border-[#E2E2DC] bg-white p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shrink-0 space-y-2"
+          className="relative border-t border-[#E6DFD3] bg-white p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shrink-0 space-y-2"
         >
           {/* Slash command popover */}
           {filteredCommands.length > 0 && (
-            <div className="absolute bottom-full left-3 right-3 mb-2 z-20 rounded-xl border border-[#E2E2DC] bg-white p-1.5 shadow-xl max-h-60 overflow-y-auto">
-              <p className="px-2.5 py-1 text-[10px] font-medium text-[#52524E]">
+            <div className="absolute bottom-full left-3 right-3 mb-2 z-20 rounded-xl border border-[#E6DFD3] bg-white p-1.5 shadow-xl max-h-60 overflow-y-auto">
+              <p className="px-2.5 py-1 text-[11px] font-medium text-[#7B7266]">
                 Quick Commands
               </p>
               {filteredCommands.map((item) => {
@@ -955,17 +951,17 @@ export function GlobalAssistantDrawer({
                       setInput(item.template);
                       textareaRef.current?.focus();
                     }}
-                    className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left hover:bg-[#EFF4FF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 transition cursor-pointer"
+                    className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left hover:bg-[#EFF4FF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 transition-colors cursor-pointer"
                   >
-                    <span className="flex size-7 items-center justify-center rounded-md bg-[#F8F8F6] border border-[#E2E2DC] text-[#1D4ED8] shrink-0">
+                    <span className="flex size-7 items-center justify-center rounded-md bg-[#F7F4EE] border border-[#E6DFD3] text-[#1D4ED8] shrink-0">
                       <Icon className="size-3.5" />
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
-                        <span className="font-mono text-xs font-medium text-[#141413]">{item.cmd}</span>
-                        <span className="text-xs font-medium text-[#141413]/85 truncate">{item.label}</span>
+                        <span className="font-mono text-xs font-medium text-[#1F1B16]">{item.cmd}</span>
+                        <span className="text-xs font-medium text-[#5E554A] truncate">{item.label}</span>
                       </div>
-                      <p className="text-[11px] text-[#52524E] truncate">{item.desc}</p>
+                      <p className="text-[11px] text-[#7B7266] truncate">{item.desc}</p>
                     </div>
                   </button>
                 );
@@ -979,16 +975,16 @@ export function GlobalAssistantDrawer({
               {attachments.map((att) => (
                 <span
                   key={att.id}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-[#D8D8D0] bg-[#F8F8F6] px-2.5 py-1 text-[11px] font-medium text-[#141413]"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-[#D9D2C5] bg-[#F7F4EE] px-2.5 py-1 text-[11px] font-medium text-[#1F1B16]"
                 >
                   <Paperclip className="size-3 text-[#1D4ED8]" />
                   <span className="max-w-36 truncate">{att.name}</span>
-                  <span className="text-[10px] text-[#52524E] tabular-nums">{formatFileSize(att.sizeBytes)}</span>
+                  <span className="text-[10px] text-[#7B7266] tabular-nums">{formatFileSize(att.sizeBytes)}</span>
                   <button
                     type="button"
                     onClick={() => setAttachments((prev) => prev.filter((a) => a.id !== att.id))}
                     aria-label={`Remove ${att.name}`}
-                    className="rounded p-0.5 text-[#52524E] hover:bg-[#E7E7E2] hover:text-[#141413] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 cursor-pointer"
+                    className="rounded p-0.5 text-[#7B7266] hover:bg-[#EFE9DF] hover:text-[#1F1B16] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 cursor-pointer"
                   >
                     <X className="size-3" />
                   </button>
@@ -1009,7 +1005,7 @@ export function GlobalAssistantDrawer({
             }}
           />
 
-          <div className="flex items-end gap-2 rounded-lg border border-[#D8D8D0] bg-[#F8F8F6] px-2.5 py-1.5 focus-within:border-[#1D4ED8] focus-within:bg-white transition duration-150">
+          <div className="flex items-end gap-2 rounded-lg border border-[#D9D2C5] bg-[#F7F4EE] px-2.5 py-1.5 focus-within:border-[#1D4ED8] focus-within:bg-white transition-colors duration-150">
             <textarea
               ref={textareaRef}
               rows={1}
@@ -1031,10 +1027,10 @@ export function GlobalAssistantDrawer({
               disabled={sending || blocked}
               placeholder={
                 blocked
-                  ? "Daily prompt limit reached."
-                  : "Ask anything, type / for commands, or drop files…"
+                  ? "Daily prompt limit reached"
+                  : "Ask anything, type / for commands, or drop files"
               }
-              className="flex-1 bg-transparent py-1.5 text-base sm:text-sm leading-snug text-[#141413] placeholder:text-[#5C5C57]/75 outline-none resize-none overflow-hidden max-h-36 disabled:opacity-60"
+              className="flex-1 bg-transparent py-1.5 text-base sm:text-sm leading-snug text-[#1F1B16] placeholder:text-[#7B7266] outline-none resize-none overflow-hidden max-h-36 disabled:opacity-60"
             />
             <div className="flex items-center gap-1 shrink-0 pb-0.5">
               <button
@@ -1043,7 +1039,7 @@ export function GlobalAssistantDrawer({
                 onClick={() => fileInputRef.current?.click()}
                 title="Attach .docx, .csv, .json, .txt, or code file"
                 aria-label="Attach file"
-                className="inline-flex size-9 sm:size-8 items-center justify-center rounded-md border border-[#D8D8D0] bg-white text-[#52524E] hover:bg-[#F1F1EE] hover:text-[#141413] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 transition cursor-pointer disabled:opacity-50"
+                className="inline-flex size-9 sm:size-8 items-center justify-center rounded-md border border-[#D9D2C5] bg-white text-[#5E554A] hover:bg-[#EFE9DF] hover:text-[#1F1B16] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 transition-colors cursor-pointer disabled:opacity-50"
               >
                 <Paperclip className="size-3.5" />
               </button>
@@ -1056,7 +1052,7 @@ export function GlobalAssistantDrawer({
                 }}
                 title="Slash commands (/chart, /mermaid, /excel, /pdf, /docx)"
                 aria-label="Slash commands"
-                className="inline-flex size-9 sm:size-8 items-center justify-center rounded-md border border-[#D8D8D0] bg-white text-[#52524E] hover:bg-[#F1F1EE] hover:text-[#141413] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 transition cursor-pointer disabled:opacity-50"
+                className="inline-flex size-9 sm:size-8 items-center justify-center rounded-md border border-[#D9D2C5] bg-white text-[#5E554A] hover:bg-[#EFE9DF] hover:text-[#1F1B16] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 transition-colors cursor-pointer disabled:opacity-50"
               >
                 <Slash className="size-3.5" />
               </button>
@@ -1079,10 +1075,10 @@ export function GlobalAssistantDrawer({
               )}
             </div>
           </div>
-          <p className="text-[10px] text-[#52524E] px-1">
+          <p className="text-xs text-[#7B7266] px-1">
             Type <kbd className="font-mono">/</kbd> for shortcuts · Drop{" "}
-            <span className="font-medium text-[#141413]">.docx, .csv, .json, .txt</span> · Ask for{" "}
-            <span className="font-medium text-[#141413]">charts, Mermaid, DOCX, PDF, Excel</span>
+            <span className="font-medium text-[#1F1B16]">.docx, .csv, .json, .txt</span> · Ask for{" "}
+            <span className="font-medium text-[#1F1B16]">charts, Mermaid, DOCX, PDF, Excel</span>
           </p>
         </form>
       </aside>

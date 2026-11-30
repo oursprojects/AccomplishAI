@@ -20,8 +20,8 @@ export function BlurFade({
   children,
   className,
   delay = 0,
-  duration = 0.24,
-  yOffset = 6,
+  duration = 0.32,
+  yOffset = 8,
 }: BlurFadeProps) {
   const prefersReduced = useReducedMotion();
 
@@ -33,7 +33,7 @@ export function BlurFade({
     <motion.div
       initial={{ opacity: 0, y: yOffset }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration, delay, ease: [0.16, 1, 0.3, 1] }}
+      transition={{ duration, delay, ease: [0.22, 1, 0.36, 1] }}
       className={cn(className)}
     >
       {children}

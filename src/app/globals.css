@@ -1,24 +1,27 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f8f8f6;
-  --foreground: #141413;
+  --background: #f7f4ee;
+  --foreground: #1f1b16;
+  --surface-deep: #efe9df;
   --card: #ffffff;
-  --card-foreground: #141413;
+  --card-foreground: #1f1b16;
   --primary: #1d4ed8;
   --primary-hover: #1e40af;
   --primary-foreground: #ffffff;
-  --accent-tint: #eff4ff;
+  --accent-tint: #eef4ff;
   --accent-border: #c7d7fe;
-  --secondary: #f1f1ee;
-  --secondary-foreground: #141413;
-  --muted: #f1f1ee;
-  --muted-foreground: #5c5c57;
-  --border: #e2e2dc;
-  --border-strong: #c9c9c0;
-  --input: #d8d8d0;
+  --secondary: #efe9df;
+  --secondary-foreground: #1f1b16;
+  --muted: #f3efe7;
+  --muted-foreground: #5e554a;
+  --text-muted: #7b7266;
+  --border: #e6dfd3;
+  --border-strong: #d5cdc0;
+  --input: #d9d2c5;
   --ring: #1d4ed8;
-  --radius: 0.625rem;
+  --ease-archival: cubic-bezier(0.22, 1, 0.36, 1);
+  --radius: 0.75rem;
 }
 
 @theme inline {
@@ -42,26 +45,8 @@ body {
 
 ::selection {
   background: #dbeafe;
-  color: #141413;
+  color: #1f1b16;
 }
-
-/* Swiss editorial precision container guide lines & measured corner markers */
-.swiss-frame {
-  position: relative;
-}
-
-.swiss-corner {
-  position: absolute;
-  width: 6px;
-  height: 6px;
-  background: rgba(20, 20, 19, 0.24);
-  pointer-events: none;
-}
-
-.swiss-corner-tl { top: 0; left: 0; transform: translate(-50%, -50%); }
-.swiss-corner-tr { top: 0; right: 0; transform: translate(50%, -50%); }
-.swiss-corner-bl { bottom: 0; left: 0; transform: translate(-50%, 50%); }
-.swiss-corner-br { right: 0; bottom: 0; transform: translate(50%, 50%); }
 
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -87,7 +72,7 @@ body {
 }
 
 .docx-preview-stage .docx-wrapper > section.docx {
-  box-shadow: 0 10px 28px rgba(20, 20, 19, 0.12) !important;
+  box-shadow: 0 8px 24px rgba(31, 27, 22, 0.08) !important;
   margin: 0 !important;
   background: #ffffff !important;
   border-radius: 2px;

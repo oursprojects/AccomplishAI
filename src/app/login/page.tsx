@@ -15,7 +15,7 @@ async function LoginContent() {
 
 export default function LoginPage() {
   return (
-    <Suspense fallback={<div className="min-h-dvh bg-[#F8F8F6]" />}>
+    <Suspense fallback={<div className="min-h-dvh bg-[#F7F4EE]" />}>
       <LoginContent />
     </Suspense>
   );

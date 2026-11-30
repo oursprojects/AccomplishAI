@@ -15,7 +15,6 @@ import {
   PlayCircle,
   RotateCcw,
   Save,
-  ShieldCheck,
   UserPlus,
   Users,
   X,
@@ -375,89 +374,86 @@ export function AdminClient({
   const rpmPct = Math.min(100, Math.round((usageMonitor.requestsLastMinute / 30) * 100));
 
   return (
-    <div className="mx-auto max-w-6xl space-y-5 pb-8">
+    <div className="mx-auto max-w-6xl space-y-6 pb-8">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <Badge variant="accent">
-            <ShieldCheck className="w-3.5 h-3.5" />
-            Admin Console
-          </Badge>
-          <h1 className="mt-1.5 text-xl sm:text-2xl font-bold tracking-tight text-[#141413]">
-            Interns, AI Controls &amp; API Usage Monitor
+          <span className="font-mono text-xs text-[#7B7266]">Admin Console</span>
+          <h1 className="mt-1 text-2xl sm:text-3xl font-medium tracking-tight text-[#1F1B16]">
+            Interns, AI Controls &amp; API Usage
           </h1>
-          <p className="text-sm text-[#5C5C57]">
-            Monitor live Groq API utilization, enforce per-user prompt &amp; report limits, and manage intern logins.
+          <p className="mt-1 text-sm text-[#5E554A]">
+            Monitor Groq API utilization, enforce per-intern limits, and manage team access
           </p>
         </div>
 
         <Button type="button" variant="accent" onClick={openCreateModal} className="self-start sm:self-center">
-          <UserPlus className="w-4 h-4" />
+          <UserPlus className="size-4" />
           <span>Create Intern Account</span>
         </Button>
       </div>
 
-      {/* Summary metrics */}
+      {/* Summary metrics (clean figures + comparison, zero decorative progress bars) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        <Card className="p-4">
-          <div className="flex items-center justify-between text-xs font-medium text-[#5C5C57]">
+        <Card className="p-5 space-y-1.5">
+          <div className="flex items-center justify-between text-xs font-medium text-[#5E554A]">
             <span>Registered Interns</span>
-            <Users className="w-4 h-4 text-[#1D4ED8]" />
+            <Users className="size-4 stroke-[1.5] text-[#7B7266]" />
           </div>
-          <p className="mt-1 text-2xl font-bold text-[#141413]">{totalInterns}</p>
-          <p className="text-[11px] text-[#7A7A73] mt-0.5">{totalReports} total saved reports</p>
+          <p className="text-3xl font-medium leading-none tracking-tight text-[#1F1B16] tabular-nums">
+            {totalInterns}
+          </p>
+          <p className="text-xs text-[#5E554A] tabular-nums pt-0.5">{totalReports} total saved reports</p>
         </Card>
 
-        <Card className="p-4">
-          <div className="flex items-center justify-between text-xs font-medium text-[#5C5C57]">
+        <Card className="p-5 space-y-1.5">
+          <div className="flex items-center justify-between text-xs font-medium text-[#5E554A]">
             <span>API Calls Today (Manila)</span>
-            <Zap className="w-4 h-4 text-[#1D4ED8]" />
+            <Zap className="size-4 stroke-[1.5] text-[#7B7266]" />
           </div>
-          <p className="mt-1 text-2xl font-bold text-[#141413]">
-            {usageMonitor.requestsToday} <span className="text-xs font-normal text-[#7A7A73]">/ 1,000 RPD</span>
+          <p className="text-3xl font-medium leading-none tracking-tight text-[#1F1B16] tabular-nums">
+            {usageMonitor.requestsToday}{" "}
+            <span className="text-xs font-normal text-[#7B7266]">/ 1,000 RPD</span>
           </p>
-          <div className="mt-2 h-1.5 w-full rounded-full bg-[#F1F1EE] overflow-hidden">
-            <div className="h-full bg-[#1D4ED8] rounded-full transition-all" style={{ width: `${rpdPct}%` }} />
-          </div>
+          <p className="text-xs text-[#5E554A] tabular-nums pt-0.5">{rpdPct}% of daily ceiling</p>
         </Card>
 
-        <Card className="p-4">
-          <div className="flex items-center justify-between text-xs font-medium text-[#5C5C57]">
+        <Card className="p-5 space-y-1.5">
+          <div className="flex items-center justify-between text-xs font-medium text-[#5E554A]">
             <span>Burst Rate (Last 60s)</span>
-            <Gauge className="w-4 h-4 text-[#1D4ED8]" />
+            <Gauge className="size-4 stroke-[1.5] text-[#7B7266]" />
           </div>
-          <p className="mt-1 text-2xl font-bold text-[#141413]">
-            {usageMonitor.requestsLastMinute} <span className="text-xs font-normal text-[#7A7A73]">/ 30 RPM</span>
+          <p className="text-3xl font-medium leading-none tracking-tight text-[#1F1B16] tabular-nums">
+            {usageMonitor.requestsLastMinute}{" "}
+            <span className="text-xs font-normal text-[#7B7266]">/ 30 RPM</span>
           </p>
-          <div className="mt-2 h-1.5 w-full rounded-full bg-[#F1F1EE] overflow-hidden">
-            <div className="h-full bg-emerald-600 rounded-full transition-all" style={{ width: `${rpmPct}%` }} />
-          </div>
+          <p className="text-xs text-[#5E554A] tabular-nums pt-0.5">{rpmPct}% of per-minute capacity</p>
         </Card>
 
-        <Card className="p-4">
-          <div className="flex items-center justify-between text-xs font-medium text-[#5C5C57]">
-            <span>Active Groq Models</span>
-            <Cpu className="w-4 h-4 text-emerald-700" />
+        <Card className="p-5 space-y-1.5">
+          <div className="flex items-center justify-between text-xs font-medium text-[#5E554A]">
+            <span>Active Groq Model</span>
+            <Cpu className="size-4 stroke-[1.5] text-[#7B7266]" />
           </div>
-          <p className="mt-1 text-xs font-mono font-semibold text-emerald-700 truncate">{aiSettings.activeTextModel}</p>
-          <p className="text-[11px] text-[#52524E] mt-1">{usageMonitor.requestsLast7Days} calls last 7 days</p>
+          <p className="pt-1 text-xs font-mono font-medium text-[#1F1B16] truncate">{aiSettings.activeTextModel}</p>
+          <p className="text-xs text-[#5E554A] tabular-nums pt-0.5">{usageMonitor.requestsLast7Days} calls last 7 days</p>
         </Card>
       </div>
 
       {/* API Usage Monitor */}
-      <Card className="p-4 sm:p-5 space-y-4">
+      <Card className="p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-sm font-semibold text-[#141413] flex items-center gap-1.5">
-              <Activity className="w-4 h-4 text-[#1D4ED8]" />
+            <h2 className="text-sm font-medium text-[#1F1B16] flex items-center gap-2">
+              <Activity className="size-4 stroke-[1.5] text-[#7B7266]" />
               <span>API Usage &amp; Security Monitor</span>
             </h2>
-            <p className="text-xs text-[#5C5C57]">
-              Protected by per-user 8 RPM burst guard, {aiSettings.globalRpmLimit} shared RPM cap, and multi-model load balancing (~90 RPM pooled).
+            <p className="text-xs text-[#5E554A]">
+              Per-user 8 RPM burst guard, {aiSettings.globalRpmLimit} shared RPM cap, and multi-model load balancing (~90 RPM pooled)
             </p>
           </div>
-          <Badge variant="success">
+          <span className="font-mono text-xs text-[#14532D] tabular-nums">
             Pool: {poolStatus.inFlight} active · {poolStatus.queued} queued
-          </Badge>
+          </span>
         </div>
 
         {/* Live multi-model RPM pool status */}
@@ -465,11 +461,11 @@ export function AdminClient({
           {poolStatus.models.map((pm) => (
             <div
               key={pm.model}
-              className="rounded-xl border border-[#F1F1EE] bg-[#F8F8F6] px-3 py-2 flex items-center justify-between gap-2"
+              className="rounded-xl border border-[#E6DFD3] bg-[#F7F4EE] px-3 py-2.5 flex items-center justify-between gap-2"
             >
               <div className="min-w-0">
-                <p className="text-[11px] font-mono font-semibold text-[#141413] truncate">{pm.model}</p>
-                <p className="text-[11px] text-[#5C5C57]">{pm.callsLastMinute} / 24 soft RPM</p>
+                <p className="text-xs font-mono font-medium text-[#1F1B16] truncate">{pm.model}</p>
+                <p className="text-xs text-[#5E554A] tabular-nums">{pm.callsLastMinute} / 24 soft RPM</p>
               </div>
               {pm.cooldownRemainingSeconds > 0 ? (
                 <Badge variant="warning">Cooldown {pm.cooldownRemainingSeconds}s</Badge>
@@ -480,24 +476,27 @@ export function AdminClient({
           ))}
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          {/* 7-day chart */}
-          <div className="rounded-xl border border-[#F1F1EE] bg-[#F8F8F6] p-3.5 space-y-2.5">
-            <p className="text-xs font-semibold text-[#3D3D39]">Last 7 Days Activity (Manila)</p>
-            <div className="flex items-end gap-2 h-24 pt-2">
-              {usageMonitor.dailySeries.map((day) => {
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          {/* 7-day chart (wider focal chart + narrower breakdown lists) */}
+          <div className="lg:col-span-6 rounded-xl border border-[#E6DFD3] bg-[#F7F4EE] p-4 space-y-2.5">
+            <p className="text-xs font-medium text-[#1F1B16]">Last 7 Days Activity (Manila)</p>
+            <div className="flex items-end gap-2 h-28 pt-2 border-b border-[#E6DFD3]">
+              {usageMonitor.dailySeries.map((day, idx) => {
                 const heightPct = Math.max(8, Math.round((day.count / maxDayCount) * 100));
+                const isLatest = idx === usageMonitor.dailySeries.length - 1;
                 return (
                   <div key={day.date} className="flex-1 flex flex-col items-center gap-1 min-w-0">
-                    <span className="text-[10px] font-mono text-[#5C5C57]">{day.count}</span>
+                    <span className="text-xs font-mono text-[#5E554A] tabular-nums">{day.count}</span>
                     <div className="w-full flex-1 flex items-end">
                       <div
-                        className="w-full rounded-t-md bg-[#1D4ED8]/85 transition-all"
+                        className={`w-full rounded-t-md transition-[height,background-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                          isLatest ? "bg-[#1D4ED8]" : "bg-[#CFC7B9]"
+                        }`}
                         style={{ height: `${heightPct}%` }}
                         title={`${day.label}: ${day.count} requests`}
                       />
                     </div>
-                    <span className="text-[10px] text-[#7A7A73] truncate">{day.label.split(" ")[1]}</span>
+                    <span className="text-xs font-mono text-[#7B7266] truncate">{day.label.split(" ")[1]}</span>
                   </div>
                 );
               })}
@@ -505,19 +504,19 @@ export function AdminClient({
           </div>
 
           {/* Endpoint breakdown */}
-          <div className="rounded-xl border border-[#F1F1EE] bg-[#F8F8F6] p-3.5 space-y-2">
-            <p className="text-xs font-semibold text-[#3D3D39]">Usage by Endpoint</p>
+          <div className="lg:col-span-3 rounded-xl border border-[#E6DFD3] bg-[#F7F4EE] p-4 space-y-2">
+            <p className="text-xs font-medium text-[#1F1B16]">Usage by Endpoint</p>
             {usageMonitor.byEndpoint.length === 0 ? (
-              <p className="text-xs text-[#7A7A73]">No API requests recorded yet.</p>
+              <p className="text-xs text-[#7B7266]">No API requests recorded yet</p>
             ) : (
               <div className="space-y-2">
                 {usageMonitor.byEndpoint.map((ep) => (
-                  <div key={ep.kind} className="flex items-center justify-between text-xs">
-                    <span className="text-[#141413] font-medium truncate">
+                  <div key={ep.kind} className="flex items-center justify-between gap-2 text-xs">
+                    <span className="text-[#1F1B16] font-medium truncate">
                       {ENDPOINT_LABELS[ep.kind] ?? ep.kind}
                     </span>
-                    <span className="font-mono text-[#5C5C57] shrink-0">
-                      <strong className="text-[#141413]">{ep.today}</strong> today · {ep.total} total
+                    <span className="font-mono text-[#5E554A] shrink-0 tabular-nums">
+                      <strong className="font-medium text-[#1F1B16]">{ep.today}</strong> / {ep.total}
                     </span>
                   </div>
                 ))}
@@ -526,17 +525,17 @@ export function AdminClient({
           </div>
 
           {/* Model breakdown */}
-          <div className="rounded-xl border border-[#F1F1EE] bg-[#F8F8F6] p-3.5 space-y-2">
-            <p className="text-xs font-semibold text-[#3D3D39]">Usage by Groq Model</p>
+          <div className="lg:col-span-3 rounded-xl border border-[#E6DFD3] bg-[#F7F4EE] p-4 space-y-2">
+            <p className="text-xs font-medium text-[#1F1B16]">Usage by Groq Model</p>
             {usageMonitor.byModel.length === 0 ? (
-              <p className="text-xs text-[#7A7A73]">No model telemetry recorded yet.</p>
+              <p className="text-xs text-[#7B7266]">No model telemetry recorded yet</p>
             ) : (
               <div className="space-y-2">
                 {usageMonitor.byModel.map((m) => (
                   <div key={m.model} className="flex items-center justify-between gap-2 text-xs">
-                    <span className="font-mono text-[#141413] truncate">{m.model}</span>
-                    <span className="font-mono text-[#5C5C57] shrink-0">
-                      <strong className="text-[#141413]">{m.today}</strong> today · {m.total}
+                    <span className="font-mono text-[#1F1B16] truncate">{m.model}</span>
+                    <span className="font-mono text-[#5E554A] shrink-0 tabular-nums">
+                      <strong className="font-medium text-[#1F1B16]">{m.today}</strong> / {m.total}
                     </span>
                   </div>
                 ))}
@@ -547,31 +546,31 @@ export function AdminClient({
       </Card>
 
       {/* AI Model & Output Controls */}
-      <Card className="p-4 sm:p-5">
+      <Card className="p-5">
         <form onSubmit={handleSaveAiControls} className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div>
-              <h2 className="text-sm font-semibold text-[#141413] flex items-center gap-1.5">
-                <Bot className="w-4 h-4 text-[#1D4ED8]" />
+              <h2 className="text-sm font-medium text-[#1F1B16] flex items-center gap-2">
+                <Bot className="size-4 stroke-[1.5] text-[#7B7266]" />
                 <span>AI Model &amp; Output Controls</span>
               </h2>
-              <p className="text-xs text-[#5C5C57]">
-                Switch active Groq models cleanly for future releases or traffic spikes, with automatic fallback.
+              <p className="text-xs text-[#5E554A]">
+                Switch active Groq models cleanly for traffic spikes with automatic fallback
               </p>
             </div>
-            <Badge>GPT-OSS 120B Pool</Badge>
+            <span className="font-mono text-xs text-[#7B7266]">GPT-OSS 120B Pool</span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div>
-              <label htmlFor="admin-text-model" className="block text-xs font-medium text-[#3D3D39] mb-1">
+              <label htmlFor="admin-text-model" className="block text-xs font-medium text-[#5E554A] mb-1">
                 Primary Chat / Report Model
               </label>
               <select
                 id="admin-text-model"
                 value={activeTextModel}
                 onChange={(e) => setActiveTextModel(e.target.value as AllowedTextModel)}
-                className="w-full rounded-xl border border-[#D8D8D0] bg-[#F8F8F6] px-3 py-2 text-xs font-medium text-[#141413] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/35 focus:border-[#1D4ED8] cursor-pointer"
+                className="w-full rounded-lg border border-[#D9D2C5] bg-[#F7F4EE] px-3 py-2 text-xs font-medium text-[#1F1B16] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/35 focus:border-[#1D4ED8] cursor-pointer"
               >
                 {ALLOWED_TEXT_MODELS.map((m) => (
                   <option key={m.id} value={m.id}>
@@ -579,82 +578,82 @@ export function AdminClient({
                   </option>
                 ))}
               </select>
-              <p className="mt-1 text-[11px] text-[#52524E]">
+              <p className="mt-1 text-xs text-[#7B7266]">
                 {ALLOWED_TEXT_MODELS.find((m) => m.id === activeTextModel)?.notes}
               </p>
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-[#3D3D39] mb-1">Max Bullets per Day Cell</label>
+              <label className="block text-xs font-medium text-[#5E554A] mb-1">Max Bullets per Day Cell</label>
               <Input
                 type="number"
                 min={1}
                 max={5}
                 value={maxBulletsPerDay}
                 onChange={(e) => setMaxBulletsPerDay(Math.max(1, Math.min(5, Number(e.target.value) || 3)))}
-                className="text-xs font-semibold"
+                className="text-xs font-medium tabular-nums"
               />
-              <p className="mt-1 text-[11px] text-[#7A7A73]">
-                Keeps daily tasks inside 1 page (recommended: 3).
+              <p className="mt-1 text-xs text-[#7B7266]">
+                Keeps daily tasks inside 1 page (recommended: 3)
               </p>
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-[#3D3D39] mb-1">Max Chat Context Messages</label>
+              <label className="block text-xs font-medium text-[#5E554A] mb-1">Max Chat Context Messages</label>
               <Input
                 type="number"
                 min={4}
                 max={60}
                 value={maxChatMessages}
                 onChange={(e) => setMaxChatMessages(Math.max(4, Math.min(60, Number(e.target.value) || 16)))}
-                className="text-xs font-semibold"
+                className="text-xs font-medium tabular-nums"
               />
-              <p className="mt-1 text-[11px] text-[#7A7A73]">
-                Messages kept per report chat before Clear Chat (default: 16).
+              <p className="mt-1 text-xs text-[#7B7266]">
+                Messages kept before Clear Chat (default: 16)
               </p>
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-[#3D3D39] mb-1">Shared Team RPM Limit</label>
+              <label className="block text-xs font-medium text-[#5E554A] mb-1">Shared Team RPM Limit</label>
               <Input
                 type="number"
                 min={10}
                 max={300}
                 value={globalRpmLimit}
                 onChange={(e) => setGlobalRpmLimit(Math.max(10, Math.min(300, Number(e.target.value) || 60)))}
-                className="text-xs font-semibold"
+                className="text-xs font-medium tabular-nums"
               />
-              <p className="mt-1 text-[11px] text-[#7A7A73]">
-                Pooled across 3 models (default: 60 RPM safely below 90 RPM ceiling).
+              <p className="mt-1 text-xs text-[#7B7266]">
+                Pooled across 3 models (default: 60 RPM)
               </p>
             </div>
           </div>
 
           <div className="flex justify-end">
             <Button type="submit" size="sm" disabled={savingAi || !aiControlsChanged}>
-              <Save className="w-3.5 h-3.5" />
-              <span>{savingAi ? "Saving..." : aiControlsChanged ? "Save AI Controls" : "Saved"}</span>
+              <Save className="size-3.5" />
+              <span>{savingAi ? "Saving…" : aiControlsChanged ? "Save AI Controls" : "Saved"}</span>
             </Button>
           </div>
         </form>
       </Card>
 
       {/* Global Default Allowances */}
-      <Card className="p-4 sm:p-5">
+      <Card className="p-5">
         <form onSubmit={handleSaveDefault} className="space-y-3">
           <div>
-            <h2 className="text-sm font-semibold text-[#141413] flex items-center gap-1.5">
-              <FileStack className="w-4 h-4 text-[#1D4ED8]" />
+            <h2 className="text-sm font-medium text-[#1F1B16] flex items-center gap-2">
+              <FileStack className="size-4 stroke-[1.5] text-[#7B7266]" />
               <span>Global Default Limits (All Interns)</span>
             </h2>
-            <p className="text-xs text-[#5C5C57]">
-              Daily prompt allowance resets at 12:00 AM (Asia/Manila). Leave Max Saved Reports blank for unlimited.
+            <p className="text-xs text-[#5E554A]">
+              Daily allowance resets at 12:00 AM Manila time. Leave Max Saved Reports blank for unlimited
             </p>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-4">
-              <label className="flex items-center gap-2 text-xs font-medium text-[#3D3D39]">
+              <label className="flex items-center gap-2 text-xs font-medium text-[#5E554A]">
                 Daily Prompts:
                 <Input
                   type="number"
@@ -662,12 +661,12 @@ export function AdminClient({
                   max={1000}
                   value={defaultLimit}
                   onChange={(e) => setDefaultLimit(Number(e.target.value))}
-                  className="w-20 font-semibold"
+                  className="w-20 font-medium tabular-nums"
                 />
-                <span className="text-[#7A7A73]">/ day</span>
+                <span className="text-[#7B7266]">/ day</span>
               </label>
 
-              <label className="flex items-center gap-2 text-xs font-medium text-[#3D3D39]">
+              <label className="flex items-center gap-2 text-xs font-medium text-[#5E554A]">
                 Max Saved Reports:
                 <Input
                   type="number"
@@ -676,14 +675,14 @@ export function AdminClient({
                   placeholder="Unlimited"
                   value={defaultMaxReports}
                   onChange={(e) => setDefaultMaxReports(e.target.value)}
-                  className="w-28 font-semibold"
+                  className="w-28 font-medium tabular-nums"
                 />
               </label>
             </div>
 
             <Button type="submit" size="sm" disabled={savingDefault || !defaultsChanged}>
-              <Save className="w-3.5 h-3.5" />
-              <span>{savingDefault ? "Saving..." : defaultsChanged ? "Save Defaults" : "Saved"}</span>
+              <Save className="size-3.5" />
+              <span>{savingDefault ? "Saving…" : defaultsChanged ? "Save Defaults" : "Saved"}</span>
             </Button>
           </div>
         </form>
@@ -691,15 +690,15 @@ export function AdminClient({
 
       {/* Member list */}
       <Card className="overflow-hidden">
-        <div className="border-b border-[#F1F1EE] px-4 sm:px-5 py-3.5 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold text-[#141413]">Members ({members.length})</h2>
-          <span className="text-xs text-[#5C5C57]">
-            Leave custom fields blank to inherit defaults ({defaultLimit}/day ·{" "}
-            {defaultMaxReports === "" ? "Unlimited reports" : `${defaultMaxReports} reports`})
+        <div className="border-b border-[#E6DFD3] px-5 py-3.5 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-medium text-[#1F1B16]">Members ({members.length})</h2>
+          <span className="font-mono text-xs text-[#7B7266] tabular-nums">
+            Defaults: {defaultLimit}/day ·{" "}
+            {defaultMaxReports === "" ? "Unlimited reports" : `${defaultMaxReports} reports`}
           </span>
         </div>
 
-        <div className="divide-y divide-[#E2E2DC]">
+        <div className="divide-y divide-[#E6DFD3]">
           {members.map((m) => {
             const anyMutationBusy = creating || savingAi || savingDefault || busyId !== null;
             const savedLimit = m.customDailyLimit === null ? "" : String(m.customDailyLimit);
@@ -709,31 +708,31 @@ export function AdminClient({
             return (
               <div
                 key={m.userId}
-                className="p-4 sm:px-5 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3 hover:bg-[#F8F8F6]/80"
+                className="p-4 sm:px-5 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3 hover:bg-[#F7F4EE]/70 transition-colors"
               >
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <p className="text-sm font-semibold text-[#141413] truncate">{m.email}</p>
+                    <p className="text-sm font-medium text-[#1F1B16] truncate">{m.email}</p>
                     {m.isAdmin ? (
-                      <Badge variant="accent">Admin · Unlimited</Badge>
+                      <Badge variant="default">Admin · Unlimited</Badge>
                     ) : m.isBlocked ? (
                       <Badge variant="destructive">Paused</Badge>
                     ) : (
                       <Badge variant="success">Active</Badge>
                     )}
                   </div>
-                  <p className="text-xs text-[#5C5C57]">
+                  <p className="text-xs text-[#5E554A] tabular-nums">
                     {m.nameLastFirst || "No profile name"} · {m.office || "DNX"} ·{" "}
-                    <strong className="text-[#141413]">{m.usedToday}</strong>
-                    {!m.isAdmin && ` / ${m.effectiveDailyLimit}`} prompts today · {m.usedTotal} total prompts ·{" "}
-                    <strong className="text-[#141413]">{m.reportsCount}</strong>
-                    {!m.isAdmin && ` / ${m.effectiveMaxReports === null ? "∞" : m.effectiveMaxReports}`} saved reports
+                    <strong className="font-medium text-[#1F1B16]">{m.usedToday}</strong>
+                    {!m.isAdmin && ` / ${m.effectiveDailyLimit}`} prompts today · {m.usedTotal} total ·{" "}
+                    <strong className="font-medium text-[#1F1B16]">{m.reportsCount}</strong>
+                    {!m.isAdmin && ` / ${m.effectiveMaxReports === null ? "∞" : m.effectiveMaxReports}`} reports
                   </p>
                 </div>
 
                 {!m.isAdmin && (
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    <label className="flex items-center gap-1 text-xs text-[#5C5C57]">
+                    <label className="flex items-center gap-1.5 text-xs text-[#5E554A]">
                       Prompts:
                       <Input
                         type="number"
@@ -742,11 +741,11 @@ export function AdminClient({
                         placeholder={String(defaultLimit)}
                         value={draftLimits[m.userId] ?? ""}
                         onChange={(e) => setDraftLimits((prev) => ({ ...prev, [m.userId]: e.target.value }))}
-                        className="h-8 w-16 bg-white px-2 text-xs font-medium"
+                        className="h-8 w-16 bg-white px-2 text-xs font-medium tabular-nums"
                       />
                     </label>
 
-                    <label className="flex items-center gap-1 text-xs text-[#5C5C57]">
+                    <label className="flex items-center gap-1.5 text-xs text-[#5E554A]">
                       Reports:
                       <Input
                         type="number"
@@ -755,13 +754,13 @@ export function AdminClient({
                         placeholder={defaultMaxReports === "" ? "∞" : defaultMaxReports}
                         value={draftMaxReports[m.userId] ?? ""}
                         onChange={(e) => setDraftMaxReports((prev) => ({ ...prev, [m.userId]: e.target.value }))}
-                        className="h-8 w-16 bg-white px-2 text-xs font-medium"
+                        className="h-8 w-16 bg-white px-2 text-xs font-medium tabular-nums"
                       />
                     </label>
 
                     <Button type="button" size="sm" disabled={anyMutationBusy || !memberChanged} onClick={() => handleSaveMember(m)}>
-                      <Save className="w-3 h-3" />
-                      <span>{busyId === m.userId ? "Saving..." : memberChanged ? "Save" : "Saved"}</span>
+                      <Save className="size-3.5" />
+                      <span>{busyId === m.userId ? "Saving…" : memberChanged ? "Save" : "Saved"}</span>
                     </Button>
 
                     <Button
@@ -771,7 +770,7 @@ export function AdminClient({
                       disabled={anyMutationBusy || m.usedToday === 0}
                       onClick={() => handleResetToday(m)}
                     >
-                      <RotateCcw className="w-3 h-3" />
+                      <RotateCcw className="size-3.5" />
                       <span>Reset Today</span>
                     </Button>
 
@@ -781,16 +780,16 @@ export function AdminClient({
                       variant={m.isBlocked ? "default" : "destructive"}
                       disabled={anyMutationBusy}
                       onClick={() => handleSaveMember(m, !m.isBlocked)}
-                      className={m.isBlocked ? "bg-emerald-600 hover:bg-emerald-700" : ""}
+                      className={m.isBlocked ? "bg-[#16A34A] text-white hover:bg-[#15803D]" : ""}
                     >
                       {m.isBlocked ? (
                         <>
-                          <PlayCircle className="w-3 h-3" />
+                          <PlayCircle className="size-3.5" />
                           <span>Allow</span>
                         </>
                       ) : (
                         <>
-                          <PauseCircle className="w-3 h-3" />
+                          <PauseCircle className="size-3.5" />
                           <span>Pause</span>
                         </>
                       )}
@@ -810,13 +809,13 @@ export function AdminClient({
             <DialogHeader>
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-center gap-2.5">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EFF4FF] text-[#1D4ED8]">
-                    <UserPlus className="h-4 w-4" />
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[#EFE9DF] border border-[#E6DFD3] text-[#5E554A]">
+                    <UserPlus className="size-4" />
                   </span>
                   <div>
                     <DialogTitle>Create Intern Account</DialogTitle>
                     <DialogDescription>
-                      Public sign-up is disabled. Provision a login and optional custom limits.
+                      Pre-provision an intern login (password or Google Sign-In) with optional custom limits
                     </DialogDescription>
                   </div>
                 </div>
@@ -841,8 +840,8 @@ export function AdminClient({
               )}
 
               <div>
-                <label htmlFor="create-intern-email" className="block text-xs font-medium text-[#3D3D39] mb-1">
-                  Email Address
+                <label htmlFor="create-intern-email" className="block text-xs font-medium text-[#5E554A] mb-1">
+                  Email address
                 </label>
                 <Input
                   id="create-intern-email"
@@ -856,8 +855,8 @@ export function AdminClient({
               </div>
 
               <div>
-                <label htmlFor="create-intern-password" className="block text-xs font-medium text-[#3D3D39] mb-1">
-                  Temporary Password <span className="text-[#7A7A73] font-normal">(optional for Google Sign-In)</span>
+                <label htmlFor="create-intern-password" className="block text-xs font-medium text-[#5E554A] mb-1">
+                  Temporary password <span className="text-[#7B7266] font-normal">(optional for Google Sign-In)</span>
                 </label>
                 <div className="relative">
                   <Input
@@ -873,7 +872,7 @@ export function AdminClient({
                     type="button"
                     onClick={() => setShowNewPassword((v) => !v)}
                     aria-label={showNewPassword ? "Hide password" : "Show password"}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#7A7A73] hover:text-[#141413] cursor-pointer"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#7B7266] hover:text-[#1F1B16] cursor-pointer"
                   >
                     {showNewPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
@@ -882,8 +881,8 @@ export function AdminClient({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label htmlFor="create-intern-prompts" className="block text-xs font-medium text-[#3D3D39] mb-1">
-                    Daily Prompt Limit
+                  <label htmlFor="create-intern-prompts" className="block text-xs font-medium text-[#5E554A] mb-1">
+                    Daily prompt limit
                   </label>
                   <Input
                     id="create-intern-prompts"
@@ -896,8 +895,8 @@ export function AdminClient({
                   />
                 </div>
                 <div>
-                  <label htmlFor="create-intern-reports" className="block text-xs font-medium text-[#3D3D39] mb-1">
-                    Max Saved Reports
+                  <label htmlFor="create-intern-reports" className="block text-xs font-medium text-[#5E554A] mb-1">
+                    Max saved reports
                   </label>
                   <Input
                     id="create-intern-reports"
@@ -912,26 +911,26 @@ export function AdminClient({
               </div>
 
               {/* Optional Profile, Office & OJT Hour Defaults */}
-              <div className="rounded-xl border border-[#E2E2DC] bg-[#F8F8F6]/80 p-3 space-y-3">
+              <div className="rounded-xl border border-[#E6DFD3] bg-[#F7F4EE] p-3 space-y-3">
                 <button
                   type="button"
                   onClick={() => setShowOptionalDefaults((v) => !v)}
-                  className="w-full flex items-center justify-between gap-2 text-xs font-semibold text-[#141413] cursor-pointer"
+                  className="w-full flex items-center justify-between gap-2 text-xs font-medium text-[#1F1B16] cursor-pointer"
                 >
-                  <span>Optional Intern Defaults (Name, Office, Hours, Start Date)</span>
+                  <span>Optional intern defaults (name, office, hours, start date)</span>
                   {showOptionalDefaults ? (
-                    <ChevronUp className="h-4 w-4 text-[#5C5C57]" />
+                    <ChevronUp className="h-4 w-4 text-[#7B7266]" />
                   ) : (
-                    <ChevronDown className="h-4 w-4 text-[#5C5C57]" />
+                    <ChevronDown className="h-4 w-4 text-[#7B7266]" />
                   )}
                 </button>
 
                 {showOptionalDefaults && (
-                  <div className="space-y-2.5 pt-1 border-t border-[#E2E2DC]">
+                  <div className="space-y-2.5 pt-1 border-t border-[#E6DFD3]">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                       <div>
-                        <label htmlFor="create-intern-name-lf" className="block text-[11px] font-medium text-[#3D3D39] mb-1">
-                          Header Name (Optional)
+                        <label htmlFor="create-intern-name-lf" className="block text-xs font-medium text-[#5E554A] mb-1">
+                          Header name (optional)
                         </label>
                         <Input
                           id="create-intern-name-lf"
@@ -943,8 +942,8 @@ export function AdminClient({
                         />
                       </div>
                       <div>
-                        <label htmlFor="create-intern-name-fl" className="block text-[11px] font-medium text-[#3D3D39] mb-1">
-                          Signature Name (Optional)
+                        <label htmlFor="create-intern-name-fl" className="block text-xs font-medium text-[#5E554A] mb-1">
+                          Signature name (optional)
                         </label>
                         <Input
                           id="create-intern-name-fl"
@@ -959,8 +958,8 @@ export function AdminClient({
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                       <div>
-                        <label htmlFor="create-intern-office" className="block text-[11px] font-medium text-[#3D3D39] mb-1">
-                          Office / Company (Optional)
+                        <label htmlFor="create-intern-office" className="block text-xs font-medium text-[#5E554A] mb-1">
+                          Office / company (optional)
                         </label>
                         <Input
                           id="create-intern-office"
@@ -972,8 +971,8 @@ export function AdminClient({
                         />
                       </div>
                       <div>
-                        <label htmlFor="create-intern-verifier" className="block text-[11px] font-medium text-[#3D3D39] mb-1">
-                          Default Verified By (Optional)
+                        <label htmlFor="create-intern-verifier" className="block text-xs font-medium text-[#5E554A] mb-1">
+                          Default verified by (optional)
                         </label>
                         <Input
                           id="create-intern-verifier"
@@ -988,8 +987,8 @@ export function AdminClient({
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                       <div>
-                        <label htmlFor="create-intern-daily-hrs" className="block text-[11px] font-medium text-[#3D3D39] mb-1">
-                          Hours / Day (Opt.)
+                        <label htmlFor="create-intern-daily-hrs" className="block text-xs font-medium text-[#5E554A] mb-1">
+                          Hours / day (opt.)
                         </label>
                         <Input
                           id="create-intern-daily-hrs"
@@ -1004,8 +1003,8 @@ export function AdminClient({
                         />
                       </div>
                       <div>
-                        <label htmlFor="create-intern-ojt-hrs" className="block text-[11px] font-medium text-[#3D3D39] mb-1">
-                          Target OJT Hrs (Opt.)
+                        <label htmlFor="create-intern-ojt-hrs" className="block text-xs font-medium text-[#5E554A] mb-1">
+                          Target OJT hrs (opt.)
                         </label>
                         <Input
                           id="create-intern-ojt-hrs"
@@ -1019,8 +1018,8 @@ export function AdminClient({
                         />
                       </div>
                       <div>
-                        <label htmlFor="create-intern-start" className="block text-[11px] font-medium text-[#3D3D39] mb-1">
-                          Week 1 Date (Opt.)
+                        <label htmlFor="create-intern-start" className="block text-xs font-medium text-[#5E554A] mb-1">
+                          Week 1 date (opt.)
                         </label>
                         <Input
                           id="create-intern-start"

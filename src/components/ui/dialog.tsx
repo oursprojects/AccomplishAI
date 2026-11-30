@@ -39,7 +39,7 @@ export function Dialog({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#141413]/45 p-2 sm:p-5 overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#1F1B16]/45 p-2 sm:p-5 overflow-y-auto"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onOpenChange(false);
       }}
@@ -62,7 +62,7 @@ export function DialogContent({
       role="dialog"
       aria-modal="true"
       className={cn(
-        "w-full max-w-md max-h-[94dvh] rounded-xl border border-[#E2E2DC] bg-white shadow-xl overflow-hidden",
+        "w-full max-w-md max-h-[94dvh] rounded-2xl border border-[#E6DFD3] bg-white shadow-[0_8px_24px_rgba(31,27,22,0.08)] overflow-hidden",
         className,
       )}
     >
@@ -76,11 +76,11 @@ export function DialogHeader({ className, ...props }: React.HTMLAttributes<HTMLD
 }
 
 export function DialogTitle({ className, ...props }: React.HTMLAttributes<HTMLHeadingElement>) {
-  return <h2 className={cn("text-sm sm:text-base font-medium text-balance text-[#141413]", className)} {...props} />;
+  return <h2 className={cn("text-sm sm:text-base font-medium text-balance text-[#1F1B16]", className)} {...props} />;
 }
 
 export function DialogDescription({ className, ...props }: React.HTMLAttributes<HTMLParagraphElement>) {
-  return <p className={cn("text-xs text-pretty text-[#141413]/65", className)} {...props} />;
+  return <p className={cn("text-xs text-pretty text-[#5E554A]", className)} {...props} />;
 }
 
 export function DialogFooter({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {

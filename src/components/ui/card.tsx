@@ -5,7 +5,10 @@ const Card = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElemen
   ({ className, ...props }, ref) => (
     <div
       ref={ref}
-      className={cn("rounded-xl border border-[#E2E2DC] bg-white text-[#141413]", className)}
+      className={cn(
+        "rounded-2xl border border-[#E6DFD3] bg-white text-[#1F1B16] shadow-[0_1px_2px_rgba(31,27,22,0.04)]",
+        className,
+      )}
       {...props}
     />
   ),
@@ -14,7 +17,7 @@ Card.displayName = "Card";
 
 const CardHeader = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
   ({ className, ...props }, ref) => (
-    <div ref={ref} className={cn("flex flex-col space-y-1 p-4 sm:p-5", className)} {...props} />
+    <div ref={ref} className={cn("flex flex-col space-y-1 p-5", className)} {...props} />
   ),
 );
 CardHeader.displayName = "CardHeader";
@@ -23,7 +26,7 @@ const CardTitle = React.forwardRef<HTMLHeadingElement, React.HTMLAttributes<HTML
   ({ className, ...props }, ref) => (
     <h3
       ref={ref}
-      className={cn("text-sm sm:text-base font-medium text-balance tracking-tight text-[#141413]", className)}
+      className={cn("text-sm sm:text-base font-medium text-balance text-[#1F1B16]", className)}
       {...props}
     />
   ),
@@ -32,13 +35,13 @@ CardTitle.displayName = "CardTitle";
 
 const CardDescription = React.forwardRef<HTMLParagraphElement, React.HTMLAttributes<HTMLParagraphElement>>(
   ({ className, ...props }, ref) => (
-    <p ref={ref} className={cn("text-xs text-pretty text-[#141413]/65", className)} {...props} />
+    <p ref={ref} className={cn("text-xs text-pretty text-[#5E554A]", className)} {...props} />
   ),
 );
 CardDescription.displayName = "CardDescription";
 
 const CardContent = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
-  ({ className, ...props }, ref) => <div ref={ref} className={cn("p-4 sm:p-5 pt-0", className)} {...props} />,
+  ({ className, ...props }, ref) => <div ref={ref} className={cn("p-5 pt-0", className)} {...props} />,
 );
 CardContent.displayName = "CardContent";
 

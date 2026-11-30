@@ -171,11 +171,12 @@ export function ReportEditor({
   return (
     <div className="space-y-4">
       {/* Quick readiness & Undo / Cancel strip */}
-      <Card className="bg-[#F8F8F6] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-xs text-[#3D3D39]">
+      <Card className="bg-[#F7F4EE] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 text-xs text-[#5E554A] tabular-nums">
           <CheckCheck className="h-4 w-4 text-[#1D4ED8]" />
           <span>
-            <strong>{completedSections}/6</strong> main sections · <strong>{workedDaysCount}</strong> day
+            <strong className="font-medium text-[#1F1B16]">{completedSections}/6</strong> main sections ·{" "}
+            <strong className="font-medium text-[#1F1B16]">{workedDaysCount}</strong> day
             {workedDaysCount === 1 ? "" : "s"} logged
           </span>
         </div>
@@ -198,7 +199,7 @@ export function ReportEditor({
       {/* Header metadata */}
       <Card className="p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-semibold text-[#141413] flex items-center gap-1.5">
+          <h3 className="text-sm font-medium text-[#1F1B16] flex items-center gap-1.5">
             <PenLine className="h-3.5 w-3.5 text-[#1D4ED8]" />
             <span>Report Title, Header &amp; Period</span>
           </h3>
@@ -217,7 +218,7 @@ export function ReportEditor({
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-[#3D3D39] mb-1">Report Name</label>
+          <label className="block text-xs font-medium text-[#5E554A] mb-1">Report name</label>
           <Input
             type="text"
             maxLength={120}
@@ -229,8 +230,8 @@ export function ReportEditor({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block text-xs font-medium text-[#3D3D39] mb-1">
-              Student Intern (LASTNAME, FIRSTNAME MI.)
+            <label className="block text-xs font-medium text-[#5E554A] mb-1">
+              Student intern (LASTNAME, FIRSTNAME MI.)
             </label>
             <Input
               type="text"
@@ -240,7 +241,7 @@ export function ReportEditor({
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-[#3D3D39] mb-1">Office</label>
+            <label className="block text-xs font-medium text-[#5E554A] mb-1">Office</label>
             <Input
               type="text"
               value={data.office}
@@ -249,7 +250,7 @@ export function ReportEditor({
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-[#3D3D39] mb-1">Period From</label>
+            <label className="block text-xs font-medium text-[#5E554A] mb-1">Period from</label>
             <Input
               type="text"
               value={data.date_from}
@@ -262,7 +263,7 @@ export function ReportEditor({
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-[#3D3D39] mb-1">Period To</label>
+            <label className="block text-xs font-medium text-[#5E554A] mb-1">Period to</label>
             <Input
               type="text"
               value={data.date_to}
@@ -281,9 +282,9 @@ export function ReportEditor({
       <Card className="p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="text-sm font-semibold text-[#141413]">Daily Accomplishments (M – F)</h3>
-            <p className="text-xs text-[#5C5C57] mt-0.5">
-              One accomplished task per line — each line renders as a Word bullet.
+            <h3 className="text-sm font-medium text-[#1F1B16]">Daily Accomplishments (M – F)</h3>
+            <p className="text-xs text-[#5E554A] mt-0.5">
+              One accomplished task per line — each line renders as a Word bullet
             </p>
           </div>
           {canFillVerifier && workedDaysCount > 0 && (
@@ -299,13 +300,13 @@ export function ReportEditor({
             const accKey = `${day}_accomplishments` as ReportKey;
             const verKey = `${day}_verified_by` as ReportKey;
             return (
-              <div key={day} className="rounded-xl border border-[#EAE6DC] bg-[#F8F8F6]/80 p-3 space-y-2">
+              <div key={day} className="rounded-xl border border-[#E6DFD3] bg-[#F7F4EE] p-3 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-[#141413] text-xs font-semibold text-white">
+                    <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-[#1F1B16] text-xs font-medium text-[#F7F4EE]">
                       {DAY_LABELS[day].short}
                     </span>
-                    <span className="text-xs font-semibold text-[#141413]">{DAY_LABELS[day].full}</span>
+                    <span className="text-xs font-medium text-[#1F1B16]">{DAY_LABELS[day].full}</span>
                   </div>
                   <Input
                     type="text"
@@ -332,10 +333,10 @@ export function ReportEditor({
       <Card className="p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="text-sm font-semibold text-[#141413]">Hours, Reflections &amp; Signature</h3>
+            <h3 className="text-sm font-medium text-[#1F1B16]">Hours, Reflections &amp; Signature</h3>
             {previousTotalHours && (
-              <p className="text-[11px] text-[#5C5C57]">
-                Previous cumulative total: <strong>{previousTotalHours} hrs</strong> (automatically added to this week)
+              <p className="text-xs text-[#5E554A]">
+                Previous cumulative total: <strong className="font-medium text-[#1F1B16]">{previousTotalHours} hrs</strong> (automatically added to this week)
               </p>
             )}
           </div>
@@ -359,9 +360,9 @@ export function ReportEditor({
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block text-xs font-medium text-[#3D3D39] mb-1">Hours Worked This Week</label>
+            <label className="block text-xs font-medium text-[#5E554A] mb-1">Hours worked this week</label>
             <Input
               type="text"
               value={data.hours_this_week}
@@ -370,8 +371,8 @@ export function ReportEditor({
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-[#3D3D39] mb-1">
-              Total Hours Worked (Prev + This Week)
+            <label className="block text-xs font-medium text-[#5E554A] mb-1">
+              Total hours worked (prev + this week)
             </label>
             <Input
               type="text"
@@ -383,7 +384,7 @@ export function ReportEditor({
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-[#3D3D39] mb-1">New training/s took place this week</label>
+          <label className="block text-xs font-medium text-[#5E554A] mb-1">New training/s took place this week</label>
           <Textarea
             rows={2}
             value={data.new_trainings}
@@ -394,7 +395,7 @@ export function ReportEditor({
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-[#3D3D39] mb-1">Problems encountered this week</label>
+          <label className="block text-xs font-medium text-[#5E554A] mb-1">Problems encountered this week</label>
           <Textarea
             rows={2}
             value={data.problems_encountered}
@@ -405,7 +406,7 @@ export function ReportEditor({
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-[#3D3D39] mb-1">Solutions done to solve the problem/s</label>
+          <label className="block text-xs font-medium text-[#5E554A] mb-1">Solutions done to solve the problem/s</label>
           <Textarea
             rows={2}
             value={data.solutions_done}
@@ -416,7 +417,7 @@ export function ReportEditor({
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-[#3D3D39] mb-1">
+          <label className="block text-xs font-medium text-[#5E554A] mb-1">
             Prepared by (FIRSTNAME MI. LASTNAME)
           </label>
           <Input
@@ -425,8 +426,8 @@ export function ReportEditor({
             onChange={(e) => setField("intern_name_first_last", e.target.value)}
             placeholder="JUAN A. DELA CRUZ"
           />
-          <p className="mt-1 text-[11px] text-[#7A7A73]">
-            Noted by (NIÑO R. GUILLERMO) and the wet-ink Date line remain untouched on the official form.
+          <p className="mt-1 text-xs text-[#7B7266]">
+            Noted by (NIÑO R. GUILLERMO) and the wet-ink Date line remain untouched on the official form
           </p>
         </div>
 

@@ -17,10 +17,7 @@ import {
 } from "lucide-react";
 import { AnimatedCheckIcon, AnimatedShieldIcon } from "@/components/icons/AnimatedIcons";
 import { BlurFade } from "@/components/magicui/blur-fade";
-import { BorderBeam } from "@/components/magicui/border-beam";
-import { DotPattern } from "@/components/magicui/dot-pattern";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { sanitizeRedirectPath } from "@/lib/redirect-safety";
@@ -419,14 +416,8 @@ export function AuthForm() {
   }
 
   return (
-    <div className="relative min-h-dvh w-full flex flex-col justify-between bg-[#F8F8F6] text-[#141413] px-4 py-2 sm:px-6 sm:py-3.5 overflow-x-hidden">
-      <DotPattern className="opacity-45" />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-x-0 top-0 h-56 bg-gradient-to-b from-[#EFF4FF]/70 to-transparent"
-      />
-
-      <header className="relative z-10 mx-auto w-full max-w-4xl flex items-center justify-between gap-3 py-0.5 shrink-0">
+    <div className="relative min-h-dvh w-full flex flex-col justify-between bg-[#F7F4EE] text-[#1F1B16] px-4 py-2 sm:px-6 sm:py-3.5 overflow-x-hidden">
+      <header className="relative z-10 mx-auto w-full max-w-4xl flex items-center justify-between gap-3 py-1 shrink-0">
         <div className="flex items-center gap-2.5">
           <Image
             src="/logo.png"
@@ -436,110 +427,87 @@ export function AuthForm() {
             className="size-8 object-contain rounded-lg"
             priority
           />
-          <span className="text-sm font-semibold tracking-tight text-[#141413]">Accomplish AI</span>
+          <span className="text-base font-medium tracking-tight text-[#1F1B16]">Accomplish AI</span>
         </div>
-        <Badge variant="outline" className="font-mono text-[10px] tracking-wide text-[#52524E] bg-white/80">
-          OJT REPORT WORKSPACE
-        </Badge>
+        <span className="font-mono text-xs text-[#7B7266]">OJT Report Workspace</span>
       </header>
 
-      <main className="relative z-10 flex-1 flex items-center justify-center py-1.5 sm:py-2">
+      <main className="relative z-10 flex-1 flex items-center justify-center py-2">
         <BlurFade className="w-full max-w-[420px] lg:max-w-4xl">
-          <div className="swiss-frame relative rounded-2xl border border-[#E2E2DC] bg-white shadow-sm grid grid-cols-1 lg:grid-cols-12">
-            <BorderBeam duration={10} />
-            <span className="swiss-corner swiss-corner-tl" aria-hidden="true" />
-            <span className="swiss-corner swiss-corner-tr" aria-hidden="true" />
-            <span className="swiss-corner swiss-corner-bl" aria-hidden="true" />
-            <span className="swiss-corner swiss-corner-br" aria-hidden="true" />
-
-            {/* Architectural Document Specimen Column (desktop only so mobile & short screens never scroll) */}
-            <div className="hidden lg:flex lg:col-span-6 relative overflow-hidden rounded-l-2xl border-r border-[#E2E2DC] bg-[#F1F1EE] p-6 flex-col justify-between">
-              <Image
-                src="/bg-accomplish.webp"
-                alt=""
-                fill
-                sizes="(min-width: 1024px) 440px, 0px"
-                className="object-cover opacity-35 mix-blend-multiply pointer-events-none"
-                priority
-              />
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white/75 via-[#EFF4FF]/55 to-[#F1F1EE]/85"
-              />
-
-              <div className="relative z-10 flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#C7D7FE] bg-white/90 px-2.5 py-1 text-[11px] font-medium text-[#1E40AF]">
+          <div className="relative rounded-2xl border border-[#E6DFD3] bg-white shadow-[0_8px_24px_rgba(31,27,22,0.06)] grid grid-cols-1 lg:grid-cols-12 overflow-hidden">
+            {/* Archival paper sheet specimen (desktop only so mobile & short viewports never scroll) */}
+            <div className="hidden lg:flex lg:col-span-6 relative border-r border-[#E6DFD3] bg-[#EFE9DF] p-6 flex-col justify-between">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5E554A]">
                   <span className="size-1.5 rounded-full bg-[#1D4ED8]" />
                   <span>Workspace Portal</span>
                 </span>
-                <span className="font-mono text-[10px] uppercase tracking-wider text-[#52524E]">
-                  8.5&quot; × 11&quot;
-                </span>
+                <span className="font-mono text-xs text-[#7B7266] tabular-nums">8.5&quot; × 11&quot;</span>
               </div>
 
-              <div className="relative z-10 my-4 rounded-xl border border-[#D8D8D0] bg-white/95 p-4 shadow-sm backdrop-blur-xs space-y-3">
-                <div className="flex items-center justify-between border-b border-[#E2E2DC] pb-2.5">
-                  <div className="flex items-center gap-2">
-                    <span className="flex size-7 items-center justify-center rounded-md bg-[#EFF4FF] border border-[#C7D7FE] text-[#1D4ED8]">
-                      <FileCheck2 className="size-3.5" />
+              <div className="my-4 rounded-xl border border-[#E6DFD3] bg-white p-4 shadow-[0_1px_2px_rgba(31,27,22,0.05)] space-y-3">
+                <div className="flex items-center justify-between border-b border-[#E6DFD3] pb-2.5">
+                  <div className="flex items-center gap-2.5">
+                    <span className="flex size-7 items-center justify-center rounded-md border border-[#E6DFD3] bg-[#F7F4EE] text-[#5E554A]">
+                      <FileCheck2 className="size-4 stroke-[1.5]" />
                     </span>
                     <div>
-                      <p className="text-[11px] font-semibold tracking-tight text-[#141413]">
+                      <p className="text-xs font-medium text-[#1F1B16]">
                         Weekly Accomplishment Sheet
                       </p>
-                      <p className="font-mono text-[10px] text-[#52524E]">MON – FRI · VERIFIED</p>
+                      <p className="font-mono text-xs text-[#7B7266]">Mon – Fri</p>
                     </div>
                   </div>
-                  <Badge variant="success" className="text-[10px] px-2 py-0.5">
-                    <AnimatedCheckIcon className="size-3" />
+                  <span className="inline-flex items-center gap-1 text-xs font-medium text-[#14532D]">
+                    <AnimatedCheckIcon className="size-3.5" />
                     <span>Ready</span>
-                  </Badge>
+                  </span>
                 </div>
 
                 <div className="space-y-2">
                   {[
-                    { day: "MON", w: "w-4/5", hrs: "8h" },
-                    { day: "TUE", w: "w-11/12", hrs: "8h" },
-                    { day: "WED", w: "w-3/4", hrs: "8h" },
-                    { day: "THU", w: "w-5/6", hrs: "8h" },
-                    { day: "FRI", w: "w-4/5", hrs: "8h" },
+                    { day: "Mon", w: "w-4/5", hrs: "8h", active: false },
+                    { day: "Tue", w: "w-11/12", hrs: "8h", active: false },
+                    { day: "Wed", w: "w-3/4", hrs: "8h", active: false },
+                    { day: "Thu", w: "w-5/6", hrs: "8h", active: false },
+                    { day: "Fri", w: "w-4/5", hrs: "8h", active: true },
                   ].map((row) => (
                     <div key={row.day} className="flex items-center gap-2.5">
-                      <span className="w-7 font-mono text-[10px] font-medium text-[#52524E]">{row.day}</span>
-                      <div className="flex-1 h-2 rounded-full bg-[#F1F1EE] overflow-hidden">
-                        <div className={`h-full rounded-full bg-[#1D4ED8]/80 ${row.w}`} />
+                      <span className="w-7 font-mono text-xs text-[#7B7266]">{row.day}</span>
+                      <div className="flex-1 h-2 rounded-full bg-[#EFE9DF] overflow-hidden">
+                        <div className={`h-full rounded-full ${row.active ? "bg-[#1D4ED8]" : "bg-[#C7BFB2]"} ${row.w}`} />
                       </div>
-                      <span className="w-6 text-right font-mono text-[10px] text-[#141413] tabular-nums">
+                      <span className="w-7 text-right font-mono text-xs text-[#1F1B16] tabular-nums">
                         {row.hrs}
                       </span>
                     </div>
                   ))}
                 </div>
 
-                <div className="flex items-center justify-between border-t border-[#E2E2DC] pt-2.5 text-[10px] font-mono text-[#52524E]">
-                  <span>EXPORT: DOCX · PDF · XLSX</span>
-                  <span className="font-semibold text-[#1D4ED8]">40.0 HRS</span>
+                <div className="flex items-center justify-between border-t border-[#E6DFD3] pt-2.5 text-xs font-mono text-[#5E554A]">
+                  <span>Export .docx · .pdf · .xlsx</span>
+                  <span className="font-medium text-[#1E40AF] tabular-nums">40.0 hrs</span>
                 </div>
               </div>
 
-              <div className="relative z-10 flex items-center justify-between text-[11px] text-[#52524E]">
-                <span>Clerk + Google Verified Session</span>
-                <span className="font-mono text-[10px]">MANILA · UTC+8</span>
+              <div className="flex items-center justify-between text-xs text-[#5E554A]">
+                <span>Verified session via Clerk &amp; Google</span>
+                <span className="font-mono text-xs text-[#7B7266]">Manila · UTC+8</span>
               </div>
             </div>
 
             {/* Sign-in / Sign-up Form Column */}
-            <div className="lg:col-span-6 p-4 sm:p-5 lg:p-6 flex flex-col justify-center space-y-3">
-              <div className="flex lg:hidden items-center justify-between rounded-lg border border-[#C7D7FE] bg-[#EFF4FF]/70 px-3 py-1.5 text-[11px] font-medium text-[#1E40AF]">
-                <span className="inline-flex items-center gap-1.5">
+            <div className="lg:col-span-6 p-5 sm:p-6 flex flex-col justify-center space-y-3">
+              <div className="flex lg:hidden items-center justify-between border-b border-[#E6DFD3] pb-2 text-xs text-[#5E554A]">
+                <span className="inline-flex items-center gap-1.5 font-medium text-[#1F1B16]">
                   <span className="size-1.5 rounded-full bg-[#1D4ED8]" />
                   <span>Workspace Portal</span>
                 </span>
-                <span className="font-mono text-[10px]">GOOGLE · CLERK</span>
+                <span className="font-mono text-xs text-[#7B7266]">Google · Clerk</span>
               </div>
 
-              <div className="space-y-0.5">
-                <h1 className="text-xl sm:text-2xl font-light tracking-tight text-[#141413] text-balance">
+              <div className="space-y-1">
+                <h1 className="text-xl sm:text-2xl font-medium tracking-tight text-[#1F1B16] text-balance">
                   {step !== "credentials"
                     ? step === "reset_password"
                       ? "Set new password"
@@ -548,12 +516,12 @@ export function AuthForm() {
                       ? "Create intern account"
                       : "Sign in to workspace"}
                 </h1>
-                <p className="text-xs sm:text-sm text-[#52524E] text-pretty">
+                <p className="text-xs sm:text-sm text-[#5E554A] text-pretty">
                   {step !== "credentials"
-                    ? notice || "Complete email verification to continue."
+                    ? notice || "Complete email verification to continue"
                     : mode === "signup"
-                      ? "Sign up with Google or email to start tracking weekly reports."
-                      : "Continue with Google or your workspace email."}
+                      ? "Sign up with Google or email to track weekly reports"
+                      : "Continue with Google or your workspace email"}
                 </p>
               </div>
 
@@ -571,7 +539,7 @@ export function AuthForm() {
                     size="lg"
                     disabled={isBusy}
                     onClick={handleGoogleSignIn}
-                    className="w-full min-h-[44px] bg-white hover:bg-[#F8F8F6] border-[#D8D8D0] text-[#141413] font-medium shadow-xs"
+                    className="w-full min-h-[44px] bg-white hover:bg-[#F7F4EE] border-[#D9D2C5] text-[#1F1B16] font-medium"
                   >
                     {busyAction === "google" ? (
                       <>
@@ -587,20 +555,20 @@ export function AuthForm() {
                   </Button>
 
                   <div className="relative flex items-center py-0.5">
-                    <div className="flex-1 border-t border-[#E2E2DC]" />
-                    <span className="px-2.5 text-[10px] font-mono uppercase tracking-wider text-[#52524E]">
+                    <div className="flex-1 border-t border-[#E6DFD3]" />
+                    <span className="px-2.5 text-xs text-[#7B7266]">
                       or continue with email
                     </span>
-                    <div className="flex-1 border-t border-[#E2E2DC]" />
+                    <div className="flex-1 border-t border-[#E6DFD3]" />
                   </div>
 
                   <form onSubmit={handleCredentialsSubmit} className="space-y-2.5">
                     <div className="space-y-1">
-                      <label htmlFor="email" className="block text-xs font-medium text-[#141413]">
+                      <label htmlFor="email" className="block text-xs font-medium text-[#1F1B16]">
                         Email address
                       </label>
                       <div className="relative">
-                        <Mail className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-4 text-[#52524E]" />
+                        <Mail className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-4 stroke-[1.5] text-[#7B7266]" />
                         <Input
                           id="email"
                           type="email"
@@ -610,7 +578,7 @@ export function AuthForm() {
                           value={email}
                           onChange={(e) => setEmail(e.target.value)}
                           placeholder="intern@gmail.com"
-                          className="pl-9 h-10 bg-[#F8F8F6] focus:bg-white"
+                          className="pl-9 h-10 bg-[#F7F4EE] focus:bg-white"
                         />
                       </div>
                     </div>
@@ -618,25 +586,25 @@ export function AuthForm() {
                     {(!useEmailCodeSignIn || mode === "signup") && (
                       <div className="space-y-1">
                         <div className="flex items-center justify-between gap-2">
-                          <label htmlFor="password" className="block text-xs font-medium text-[#141413]">
+                          <label htmlFor="password" className="block text-xs font-medium text-[#1F1B16]">
                             Password
                           </label>
                           {mode === "signin" && (
-                            <div className="flex items-center gap-2.5 text-[11px]">
+                            <div className="flex items-center gap-2.5 text-xs">
                               <button
                                 type="button"
                                 onClick={() => {
                                   setError(null);
                                   setUseEmailCodeSignIn(true);
                                 }}
-                                className="text-[#1D4ED8] hover:underline cursor-pointer"
+                                className="text-[#1E40AF] hover:underline cursor-pointer"
                               >
                                 Use email code
                               </button>
                               <button
                                 type="button"
                                 onClick={handleStartPasswordReset}
-                                className="text-[#52524E] hover:text-[#141413] hover:underline cursor-pointer"
+                                className="text-[#5E554A] hover:text-[#1F1B16] hover:underline cursor-pointer"
                               >
                                 Forgot?
                               </button>
@@ -644,7 +612,7 @@ export function AuthForm() {
                           )}
                         </div>
                         <div className="relative">
-                          <Lock className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-4 text-[#52524E]" />
+                          <Lock className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-4 stroke-[1.5] text-[#7B7266]" />
                           <Input
                             id="password"
                             type={showPassword ? "text" : "password"}
@@ -655,30 +623,30 @@ export function AuthForm() {
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
                             placeholder={mode === "signup" ? "At least 8 characters" : "Enter your password"}
-                            className="pl-9 pr-11 h-10 bg-[#F8F8F6] focus:bg-white"
+                            className="pl-9 pr-11 h-10 bg-[#F7F4EE] focus:bg-white"
                           />
                           <button
                             type="button"
                             onClick={() => setShowPassword((v) => !v)}
                             aria-label={showPassword ? "Hide password" : "Show password"}
-                            className="absolute right-0 top-1/2 -translate-y-1/2 inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg text-[#52524E] hover:text-[#141413] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/45 transition-colors cursor-pointer"
+                            className="absolute right-0 top-1/2 -translate-y-1/2 inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg text-[#7B7266] hover:text-[#1F1B16] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 transition-colors cursor-pointer"
                           >
-                            {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                            {showPassword ? <EyeOff className="size-4 stroke-[1.5]" /> : <Eye className="size-4 stroke-[1.5]" />}
                           </button>
                         </div>
                       </div>
                     )}
 
                     {mode === "signin" && useEmailCodeSignIn && (
-                      <div className="flex items-center justify-between rounded-lg border border-[#E2E2DC] bg-[#F8F8F6] px-3 py-2 text-xs text-[#52524E]">
-                        <span>We&apos;ll email a 6-digit login code.</span>
+                      <div className="flex items-center justify-between rounded-lg border border-[#E6DFD3] bg-[#F7F4EE] px-3 py-2 text-xs text-[#5E554A]">
+                        <span>We&apos;ll email a 6-digit login code</span>
                         <button
                           type="button"
                           onClick={() => {
                             setError(null);
                             setUseEmailCodeSignIn(false);
                           }}
-                          className="font-medium text-[#1D4ED8] hover:underline shrink-0 cursor-pointer"
+                          className="font-medium text-[#1E40AF] hover:underline shrink-0 cursor-pointer"
                         >
                           Use password
                         </button>
@@ -702,25 +670,25 @@ export function AuthForm() {
                                 ? "Send sign-in code"
                                 : "Sign in to workspace"}
                           </span>
-                          <ArrowRight className="size-4" />
+                          <ArrowRight className="size-4 stroke-[1.5]" />
                         </>
                       )}
                     </Button>
                   </form>
 
-                  <div className="flex items-center justify-between gap-2 pt-1 text-xs text-[#52524E]">
+                  <div className="flex items-center justify-between gap-2 pt-1 text-xs text-[#5E554A]">
                     <span>
                       {mode === "signup" ? "Already have an account?" : "New intern?"}{" "}
                       <button
                         type="button"
                         onClick={() => resetToCredentials(mode === "signup" ? "signin" : "signup")}
-                        className="font-medium text-[#1D4ED8] hover:underline cursor-pointer"
+                        className="font-medium text-[#1E40AF] hover:underline cursor-pointer"
                       >
                         {mode === "signup" ? "Sign in" : "Create account"}
                       </button>
                     </span>
-                    <span className="inline-flex items-center gap-1 text-[11px] text-[#52524E] shrink-0">
-                      <AnimatedShieldIcon className="size-3.5 text-[#1D4ED8]" />
+                    <span className="inline-flex items-center gap-1.5 text-xs text-[#7B7266] shrink-0">
+                      <AnimatedShieldIcon className="size-3.5 text-[#7B7266]" />
                       <span className="hidden sm:inline">Clerk Auth</span>
                     </span>
                   </div>
@@ -733,11 +701,11 @@ export function AuthForm() {
                 step === "reset_code") && (
                 <form onSubmit={handleVerifyCodeSubmit} className="space-y-3">
                   <div className="space-y-1">
-                    <label htmlFor="otp-code" className="block text-xs font-medium text-[#141413]">
+                    <label htmlFor="otp-code" className="block text-xs font-medium text-[#1F1B16]">
                       6-digit verification code
                     </label>
                     <div className="relative">
-                      <KeyRound className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-4 text-[#52524E]" />
+                      <KeyRound className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-4 stroke-[1.5] text-[#7B7266]" />
                       <Input
                         id="otp-code"
                         type="text"
@@ -748,7 +716,7 @@ export function AuthForm() {
                         value={code}
                         onChange={(e) => setCode(e.target.value)}
                         placeholder="123456"
-                        className="pl-9 h-10 bg-[#F8F8F6] focus:bg-white font-mono tracking-widest"
+                        className="pl-9 h-10 bg-[#F7F4EE] focus:bg-white font-mono tracking-widest"
                       />
                     </div>
                   </div>
@@ -762,7 +730,7 @@ export function AuthForm() {
                       onClick={() => resetToCredentials()}
                       className="min-h-[44px]"
                     >
-                      <ArrowLeft className="size-4" />
+                      <ArrowLeft className="size-4 stroke-[1.5]" />
                       <span>Back</span>
                     </Button>
                     <Button type="submit" variant="accent" size="lg" disabled={isBusy} className="flex-1 min-h-[44px]">
@@ -774,7 +742,7 @@ export function AuthForm() {
                       ) : (
                         <>
                           <span>Verify &amp; continue</span>
-                          <ArrowRight className="size-4" />
+                          <ArrowRight className="size-4 stroke-[1.5]" />
                         </>
                       )}
                     </Button>
@@ -785,11 +753,11 @@ export function AuthForm() {
               {step === "reset_password" && (
                 <form onSubmit={handleResetPasswordSubmit} className="space-y-3">
                   <div className="space-y-1">
-                    <label htmlFor="new-password" className="block text-xs font-medium text-[#141413]">
+                    <label htmlFor="new-password" className="block text-xs font-medium text-[#1F1B16]">
                       New password
                     </label>
                     <div className="relative">
-                      <Lock className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-4 text-[#52524E]" />
+                      <Lock className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-4 stroke-[1.5] text-[#7B7266]" />
                       <Input
                         id="new-password"
                         type={showPassword ? "text" : "password"}
@@ -800,15 +768,15 @@ export function AuthForm() {
                         value={newPassword}
                         onChange={(e) => setNewPassword(e.target.value)}
                         placeholder="At least 8 characters"
-                        className="pl-9 pr-11 h-10 bg-[#F8F8F6] focus:bg-white"
+                        className="pl-9 pr-11 h-10 bg-[#F7F4EE] focus:bg-white"
                       />
                       <button
                         type="button"
                         onClick={() => setShowPassword((v) => !v)}
                         aria-label={showPassword ? "Hide password" : "Show password"}
-                        className="absolute right-0 top-1/2 -translate-y-1/2 inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg text-[#52524E] hover:text-[#141413] cursor-pointer"
+                        className="absolute right-0 top-1/2 -translate-y-1/2 inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg text-[#7B7266] hover:text-[#1F1B16] cursor-pointer"
                       >
-                        {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                        {showPassword ? <EyeOff className="size-4 stroke-[1.5]" /> : <Eye className="size-4 stroke-[1.5]" />}
                       </button>
                     </div>
                   </div>
@@ -822,7 +790,7 @@ export function AuthForm() {
                       onClick={() => resetToCredentials("signin")}
                       className="min-h-[44px]"
                     >
-                      <ArrowLeft className="size-4" />
+                      <ArrowLeft className="size-4 stroke-[1.5]" />
                       <span>Cancel</span>
                     </Button>
                     <Button type="submit" variant="accent" size="lg" disabled={isBusy} className="flex-1 min-h-[44px]">
@@ -834,7 +802,7 @@ export function AuthForm() {
                       ) : (
                         <>
                           <span>Save &amp; sign in</span>
-                          <ArrowRight className="size-4" />
+                          <ArrowRight className="size-4 stroke-[1.5]" />
                         </>
                       )}
                     </Button>
@@ -846,11 +814,11 @@ export function AuthForm() {
         </BlurFade>
       </main>
 
-      <footer className="relative z-10 mx-auto w-full max-w-4xl border-t border-[#E2E2DC] pt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] sm:text-xs text-[#52524E] shrink-0">
+      <footer className="relative z-10 mx-auto w-full max-w-4xl border-t border-[#E6DFD3] pt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#5E554A] shrink-0">
         <span>
-          Created by <span className="font-medium text-[#141413]">Mike Ryno Santiago</span> — DNX Intern
+          Created by <span className="font-medium text-[#1F1B16]">Mike Ryno Santiago</span> — DNX Intern
         </span>
-        <span className="font-mono text-[10px] sm:text-[11px]">Accomplish AI · 2026</span>
+        <span className="font-mono text-xs text-[#7B7266]">Accomplish AI · 2026</span>
       </footer>
     </div>
   );

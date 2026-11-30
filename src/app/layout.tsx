@@ -6,7 +6,7 @@ import { Toaster } from "@/components/ui/toast";
 import "./globals.css";
 
 const ibmPlexSans = IBM_Plex_Sans({
-  weight: ["300", "400", "500", "600"],
+  weight: ["400", "500", "600"],
   variable: "--font-plex-sans",
   subsets: ["latin"],
 });
@@ -32,13 +32,13 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#F8F8F6",
+  themeColor: "#F7F4EE",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${ibmPlexSans.variable} ${ibmPlexMono.variable} ${oldEnglish.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col bg-[#F8F8F6] text-[#141413]">
+      <body className="min-h-full flex flex-col bg-[#F7F4EE] text-[#1F1B16]">
         <ClerkProvider
           signInUrl="/login"
           signUpUrl="/login"

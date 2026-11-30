@@ -216,15 +216,15 @@ export function InternshipCalendar({
       {/* Calendar Header */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <CalendarDays className="h-4 w-4 text-[#1D4ED8]" />
-          <span className="text-sm font-semibold text-[#141413]">{monthTitle}</span>
+          <CalendarDays className="size-4 stroke-[1.5] text-[#7B7266]" />
+          <span className="text-sm font-medium text-[#1F1B16]">{monthTitle}</span>
         </div>
         <div className="flex items-center gap-1">
           <Button type="button" size="icon" variant="outline" onClick={prevMonth} aria-label="Previous month">
-            <ChevronLeft className="h-4 w-4" />
+            <ChevronLeft className="size-4" />
           </Button>
           <Button type="button" size="icon" variant="outline" onClick={nextMonth} aria-label="Next month">
-            <ChevronRight className="h-4 w-4" />
+            <ChevronRight className="size-4" />
           </Button>
         </div>
       </div>
@@ -239,13 +239,13 @@ export function InternshipCalendar({
                 setEditingHolidays(false);
                 setCustomRangeOpen((v) => !v);
               }}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-medium transition cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
                 customRangeOpen && !editingHolidays
-                  ? "border-[#141413] bg-[#141413] text-white"
-                  : "border-[#D8D8D0] bg-white text-[#3D3D39] hover:bg-[#F1F1EE]"
+                  ? "border-[#1F1B16] bg-[#1F1B16] text-[#F7F4EE]"
+                  : "border-[#D9D2C5] bg-white text-[#5E554A] hover:bg-[#F3EFE7]"
               }`}
             >
-              <CalendarRange className="h-3 w-3" />
+              <CalendarRange className="size-3.5" />
               <span>Custom Dates</span>
             </button>
           )}
@@ -257,13 +257,13 @@ export function InternshipCalendar({
                 setCustomRangeOpen(false);
                 setEditingHolidays((v) => !v);
               }}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-medium transition cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
                 editingHolidays
-                  ? "border-amber-500 bg-amber-100 text-amber-900"
-                  : "border-[#D8D8D0] bg-white text-[#3D3D39] hover:bg-[#F1F1EE]"
+                  ? "border-[#EAD39C] bg-[#FDF7E8] text-[#6B4E16]"
+                  : "border-[#D9D2C5] bg-white text-[#5E554A] hover:bg-[#F3EFE7]"
               }`}
             >
-              <CalendarOff className="h-3 w-3" />
+              <CalendarOff className="size-3.5" />
               <span>{editingHolidays ? "Done Marking Holidays" : "Mark Holiday / Break Weeks"}</span>
             </button>
           )}
@@ -271,20 +271,19 @@ export function InternshipCalendar({
       )}
 
       {editingHolidays && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900">
-          Click any week below to toggle it as a <strong>Holiday / Break</strong> (e.g. December Christmas break).
-          Active Week numbers automatically shift into January!
+        <div className="rounded-xl border border-[#EAD39C] bg-[#FDF7E8] px-3 py-2 text-xs text-[#6B4E16]">
+          Click any week below to mark it as a <strong className="font-medium">Holiday / Break</strong>. Active week numbers adjust automatically.
         </div>
       )}
 
       {customRangeOpen && !editingHolidays && mode === "week" && (
-        <div className="rounded-xl border border-[#E2E2DC] bg-[#F8F8F6] p-2.5 space-y-2">
-          <p className="text-[11px] font-medium text-[#52524E]">
-            Edit exact From &amp; To dates for partial or holiday-adjusted weeks:
+        <div className="rounded-xl border border-[#E6DFD3] bg-[#F7F4EE] p-3 space-y-2">
+          <p className="text-xs font-medium text-[#5E554A]">
+            Select custom From and To dates for partial or holiday-adjusted weeks
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <div>
-              <label className="block text-[10px] font-semibold uppercase text-[#5C5C57] mb-0.5">From Date</label>
+              <label className="block text-xs font-medium text-[#5E554A] mb-1">From date</label>
               <Input
                 type="date"
                 value={customFromIso}
@@ -293,7 +292,7 @@ export function InternshipCalendar({
               />
             </div>
             <div>
-              <label className="block text-[10px] font-semibold uppercase text-[#5C5C57] mb-0.5">To Date</label>
+              <label className="block text-xs font-medium text-[#5E554A] mb-1">To date</label>
               <Input
                 type="date"
                 value={customToIso}
@@ -317,9 +316,9 @@ export function InternshipCalendar({
       )}
 
       {/* Weekday columns */}
-      <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-semibold text-[#5C5C57]">
+      <div className="grid grid-cols-7 gap-1 text-center text-xs font-medium text-[#5E554A]">
         {WEEKDAY_HEADERS.map((h, i) => (
-          <div key={h} className={i >= 5 ? "text-[#A0998E]" : ""}>
+          <div key={h} className={i >= 5 ? "text-[#7B7266]" : ""}>
             {h}
           </div>
         ))}
@@ -355,30 +354,30 @@ export function InternshipCalendar({
                     ? `${weekMeta.label}`
                     : `Mon ${formatShortDate(getMondayOfWeek(d))} – Fri ${formatShortDate(addDays(getMondayOfWeek(d), 4))}`
               }
-              className={`relative flex flex-col items-center justify-center rounded-lg py-1.5 text-xs transition cursor-pointer ${
+              className={`relative flex flex-col items-center justify-center rounded-lg py-1.5 text-xs transition-colors cursor-pointer ${
                 isSelectedDay
-                  ? "bg-[#1D4ED8] text-white font-bold shadow-2xs"
+                  ? "bg-[#1D4ED8] text-white font-medium"
                   : isHolidayWeek && isWorkday
-                    ? "bg-amber-50 text-amber-800 border border-dashed border-amber-300 font-medium"
+                    ? "bg-[#FDF7E8] text-[#6B4E16] border border-dashed border-[#EAD39C] font-medium"
                     : isSelectedWorkweek
-                      ? "bg-[#1D4ED8]/18 text-[#1E3A8A] font-semibold border border-[#1D4ED8]/40"
+                      ? "bg-[#EEF4FF] text-[#1E40AF] font-medium border border-[#C7D7FE]"
                       : isCoveredWorkweek
-                        ? "bg-emerald-50 text-emerald-900 border border-emerald-200/80 font-medium"
+                        ? "bg-[#EEF8F2] text-[#14532D] border border-[#BCE3CA] font-medium"
                         : isWeekend
-                          ? "text-[#A7A196] hover:bg-[#F1F1EE]/70"
+                          ? "text-[#7B7266] hover:bg-[#EFE9DF]/60"
                           : inCurrentMonth
-                            ? "text-[#141413] hover:bg-[#F1F1EE]"
-                            : "text-[#A7A196] hover:bg-[#F1F1EE]/70"
+                            ? "text-[#1F1B16] hover:bg-[#EFE9DF]"
+                            : "text-[#7B7266]/70 hover:bg-[#EFE9DF]/60"
               }`}
             >
-              <span>{d.getDate()}</span>
+              <span className="tabular-nums">{d.getDate()}</span>
               {d.getDay() === 1 && isHolidayWeek ? (
-                <span className="text-[9px] leading-none font-bold text-amber-700">Hol</span>
+                <span className="font-mono text-[10px] leading-none font-medium text-[#6B4E16]">Hol</span>
               ) : d.getDay() === 1 && weekMeta ? (
-                <span className="text-[9px] leading-none font-bold text-[#1E40AF]">W{weekMeta.weekNumber}</span>
+                <span className="font-mono text-[10px] leading-none font-medium text-[#1E40AF]">W{weekMeta.weekNumber}</span>
               ) : null}
               {isToday && !isSelectedDay && (
-                <span className="absolute top-1 right-1 h-1.5 w-1.5 rounded-full bg-[#1D4ED8]" />
+                <span className="absolute top-1 right-1 size-1.5 rounded-full bg-[#1D4ED8]" />
               )}
             </button>
           );
@@ -388,21 +387,21 @@ export function InternshipCalendar({
       {/* Holiday summary chips */}
       {normalizedHolidays.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-          <span className="text-[11px] font-semibold text-amber-900">Holiday / Break Weeks:</span>
+          <span className="text-xs font-medium text-[#6B4E16]">Holiday weeks:</span>
           {normalizedHolidays.map((monIso) => {
             const monD = parseIsoDate(monIso);
             const label = monD ? `${formatShortDate(monD)}–${formatShortDate(addDays(monD, 4))}` : monIso;
             return (
               <span
                 key={monIso}
-                className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-900"
+                className="inline-flex items-center gap-1 rounded-md border border-[#EAD39C] bg-[#FDF7E8] px-2 py-0.5 text-xs font-medium text-[#6B4E16]"
               >
                 <span>{label}</span>
                 {onToggleHolidayWeek && (
                   <button
                     type="button"
                     onClick={() => onToggleHolidayWeek(monIso)}
-                    className="ml-0.5 font-bold hover:text-red-700 cursor-pointer"
+                    className="ml-0.5 font-medium hover:text-[#DC2626] cursor-pointer"
                     aria-label={`Remove holiday week ${label}`}
                   >
                     ×
@@ -416,19 +415,19 @@ export function InternshipCalendar({
 
       {/* Helpful legend + quick week pills */}
       {mode === "anchor" ? (
-        <div className="rounded-xl bg-[#F8F8F6] border border-[#E2E2DC] px-3 py-2 text-xs text-[#52524E]">
+        <div className="rounded-xl bg-[#F7F4EE] border border-[#E6DFD3] px-3 py-2 text-xs text-[#5E554A]">
           {anchorPreview ? (
             <span>
-              <strong>Week 1 (Mon–Fri):</strong> {anchorPreview.fromText} – {anchorPreview.toText}
+              <strong className="font-medium text-[#1F1B16]">Week 1 (Mon–Fri):</strong> {anchorPreview.fromText} – {anchorPreview.toText}
             </span>
           ) : (
-            <span>Click the date your internship began — schedule skips marked holiday weeks cleanly.</span>
+            <span>Click the date your internship began — schedule skips marked holiday weeks cleanly</span>
           )}
         </div>
       ) : (
         internshipWeeks.length > 0 && (
           <div className="space-y-1.5 pt-1">
-            <p className="text-[11px] font-semibold text-[#52524E]">Active Schedule Quick Pick (Holidays Skipped):</p>
+            <p className="text-xs font-medium text-[#5E554A]">Active schedule quick pick (holidays skipped)</p>
             <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
               {internshipWeeks.slice(0, 10).map((wk) => {
                 const active = selectedMondayIso === wk.mondayIso;
@@ -451,12 +450,12 @@ export function InternshipCalendar({
                         weekNumber: wk.weekNumber,
                       });
                     }}
-                    className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-medium transition cursor-pointer ${
+                    className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer tabular-nums ${
                       active
                         ? "bg-[#1D4ED8] text-white border-[#1D4ED8]"
                         : covered
                           ? "bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100/70"
-                          : "bg-white text-[#3D3D39] border-[#D8D8D0] hover:bg-[#F1F1EE]"
+                          : "bg-white text-[#5E554A] border-[#D9D2C5] hover:bg-[#EFE9DF]"
                     }`}
                   >
                     <span>W{wk.weekNumber}:</span>
@@ -469,7 +468,7 @@ export function InternshipCalendar({
             </div>
             <div className="flex flex-wrap items-center gap-2 pt-0.5">
               <Badge variant="success" className="text-[10px]">Green = created</Badge>
-              <Badge variant="accent" className="text-[10px]">Terracotta = selected</Badge>
+              <Badge variant="accent" className="text-[10px]">Cobalt = selected</Badge>
               <Badge variant="warning" className="text-[10px]">Dashed Amber = Holiday/Break</Badge>
             </div>
           </div>

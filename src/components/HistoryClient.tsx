@@ -12,7 +12,6 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
-  Clock,
   CopyPlus,
   Download,
   Eye,
@@ -44,7 +43,6 @@ import {
   type ReportWeekCategory,
 } from "@/lib/internship-calendar";
 import { DAYS, type ReportData } from "@/lib/report-schema";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -508,21 +506,25 @@ export function HistoryClient({
   }
 
   return (
-    <div className="mx-auto max-w-6xl space-y-5 pb-8">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl font-semibold text-[#141413]">My Weekly Reports</h1>
-            <Badge>
-              {reports.length} {maxReports === null ? "saved" : `/ ${maxReports} max`}
-            </Badge>
+    <div className="mx-auto max-w-6xl space-y-6 pb-8">
+      {/* Unified Editorial Page Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="font-mono text-xs text-[#7B7266]">Weekly Reports</span>
+            <span className="font-mono text-xs text-[#7B7266] tabular-nums">
+              · {reports.length} {maxReports === null ? "saved" : `/ ${maxReports} max`}
+            </span>
           </div>
-          <p className="mt-0.5 text-sm text-[#5C5C57]">
-            Open any report to chat with Accomplish AI, edit fields, undo changes, and export to Word.
+          <h1 className="mt-1 text-2xl sm:text-3xl font-medium tracking-tight text-[#1F1B16]">
+            My Weekly Reports
+          </h1>
+          <p className="mt-1 text-sm text-[#5E554A]">
+            Open any sheet to refine entries with Accomplish AI, edit directly, and export to Word
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           {exportTemplate && reports.length > 0 && (
             <Button
               type="button"
@@ -560,62 +562,92 @@ export function HistoryClient({
         </div>
       </div>
 
-      {/* OJT Hours Progress Card */}
-      <Card className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="space-y-1.5 flex-1 min-w-0">
+      {/* Top Workspace Strip: OJT Progress + Schedule / Quick Next Week */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+        <Card className="lg:col-span-7 p-4 sm:p-5 flex flex-col justify-between gap-3">
           <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#141413]">
-              <Target className="h-4 w-4 text-[#1D4ED8]" />
+            <span className="inline-flex items-center gap-2 text-xs font-medium text-[#5E554A]">
+              <Target className="size-4 stroke-[1.5] text-[#7B7266]" />
               <span>OJT Hours Progress</span>
             </span>
-            <span className="text-xs font-mono font-semibold text-[#141413]">
+            <span className="text-xs font-mono font-medium text-[#1F1B16] tabular-nums">
               <NumberTicker value={ojtStats.completed} /> / {targetOjtHours} hrs ({ojtStats.pct}%)
             </span>
           </div>
           <Progress value={ojtStats.pct} className="h-2" />
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#5C5C57]">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#5E554A] tabular-nums">
             <span>
               {ojtStats.remaining === 0
-                ? "Target OJT hours reached!"
+                ? "Target OJT hours reached"
                 : `${ojtStats.remaining} hrs remaining (~${ojtStats.estWeeksLeft} week${ojtStats.estWeeksLeft === 1 ? "" : "s"} left)`}
             </span>
             <Link href="/profile" className="font-medium text-[#1E40AF] hover:underline">
               Adjust target
             </Link>
           </div>
-        </div>
-      </Card>
+        </Card>
 
-      {/* Internship Calendar Schedule Card */}
-      <Card className="overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-2 bg-[#F8F8F6] px-4 py-3 border-b border-[#E2E2DC]">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <CalendarDays className="h-4 w-4 text-[#1D4ED8] shrink-0" />
+        <Card className="lg:col-span-5 p-4 sm:p-5 flex flex-col justify-between gap-3 bg-[#F7F4EE]">
+          <div className="flex items-start justify-between gap-2.5">
             <div className="min-w-0">
-              <p className="text-xs sm:text-sm font-semibold text-[#141413]">
-                Internship Calendar (Mon–Fri Schedule)
-              </p>
-              <p className="text-[11px] text-[#5C5C57] truncate">
+              <div className="flex items-center gap-1.5 text-xs font-medium text-[#5E554A]">
+                <CalendarDays className="size-4 stroke-[1.5] text-[#7B7266] shrink-0" />
+                <span>Internship Calendar (Mon–Fri)</span>
+              </div>
+              <p className="mt-1 text-xs text-[#5E554A] line-clamp-2">
                 {startDate
                   ? nextWeekPreview
-                    ? `Week 1 started ${normalizeDateToLongFormat(startDate)} · Next up: Week ${nextWeekPreview.weekNumber} (${nextWeekPreview.fromText} – ${nextWeekPreview.toText})`
+                    ? `Week 1 started ${normalizeDateToLongFormat(startDate)} · Next up: Week ${nextWeekPreview.weekNumber}`
                     : `Week 1 started ${normalizeDateToLongFormat(startDate)}`
-                  : "Pick the date your internship began so Week 1, Week 2, etc. and hours calculate automatically."}
+                  : "Pick the date your internship began to auto-calculate Week 1, Week 2, and hours"}
               </p>
             </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => setCalendarOpen((v) => !v)}
+              className="shrink-0 bg-white"
+            >
+              {calendarOpen ? <ChevronUp className="size-3.5" /> : <ChevronDown className="size-3.5" />}
+              <span>{calendarOpen ? "Hide" : "Calendar"}</span>
+            </Button>
           </div>
 
-          <Button type="button" size="sm" variant="outline" onClick={() => setCalendarOpen((v) => !v)}>
-            {calendarOpen ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-            <span>{calendarOpen ? "Hide Calendar" : "Show Calendar"}</span>
-          </Button>
-        </div>
+          {nextWeekPreview && (
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#E6DFD3]">
+              <span className="font-mono text-xs text-[#1F1B16] tabular-nums truncate">
+                {nextWeekPreview.fromText} – {nextWeekPreview.toText}
+              </span>
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                disabled={!canCreateReport || isBusy}
+                onClick={() =>
+                  void handleCreateReport({
+                    weekStartDate: nextWeekPreview.fromText,
+                    weekEndDate: nextWeekPreview.toText,
+                    title: `Week ${nextWeekPreview.weekNumber}`,
+                  })
+                }
+                className="bg-white border border-[#D9D2C5]"
+              >
+                <FilePlus2 className="size-3.5 text-[#1D4ED8]" />
+                <span>Create Week {nextWeekPreview.weekNumber}</span>
+              </Button>
+            </div>
+          )}
+        </Card>
+      </div>
 
-        {calendarOpen && (
-          <div className="p-4 grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
-            <div className="md:col-span-5 space-y-3">
+      {/* Expandable Internship Calendar Drawer Card */}
+      {calendarOpen && (
+        <Card className="overflow-hidden">
+          <div className="p-4 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            <div className="lg:col-span-5 space-y-3">
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wide text-[#52524E] mb-1">
+                <label className="block text-xs font-medium text-[#5E554A] mb-1">
                   Week 1 Start Date
                 </label>
                 <div className="flex items-center gap-2">
@@ -627,18 +659,19 @@ export function HistoryClient({
                     className="bg-white"
                   />
                 </div>
-                <p className="mt-1.5 text-xs text-[#5C5C57]">
-                  For example, if you began Monday <strong>November 9</strong>, Week 1 is{" "}
-                  <strong>Nov 9 – Nov 13</strong>, and Week 2 is automatically <strong>Nov 16 – Nov 20</strong>.
+                <p className="mt-1.5 text-xs text-[#5E554A]">
+                  If you began Monday <strong className="font-medium text-[#1F1B16]">November 9</strong>, Week 1 is{" "}
+                  <strong className="font-medium text-[#1F1B16]">Nov 9 – Nov 13</strong> and Week 2 is{" "}
+                  <strong className="font-medium text-[#1F1B16]">Nov 16 – Nov 20</strong>
                 </p>
               </div>
 
               {nextWeekPreview && (
                 <div className="rounded-xl border border-[#C7D7FE] bg-[#EFF4FF] p-3 space-y-2">
-                  <p className="text-xs font-semibold text-[#1E3A8A]">
+                  <p className="text-xs font-medium text-[#1E40AF]">
                     Next Report: Week {nextWeekPreview.weekNumber}
                   </p>
-                  <p className="text-xs text-[#3D3D39]">
+                  <p className="text-xs text-[#1F1B16] tabular-nums">
                     {nextWeekPreview.fromText} – {nextWeekPreview.toText}
                   </p>
                   <Button
@@ -662,7 +695,7 @@ export function HistoryClient({
               )}
             </div>
 
-            <div className={`md:col-span-7 rounded-xl border border-[#E2E2DC] bg-white p-3 ${isBusy ? "pointer-events-none opacity-60" : ""}`}>
+            <div className={`lg:col-span-7 rounded-xl border border-[#E6DFD3] bg-white p-3.5 ${isBusy ? "pointer-events-none opacity-60" : ""}`}>
               <InternshipCalendar
                 mode={startDate ? "week" : "anchor"}
                 startDateIso={startDate}
@@ -687,27 +720,71 @@ export function HistoryClient({
               />
             </div>
           </div>
-        )}
-      </Card>
+        </Card>
+      )}
 
       {reports.length > 0 && (
-        <Card className="p-3.5 space-y-3">
-          {/* Week Category filter pills */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] font-semibold uppercase tracking-wide text-[#52524E] mr-1">
-              Week Category:
+        <Card className="p-3.5 sm:p-4 space-y-3">
+          {/* Top toolbar: Search + Status + Sort */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="relative flex-1 min-w-0 sm:max-w-md">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-[#7B7266]" />
+              <Input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search reports, dates, or notes"
+                className="bg-[#F7F4EE] focus:bg-white pl-10 h-9"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between sm:justify-end gap-1.5">
+              <div className="flex items-center gap-1">
+                {(["all", "ready", "draft"] as const).map((st) => (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => setStatusFilter(st)}
+                    className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium capitalize cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 transition-colors ${
+                      statusFilter === st
+                        ? "border-[#1F1B16] bg-[#1F1B16] text-[#F7F4EE]"
+                        : "border-[#D9D2C5] bg-white text-[#5E554A] hover:bg-[#F3EFE7]"
+                    }`}
+                  >
+                    {st}
+                  </button>
+                ))}
+              </div>
+
+              <select
+                aria-label="Sort reports"
+                value={sortMode}
+                onChange={(e) => setSortMode(e.target.value as SortMode)}
+                className="h-9 sm:h-8 rounded-lg border border-[#D9D2C5] bg-white px-2.5 text-xs font-medium text-[#1F1B16] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 focus:border-[#1D4ED8] cursor-pointer"
+              >
+                <option value="newest">Newest First</option>
+                <option value="oldest">Oldest First</option>
+                <option value="week_asc">By Week Date</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Week filter strip: horizontal scroll on phones, tidy wrap on tablets/desktops */}
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 sm:flex-wrap sm:overflow-visible pt-2.5 border-t border-[#E6DFD3]">
+            <span className="text-xs font-medium text-[#7B7266] mr-0.5 shrink-0">
+              Week:
             </span>
             <button
               type="button"
               onClick={() => setWeekFilter("all")}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 transition ${
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 transition-colors ${
                 weekFilter === "all"
-                  ? "border-[#1D4ED8] bg-[#EFF4FF] text-[#1E3A8A]"
-                  : "border-[#D8D8D0] bg-white text-[#52524E] hover:bg-[#F1F1EE]"
+                  ? "border-[#1D4ED8] bg-[#EEF4FF] text-[#1E40AF]"
+                  : "border-[#D9D2C5] bg-white text-[#5E554A] hover:bg-[#F3EFE7]"
               }`}
             >
-              <span>All Weeks</span>
-              <span className="rounded-md bg-black/5 px-1.5 py-0.5 text-[10px] font-semibold">{reports.length}</span>
+              <span>All weeks</span>
+              <span className="font-mono text-xs text-[#7B7266] tabular-nums">{reports.length}</span>
             </button>
             {weekCategories.map(({ meta, count }) => {
               const active = weekFilter === meta.key;
@@ -717,76 +794,33 @@ export function HistoryClient({
                   type="button"
                   onClick={() => setWeekFilter(active ? "all" : meta.key)}
                   title={`${meta.rangeText} (${count} report${count === 1 ? "" : "s"})`}
-                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 transition ${
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 transition-colors ${
                     active
-                      ? "border-[#1D4ED8] bg-[#EFF4FF] text-[#1E3A8A]"
-                      : "border-[#D8D8D0] bg-white text-[#52524E] hover:bg-[#F1F1EE]"
+                      ? "border-[#1D4ED8] bg-[#EEF4FF] text-[#1E40AF]"
+                      : "border-[#D9D2C5] bg-white text-[#5E554A] hover:bg-[#F3EFE7]"
                   }`}
                 >
-                  <Calendar className="h-3 w-3 text-[#1D4ED8]" />
+                  <Calendar className="size-3.5 text-[#7B7266]" />
                   <span>{meta.label}</span>
                   {meta.mondayIso !== null && (
-                    <span className="rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 px-1 text-[10px] font-semibold">
-                      1/1
-                    </span>
+                    <span className="font-mono text-xs text-[#14532D] tabular-nums">1/1</span>
                   )}
                 </button>
               );
             })}
           </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-[#F1F1EE]">
-            <div className="relative flex-1 min-w-[220px] max-w-md">
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#52524E]" />
-              <Input
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search reports by title, dates, or office..."
-                className="bg-[#F8F8F6] focus:bg-white pl-10 h-9"
-              />
-            </div>
-
-            <div className="flex flex-wrap items-center gap-1.5">
-              {(["all", "ready", "draft"] as const).map((st) => (
-                <button
-                  key={st}
-                  type="button"
-                  onClick={() => setStatusFilter(st)}
-                  className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium capitalize cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 transition ${
-                    statusFilter === st
-                      ? "border-[#141413] bg-[#141413] text-white"
-                      : "border-[#D8D8D0] bg-white text-[#52524E] hover:bg-[#F1F1EE]"
-                  }`}
-                >
-                  {st}
-                </button>
-              ))}
-
-              <select
-                aria-label="Sort reports"
-                value={sortMode}
-                onChange={(e) => setSortMode(e.target.value as SortMode)}
-                className="h-9 sm:h-8 rounded-lg border border-[#D8D8D0] bg-white px-2.5 text-xs font-medium text-[#141413] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 focus:border-[#1D4ED8] cursor-pointer"
-              >
-                <option value="newest">Newest First</option>
-                <option value="oldest">Oldest First</option>
-                <option value="week_asc">By Week Date</option>
-              </select>
-            </div>
-          </div>
         </Card>
       )}
 
       {reports.length === 0 ? (
-        <Card className="border-dashed border-[#D8D8D0] p-10 text-center space-y-3">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#EFF4FF] text-[#1D4ED8]">
-            <FileText className="h-6 w-6" />
+        <Card className="border-dashed border-[#D9D2C5] p-10 text-center space-y-3">
+          <div className="mx-auto flex size-12 items-center justify-center rounded-xl bg-[#EFE9DF] text-[#5E554A]">
+            <FileText className="size-6 stroke-[1.5]" />
           </div>
           <div>
-            <p className="text-sm font-semibold text-[#141413]">No reports created yet</p>
-            <p className="mt-1 text-xs text-[#5C5C57]">
-              Create your first Weekly Accomplishment Report to start chatting with the AI assistant inside that report.
+            <p className="text-sm font-medium text-[#1F1B16]">No reports created yet</p>
+            <p className="mt-1 text-xs text-[#5E554A]">
+              Create your first Weekly Accomplishment Report to draft tasks with AI and export to Word
             </p>
           </div>
           <div>
@@ -796,14 +830,14 @@ export function HistoryClient({
               disabled={!canCreateReport || isBusy}
               onClick={() => void handleCreateReport()}
             >
-              {isCreatingReport ? <Loader2 className="h-4 w-4 animate-spin" /> : <FilePlus2 className="h-4 w-4" />}
-              <span>{isCreatingReport ? "Creating..." : "Create First Report"}</span>
+              {isCreatingReport ? <Loader2 className="size-4 animate-spin" /> : <FilePlus2 className="size-4" />}
+              <span>{isCreatingReport ? "Creating…" : "Create First Report"}</span>
             </Button>
           </div>
         </Card>
       ) : visibleReports.length === 0 ? (
-        <Card className="border-dashed border-[#D8D8D0] p-8 text-center">
-          <p className="text-sm font-medium text-[#141413]">No matching reports found</p>
+        <Card className="border-dashed border-[#D9D2C5] p-8 text-center">
+          <p className="text-sm font-medium text-[#1F1B16]">No matching reports found</p>
         </Card>
       ) : (
         <div
@@ -812,20 +846,22 @@ export function HistoryClient({
         >
           {groupedVisibleReports.map((group) => (
             <section key={group.meta.key} className="space-y-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E2DC] pb-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E6DFD3] pb-1.5">
                 <div className="flex items-center gap-2">
-                  <CalendarDays className="h-4 w-4 text-[#1D4ED8]" />
-                  <h2 className="text-xs font-semibold uppercase tracking-wide text-[#3D3D39]">
+                  <CalendarDays className="size-4 stroke-[1.5] text-[#7B7266]" />
+                  <h2 className="text-xs font-medium text-[#1F1B16]">
                     {group.meta.label}
                   </h2>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="text-[11px] text-[#5C5C57] hidden sm:inline">{group.meta.rangeText}</span>
-                  <Badge variant={group.meta.mondayIso ? "success" : "warning"} className="text-[10px]">
+                  <span className="font-mono text-xs text-[#7B7266] hidden sm:inline tabular-nums">{group.meta.rangeText}</span>
+                  <span
+                    className={`font-mono text-xs tabular-nums ${group.meta.mondayIso ? "text-[#14532D]" : "text-[#6B4E16]"}`}
+                  >
                     {group.meta.mondayIso
-                      ? `${group.items.length}/1 Report this week`
-                      : `${group.items.length} Unscheduled`}
-                  </Badge>
+                      ? `${group.items.length}/1 week`
+                      : `${group.items.length} unscheduled`}
+                  </span>
                 </div>
               </div>
 
@@ -864,9 +900,10 @@ export function HistoryClient({
                   return (
                     <Card
                       key={report.id}
-                      className="p-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 hover:border-[#D9CFC0] transition-colors"
+                      className="p-4 sm:p-4.5 space-y-3 hover:border-[#D9CFC0] transition-colors"
                     >
-                      <div className="min-w-0 space-y-1 flex-1">
+                      {/* Top Header & Metadata */}
+                      <div className="min-w-0 space-y-1.5">
                         {isRenaming ? (
                           <form
                             onSubmit={(e) => {
@@ -905,137 +942,148 @@ export function HistoryClient({
                             </Button>
                           </form>
                         ) : (
-                          <div className="flex flex-wrap items-center gap-2">
-                            <FileText className="h-4 w-4 text-[#1D4ED8] shrink-0" />
-                            <Link
-                              href={`/reports/${report.id}`}
-                              className="text-sm font-semibold text-[#141413] hover:text-[#1E40AF] transition-colors"
-                            >
-                              {displayTitle}
-                            </Link>
-                            {wkNum !== null && <Badge variant="accent">Week {wkNum}</Badge>}
-                            <Badge variant={ready ? "success" : "warning"}>{ready ? "Ready" : "Draft"}</Badge>
-                            <button
-                              type="button"
-                              onClick={() => startRename(report)}
-                              className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-[#5C5C57] hover:bg-[#F1F1EE] hover:text-[#141413] transition cursor-pointer"
-                              title="Rename report"
-                            >
-                              <Pencil className="h-3 w-3" />
-                              <span>Rename</span>
-                            </button>
-                            {d.office && <Badge>{d.office}</Badge>}
-                            {d.hours_this_week && (
-                              <Badge variant="outline">
-                                <Clock className="h-3 w-3" />
-                                {d.hours_this_week} hrs{d.total_hours_worked ? ` (Total: ${d.total_hours_worked})` : ""}
-                              </Badge>
-                            )}
+                          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span
+                                className={`size-1.5 rounded-full shrink-0 ${ready ? "bg-[#16A34A]" : "bg-[#1D4ED8]"}`}
+                              />
+                              <Link
+                                href={`/reports/${report.id}`}
+                                className="text-sm sm:text-base font-medium text-[#1F1B16] hover:text-[#1E40AF] transition-colors truncate"
+                              >
+                                {displayTitle}
+                              </Link>
+                              <button
+                                type="button"
+                                onClick={() => startRename(report)}
+                                className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-[#7B7266] hover:bg-[#EFE9DF] hover:text-[#1F1B16] transition-colors cursor-pointer"
+                                title="Rename report"
+                              >
+                                <Pencil className="size-3" />
+                                <span className="sr-only sm:not-sr-only">Rename</span>
+                              </button>
+                            </div>
+
+                            <span className="font-mono text-xs text-[#7B7266] tabular-nums pl-3.5 sm:pl-0 shrink-0">
+                              {wkNum !== null ? `Week ${wkNum} · ` : ""}
+                              {ready ? "Ready" : "Draft"}
+                              {d.office ? ` · ${d.office}` : ""}
+                              {d.hours_this_week
+                                ? ` · ${d.hours_this_week} hrs${d.total_hours_worked ? ` (${d.total_hours_worked} total)` : ""}`
+                                : ""}
+                            </span>
                           </div>
                         )}
 
-                        <p className="inline-flex items-center gap-1 text-xs text-[#5C5C57]">
-                          <Calendar className="h-3 w-3" />
-                          Created {created}
-                          {d.intern_name_last_first ? ` · ${d.intern_name_last_first}` : ""}
-                          {[d.date_from, d.date_to].filter(Boolean).length > 0
-                            ? ` · ${[d.date_from, d.date_to].filter(Boolean).join(" – ")}`
-                            : ""}
+                        <p className="inline-flex flex-wrap items-center gap-1.5 text-xs text-[#5E554A] pl-3.5">
+                          <Calendar className="size-3.5 text-[#7B7266] shrink-0" />
+                          <span>Created {created}</span>
+                          {d.intern_name_last_first ? <span>· {d.intern_name_last_first}</span> : null}
+                          {[d.date_from, d.date_to].filter(Boolean).length > 0 ? (
+                            <span>· {[d.date_from, d.date_to].filter(Boolean).join(" – ")}</span>
+                          ) : null}
                         </p>
                         {report.raw_notes && (
-                          <p className="text-xs text-[#52524E] line-clamp-2 pt-0.5">{report.raw_notes}</p>
+                          <p className="text-xs text-[#5E554A] line-clamp-2 pl-3.5">{report.raw_notes}</p>
                         )}
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                        {exportTemplate && (
-                          <>
+                      {/* Responsive Two-Group Action Bar */}
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-[#E6DFD3]">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Link
+                            href={`/reports/${report.id}`}
+                            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#1F1B16] px-3 text-xs font-medium text-[#F7F4EE] hover:bg-[#352F27] active:scale-[0.98] transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                          >
+                            <OpenLinkContent />
+                          </Link>
+
+                          {exportTemplate && (
+                            <>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                disabled={isBusy}
+                                onClick={() => setPreviewReport(report)}
+                                title="Preview 1-page Word document without leaving My Reports"
+                              >
+                                <Eye className="h-3.5 w-3.5 text-[#1D4ED8]" />
+                                <span>Preview</span>
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                disabled={isBusy}
+                                onClick={() => void handleQuickDownload(report, displayTitle)}
+                                title="Download filled .docx file directly"
+                              >
+                                {downloadingId === report.id ? (
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                ) : (
+                                  <Download className="h-3.5 w-3.5 text-[#5E554A]" />
+                                )}
+                                <span>{downloadingId === report.id ? "Saving..." : "Download"}</span>
+                              </Button>
+                            </>
+                          )}
+
+                          {nextExisting ? (
+                            <Link
+                              href={`/reports/${nextExisting.id}`}
+                              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#D9D2C5] bg-white px-3 text-xs font-medium text-[#5E554A] hover:bg-[#EFE9DF] active:scale-[0.98] transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                              title="Only 1 report per week — open the existing next week's report"
+                            >
+                              <ExternalLink className="h-3.5 w-3.5 text-[#7B7266]" />
+                              <span>{nextWkNum ? `Open Week ${nextWkNum}` : "Next Week Exists"}</span>
+                            </Link>
+                          ) : (
                             <Button
                               type="button"
                               size="sm"
-                              variant="outline"
-                              disabled={isBusy}
-                              onClick={() => setPreviewReport(report)}
-                              title="Preview 1-page Word document without leaving My Reports"
+                              variant="secondary"
+                              disabled={!canCreateReport || isBusy}
+                              onClick={() =>
+                                void handleCreateReport({
+                                  duplicateFromId: report.id,
+                                  ...(nextRange
+                                    ? {
+                                        weekStartDate: nextRange.fromText,
+                                        weekEndDate: nextRange.toText,
+                                        title: nextWkNum ? `Week ${nextWkNum}` : undefined,
+                                      }
+                                    : {}),
+                                })
+                              }
+                              title="Create next week's report keeping your name and office defaults"
                             >
-                              <Eye className="h-3.5 w-3.5 text-[#1D4ED8]" />
-                              <span>Preview</span>
-                            </Button>
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              disabled={isBusy}
-                              onClick={() => void handleQuickDownload(report, displayTitle)}
-                              title="Download filled .docx file directly"
-                            >
-                              {downloadingId === report.id ? (
+                              {duplicatingId === report.id ? (
                                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
                               ) : (
-                                <Download className="h-3.5 w-3.5 text-[#52524E]" />
+                                <CopyPlus className="h-3.5 w-3.5 text-[#1D4ED8]" />
                               )}
-                              <span>{downloadingId === report.id ? "Saving..." : "Download"}</span>
+                              <span>
+                                {duplicatingId === report.id
+                                  ? "Creating..."
+                                  : nextWkNum
+                                    ? `Create Week ${nextWkNum}`
+                                    : "Next Week"}
+                              </span>
                             </Button>
-                          </>
-                        )}
-                        <Link
-                          href={`/reports/${report.id}`}
-                          className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#141413] px-3 text-xs font-medium text-white hover:bg-[#2A2A27] transition"
-                        >
-                          <OpenLinkContent />
-                        </Link>
-                        {nextExisting ? (
-                          <Link
-                            href={`/reports/${nextExisting.id}`}
-                            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#D8D8D0] bg-white px-3 text-xs font-medium text-[#3D3D39] hover:bg-[#F1F1EE] transition"
-                            title="Only 1 report per week — open the existing next week's report"
-                          >
-                            <ExternalLink className="h-3.5 w-3.5 text-[#5C5C57]" />
-                            <span>{nextWkNum ? `Open Week ${nextWkNum}` : "Next Week Exists"}</span>
-                          </Link>
-                        ) : (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="secondary"
-                            disabled={!canCreateReport || isBusy}
-                            onClick={() =>
-                              void handleCreateReport({
-                                duplicateFromId: report.id,
-                                ...(nextRange
-                                  ? {
-                                      weekStartDate: nextRange.fromText,
-                                      weekEndDate: nextRange.toText,
-                                      title: nextWkNum ? `Week ${nextWkNum}` : undefined,
-                                    }
-                                  : {}),
-                              })
-                            }
-                            title="Create next week's report keeping your name and office defaults"
-                          >
-                            {duplicatingId === report.id ? (
-                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            ) : (
-                              <CopyPlus className="h-3.5 w-3.5 text-[#1D4ED8]" />
-                            )}
-                            <span>
-                              {duplicatingId === report.id
-                                ? "Creating..."
-                                : nextWkNum
-                                  ? `Create Week ${nextWkNum}`
-                                  : "Next Week"}
-                            </span>
-                          </Button>
-                        )}
+                          )}
+                        </div>
+
                         <Button
                           type="button"
                           size="sm"
                           variant="destructive"
                           onClick={() => setConfirmDelete({ id: report.id, title: displayTitle })}
                           disabled={isBusy}
+                          className="ml-auto"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
-                          <span>{deletingId === report.id ? "Deleting..." : "Delete"}</span>
+                          <span className="hidden sm:inline">{deletingId === report.id ? "Deleting..." : "Delete"}</span>
                         </Button>
                       </div>
                     </Card>
@@ -1082,7 +1130,7 @@ export function HistoryClient({
                   <DialogTitle>Delete Weekly Report?</DialogTitle>
                   <DialogDescription>
                     This permanently deletes{" "}
-                    <strong className="text-[#141413]">{confirmDelete?.title}</strong> and its AI conversation.
+                    <strong className="font-medium text-[#1F1B16]">{confirmDelete?.title}</strong> and its AI conversation
                   </DialogDescription>
                 </div>
               </div>

@@ -408,8 +408,8 @@ async function exportExcel(spec: ChatFileSpec): Promise<void> {
       value: h,
       fontWeight: "bold",
       backgroundColor: "#EFF4FF",
-      color: "#141413",
-      borderColor: "#D8D8D0",
+      color: "#1F1B16",
+      borderColor: "#D9D2C5",
     }));
 
     const dataRows: BrowserRow[] = tbl.rows.map((row) =>

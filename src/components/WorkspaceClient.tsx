@@ -24,7 +24,6 @@ import type { QuotaStatus } from "@/lib/admin";
 import { AccomplishCheckIcon } from "@/components/icons/AccomplishIcons";
 import { AnimatedCheckIcon } from "@/components/icons/AnimatedIcons";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -79,13 +78,13 @@ function seedReportData(
 
 function buildWelcomeMessage(profile: WorkspaceClientProps["profile"]): ChatTurn {
   const intro = profile.name_first_last
-    ? `Hi **${profile.name_first_last}**! Your profile defaults (**${profile.office || "DNX"}**) are ready.`
-    : `Hi! Tell me what you accomplished this week *(English or Tagalog)* and I'll automatically update this report.`;
+    ? `${profile.name_first_last} · Profile defaults (${profile.office || "DNX"}) ready.`
+    : `Share what you accomplished this week (English or Tagalog) and I will structure and fill this report.`;
 
   return {
     id: "welcome",
     role: "assistant",
-    content: `${intro}\n\nShare only what you have — I'll record your accomplished tasks into the preview and you can refine or undo anytime.`,
+    content: `${intro}\n\nShare only what you have — each entry updates the live preview and can be refined or undone anytime.`,
   };
 }
 
@@ -357,7 +356,7 @@ export function WorkspaceClient({
         id: "cleared-chat",
         role: "assistant",
         content:
-          "Conversation cleared. **All filled fields in your report document were kept intact.** Send more updates anytime!",
+          "Conversation cleared. **All filled fields in your report document were kept intact.** Send more updates anytime.",
       },
     ];
     setMessages(freshMsgs);
@@ -458,11 +457,11 @@ export function WorkspaceClient({
   if (!review) {
     return (
       <div className="mx-auto max-w-3xl space-y-4">
-        <div className="rounded-2xl border border-[#1D4ED8]/30 bg-[#EFF4FF] p-4 text-sm text-[#141413]">
-          <p className="font-semibold">Template Setup</p>
-          <p className="mt-1 text-xs sm:text-sm text-[#52524E]">
-            Click <strong>Auto-Scan 2026 Template</strong> to initialize your personal{" "}
-            <code className="font-mono text-xs">2026-Weekly-Accomplishment-Report.docx</code>.
+        <div className="rounded-2xl border border-[#1D4ED8]/25 bg-[#EFF4FF] p-4 text-sm text-[#1F1B16]">
+          <p className="font-medium">Template Setup</p>
+          <p className="mt-1 text-xs sm:text-sm text-[#5E554A]">
+            Click <strong className="font-medium text-[#1F1B16]">Auto-Scan 2026 Template</strong> to initialize your personal{" "}
+            <code className="font-mono text-xs">2026-Weekly-Accomplishment-Report.docx</code>
           </p>
         </div>
         <TemplateScannerCard initialReview={null} onConfirmed={(confirmed) => setReview(confirmed)} />
@@ -478,11 +477,11 @@ export function WorkspaceClient({
   return (
     <div className="space-y-4 pb-8">
       {/* Top report bar showing exact report being edited + Undo / Cancel / Save */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[#E2E2DC] bg-white px-3.5 sm:px-4 py-2.5 shadow-xs">
-        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 rounded-2xl border border-[#E6DFD3] bg-white px-3.5 sm:px-4 py-2.5">
+        <div className="flex items-center gap-2 min-w-0 flex-1">
           <Link
             href="/"
-            className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#D8D8D0] bg-[#F8F8F6] px-2.5 text-xs font-medium text-[#3D3D39] hover:bg-[#F1F1EE] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/45 transition shrink-0"
+            className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#D9D2C5] bg-[#F7F4EE] px-2.5 text-xs font-medium text-[#5E554A] hover:bg-[#EFE9DF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/45 active:scale-[0.98] transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] shrink-0"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">Reports</span>
@@ -497,16 +496,20 @@ export function WorkspaceClient({
               onChange={(e) => handleTitleChange(e.target.value)}
               placeholder={fallbackTitle}
               aria-label="Report title"
-              className="w-full max-w-md bg-transparent text-base sm:text-sm font-semibold text-[#141413] placeholder:text-[#5C5C57] border-b border-transparent focus:border-[#1D4ED8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/25 rounded-xs py-0.5 transition"
+              className="w-full max-w-md bg-transparent text-base sm:text-sm font-medium text-[#1F1B16] placeholder:text-[#7B7266] border-b border-transparent focus:border-[#1D4ED8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/25 rounded-xs py-0.5 transition-colors duration-150"
             />
           </div>
 
-          <Badge variant={hasChanges ? "warning" : "success"} className="hidden sm:inline-flex shrink-0">
-            {hasChanges ? "Unsaved edits" : "Synced"}
-          </Badge>
+          <span className="inline-flex items-center gap-1.5 text-xs text-[#5E554A] shrink-0 whitespace-nowrap">
+            <span
+              className={`size-1.5 rounded-full ${hasChanges ? "bg-amber-600" : "bg-emerald-600"}`}
+              aria-hidden="true"
+            />
+            <span className="hidden xs:inline">{hasChanges ? "Unsaved edits" : "Synced"}</span>
+          </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+        <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
           <Button
             type="button"
             size="sm"
@@ -516,7 +519,7 @@ export function WorkspaceClient({
             title="Paste a whole week of raw notes and fill the report in 1 prompt"
           >
             <ClipboardPaste className="h-3.5 w-3.5 text-[#1D4ED8]" />
-            <span className="hidden sm:inline">Paste Notes</span>
+            <span>Paste Notes</span>
           </Button>
           {undoStack.length > 0 && (
             <Button type="button" size="sm" variant="outline" onClick={handleUndo} disabled={workspaceBusy}>
@@ -542,8 +545,8 @@ export function WorkspaceClient({
           <span className="inline-flex items-center gap-2 text-xs sm:text-sm">
             <AccomplishCheckIcon className="h-4 w-4 text-[#1E40AF] shrink-0" />
             <span>
-              Auto-detected <strong>{review.fields.length} fields</strong> from{" "}
-              <code className="font-mono text-xs">{review.template.name}</code> — original design preserved.
+              Auto-detected <strong className="font-medium">{review.fields.length} fields</strong> from{" "}
+              <code className="font-mono text-xs">{review.template.name}</code> — original design preserved
             </span>
           </span>
           <div className="flex items-center gap-3 shrink-0">
@@ -560,41 +563,41 @@ export function WorkspaceClient({
       {profileMissingName && (
         <Alert variant="warning" className="flex-wrap items-center justify-between gap-2 rounded-2xl px-4 py-2.5">
           <AlertDescription className="text-xs sm:text-sm text-amber-900 opacity-100">
-            Tip: Set your default intern name &amp; verifier in Profile so new reports pre-fill automatically.
+            Set your default intern name and verifier in Profile so new reports pre-fill automatically
           </AlertDescription>
-          <Link href="/profile" className="text-xs sm:text-sm font-semibold underline underline-offset-4 text-amber-950">
+          <Link href="/profile" className="text-xs sm:text-sm font-medium underline underline-offset-4 text-amber-950">
             Open Profile
           </Link>
         </Alert>
       )}
 
-      {/* Mobile & tablet tab bar — Live Preview is front and center alongside Chat & Edit */}
+      {/* Mobile, tablet & compact laptop tab bar — full-width panes below xl (1280px) */}
       <Tabs
         value={tab}
         onValueChange={(value) => setTab(value as WorkspaceTab)}
-        className="lg:hidden sticky top-[53px] z-20"
+        className="xl:hidden sticky top-[53px] md:top-16 z-20"
       >
-        <TabsList className="grid w-full grid-cols-3 gap-1 rounded-2xl bg-white/95 backdrop-blur p-1 shadow-xs h-auto">
-          <TabsTrigger value="preview" className="min-h-[40px] rounded-xl py-2 font-semibold">
+        <TabsList className="grid w-full grid-cols-3 gap-1 rounded-xl bg-white/95 backdrop-blur p-1 h-auto">
+          <TabsTrigger value="preview" className="min-h-[40px] rounded-lg py-2 font-medium">
             <Eye className="h-3.5 w-3.5" />
             <span>Document</span>
           </TabsTrigger>
-          <TabsTrigger value="chat" className="min-h-[40px] rounded-xl py-2 font-semibold">
+          <TabsTrigger value="chat" className="min-h-[40px] rounded-lg py-2 font-medium">
             <MessageSquareText className="h-3.5 w-3.5" />
             <span>AI Chat</span>
           </TabsTrigger>
-          <TabsTrigger value="edit" className="min-h-[40px] rounded-xl py-2 font-semibold">
+          <TabsTrigger value="edit" className="min-h-[40px] rounded-lg py-2 font-medium">
             <Edit3 className="h-3.5 w-3.5" />
             <span>Edit Fields</span>
           </TabsTrigger>
         </TabsList>
       </Tabs>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Main Focus Column: Live 1-Page DOCX Preview (first on desktop left/center or right? Let's place prominent lg:col-span-7 on the left/main area OR responsive order-1 / lg:order-2!) */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+        {/* Main Focus Column: Live 1-Page DOCX Preview */}
         <div
-          className={`${tab === "preview" ? "block" : "hidden lg:block"
-            } lg:col-span-7 lg:order-2 lg:sticky lg:top-[4.25rem]`}
+          className={`${tab === "preview" ? "block" : "hidden xl:block"
+            } xl:col-span-7 xl:order-2 xl:sticky xl:top-[4.5rem]`}
         >
           <DocxPreviewPanel
             templateId={review.template.id}
@@ -606,18 +609,18 @@ export function WorkspaceClient({
         </div>
 
         {/* Interactive Chat + Manual Edit Column */}
-        <div className="lg:col-span-5 lg:order-1 space-y-3.5">
+        <div className="xl:col-span-5 xl:order-1 space-y-3.5">
           <Tabs
             value={desktopLeftMode}
             onValueChange={(value) => setDesktopLeftMode(value as "chat" | "edit")}
-            className="hidden lg:block"
+            className="hidden xl:block"
           >
-            <TabsList className="grid w-full grid-cols-2 rounded-2xl bg-white p-1 shadow-2xs h-auto">
-              <TabsTrigger value="chat" className="gap-2 rounded-xl py-2 font-semibold">
+            <TabsList className="grid w-full grid-cols-2 rounded-xl bg-white p-1 h-auto">
+              <TabsTrigger value="chat" className="gap-2 rounded-lg py-2 font-medium">
                 <MessageSquareText className="h-3.5 w-3.5" />
                 <span>AI Assistant</span>
               </TabsTrigger>
-              <TabsTrigger value="edit" className="gap-2 rounded-xl py-2 font-semibold">
+              <TabsTrigger value="edit" className="gap-2 rounded-lg py-2 font-medium">
                 <Edit3 className="h-3.5 w-3.5" />
                 <span>Manual Edit</span>
               </TabsTrigger>
@@ -625,7 +628,7 @@ export function WorkspaceClient({
           </Tabs>
 
           <div
-            className={`${tab === "chat" ? "block" : "hidden"} ${desktopLeftMode === "chat" ? "lg:block" : "lg:hidden"
+            className={`${tab === "chat" ? "block" : "hidden"} ${desktopLeftMode === "chat" ? "xl:block" : "xl:hidden"
               }`}
           >
             <ReportChat
@@ -645,7 +648,7 @@ export function WorkspaceClient({
           </div>
 
           <div
-            className={`${tab === "edit" ? "block" : "hidden"} ${desktopLeftMode === "edit" ? "lg:block" : "lg:hidden"
+            className={`${tab === "edit" ? "block" : "hidden"} ${desktopLeftMode === "edit" ? "xl:block" : "xl:hidden"
               }`}
           >
             <ReportEditor

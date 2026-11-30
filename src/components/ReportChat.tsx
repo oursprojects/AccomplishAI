@@ -15,7 +15,6 @@ import { parseJsonResponse } from "@/lib/client-json";
 import { DAYS, type ReportData, type ReportKey } from "@/lib/report-schema";
 import { ReportPenIcon } from "@/components/icons/AccomplishIcons";
 import { AnimatedCheckIcon, AnimatedSendIcon } from "@/components/icons/AnimatedIcons";
-import { AnimatedShinyText } from "@/components/magicui/animated-shiny-text";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -263,36 +262,35 @@ export function ReportChat({
   return (
     <Card className="overflow-hidden flex flex-col">
       {/* Header */}
-      <div className="border-b border-[#E2E2DC] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 bg-[#F1F1EE]">
+      <div className="border-b border-[#E6DFD3] px-4 py-3 flex flex-wrap items-center justify-between gap-2 bg-[#EFE9DF]">
         <div className="flex items-center gap-2.5 min-w-0">
-          <span className="flex size-8 items-center justify-center rounded-lg bg-[#1D4ED8] text-white shrink-0">
+          <span className="flex size-8 items-center justify-center rounded-lg border border-[#E6DFD3] bg-white text-[#1F1B16] shrink-0">
             <ReportPenIcon className="size-4" />
           </span>
           <div className="min-w-0">
-            <h2 className="text-sm font-medium text-[#141413] leading-tight">Report Assistant</h2>
-            <p className="text-[11px] text-[#141413]/60 truncate">
+            <h2 className="text-sm font-medium text-[#1F1B16] leading-tight">Report Assistant</h2>
+            <p className="text-xs text-[#5E554A] truncate">
               {missing.length === 0
-                ? "Main sections complete — ask anytime for tweaks or polish"
-                : "Share rough notes in English or Tagalog to build your preview"}
+                ? "Main sections complete — ask anytime for refinements"
+                : "Share notes in English or Tagalog to build your weekly preview"}
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Badge
-            variant="outline"
-            title="AI reads & updates your Supabase database via AccomplishAI's built-in MCP server (/api/mcp)"
-            className="gap-1 text-[10px]"
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            title="AI reads & updates your database via AccomplishAI MCP (/api/mcp)"
+            className="inline-flex items-center gap-1 font-mono text-xs text-[#7B7266]"
           >
-            <Database className="size-3 text-[#1D4ED8]" />
-            <span>MCP · Supabase</span>
-          </Badge>
-          <Badge
-            variant="outline"
-            title="Unlimited conversation history with automatic sliding context window."
+            <Database className="size-3.5" />
+            <span>MCP</span>
+          </span>
+          <span
+            title="Full conversation history with automatic sliding context window"
+            className="font-mono text-xs text-[#7B7266] tabular-nums"
           >
-            {contextCount} msg{contextCount === 1 ? "" : "s"} · ∞
-          </Badge>
+            {contextCount} msg{contextCount === 1 ? "" : "s"}
+          </span>
 
           {canUndo && (
             <Button
@@ -303,7 +301,7 @@ export function ReportChat({
               disabled={sending}
               title="Undo last change made to the report"
             >
-              <Undo2 className="size-3 text-[#1D4ED8]" />
+              <Undo2 className="size-3.5 text-[#5E554A]" />
               <span>Undo</span>
             </Button>
           )}
@@ -317,7 +315,7 @@ export function ReportChat({
               disabled={sending}
               title="Clear chat messages only — keeps your filled .docx document intact"
             >
-              <Eraser className="size-3 text-[#1D4ED8]" />
+              <Eraser className="size-3.5 text-[#5E554A]" />
               <span>Clear Chat</span>
             </Button>
           )}
@@ -330,15 +328,15 @@ export function ReportChat({
         role="log"
         aria-live="polite"
         aria-label="Accomplish AI conversation"
-        className="flex-1 min-h-[260px] max-h-[54dvh] overflow-y-auto px-3.5 sm:px-4 py-3.5 space-y-3 bg-[#F8F8F6]"
+        className="flex-1 h-[54dvh] min-h-[280px] sm:h-[58dvh] xl:h-[calc(100dvh-19.5rem)] xl:max-h-[660px] overflow-y-auto px-4 py-3.5 space-y-3 bg-[#F7F4EE]"
       >
         {messages.map((m) => (
           <div key={m.id} className={`flex flex-col ${m.role === "user" ? "items-end" : "items-start"}`}>
             <div
               className={`max-w-[92%] rounded-xl px-3.5 py-2.5 text-sm leading-relaxed ${
                 m.role === "user"
-                  ? "bg-[#141413] text-white rounded-br-xs whitespace-pre-wrap"
-                  : "bg-white border border-[#E2E2DC] text-[#141413] rounded-bl-xs"
+                  ? "bg-[#1F1B16] text-[#F7F4EE] rounded-br-xs whitespace-pre-wrap"
+                  : "bg-white border border-[#E6DFD3] text-[#1F1B16] rounded-bl-xs"
               }`}
             >
               {m.role === "assistant" ? <ChatMarkdown content={m.content} /> : m.content}
@@ -352,24 +350,23 @@ export function ReportChat({
                   </Badge>
                 ))}
                 {m.mcpToolsUsed?.map((toolName) => (
-                  <Badge
+                  <span
                     key={toolName}
-                    variant="outline"
-                    className="font-mono text-[10px] gap-1"
-                    title="Executed over AccomplishAI's Supabase-backed MCP server"
+                    className="inline-flex items-center gap-1 rounded-md border border-[#E6DFD3] bg-white px-2 py-0.5 font-mono text-xs text-[#5E554A]"
+                    title="Executed over AccomplishAI's MCP server"
                   >
-                    <Database className="size-2.5 text-[#1D4ED8]" />
-                    <span>{`MCP: ${toolName}`}</span>
-                  </Badge>
+                    <Database className="size-3 text-[#7B7266]" />
+                    <span>{toolName}</span>
+                  </span>
                 ))}
                 {m.id !== "welcome" && m.id !== "welcome-existing" && m.id !== "cleared-chat" && (
                   <button
                     type="button"
                     onClick={() => void handleCopyReply(m.id, m.content)}
-                    className="inline-flex items-center gap-1 rounded-md border border-[#D8D8D0] bg-white px-2 py-0.5 text-[11px] font-medium text-[#141413]/70 hover:bg-[#F1F1EE] cursor-pointer"
+                    className="inline-flex items-center gap-1 rounded-md border border-[#D9D2C5] bg-white px-2 py-0.5 text-xs font-medium text-[#5E554A] hover:bg-[#EFE9DF] hover:text-[#1F1B16] transition-colors cursor-pointer"
                     title="Copy reply"
                   >
-                    {copiedId === m.id ? <AnimatedCheckIcon className="size-3 text-emerald-600" /> : <Copy className="size-3" />}
+                    {copiedId === m.id ? <AnimatedCheckIcon className="size-3 text-[#16A34A]" /> : <Copy className="size-3" />}
                     <span>{copiedId === m.id ? "Copied" : "Copy"}</span>
                   </button>
                 )}
@@ -377,7 +374,7 @@ export function ReportChat({
                   <button
                     type="button"
                     onClick={onOpenPreview}
-                    className="lg:hidden inline-flex items-center gap-1 rounded-md bg-[#141413] px-2.5 py-0.5 text-[11px] font-medium text-white cursor-pointer"
+                    className="xl:hidden inline-flex items-center gap-1 rounded-md bg-[#1F1B16] px-2.5 py-0.5 text-xs font-medium text-[#F7F4EE] cursor-pointer"
                   >
                     <Eye className="size-3" />
                     <span>View Preview</span>
@@ -390,16 +387,16 @@ export function ReportChat({
 
         {sending && (
           <div className="flex items-start">
-            <div className="inline-flex items-center gap-2 rounded-xl rounded-bl-xs border border-[#E2E2DC] bg-white px-3.5 py-2 text-xs">
+            <div className="inline-flex items-center gap-2 rounded-xl rounded-bl-xs border border-[#E6DFD3] bg-white px-3.5 py-2 text-xs text-[#5E554A]">
               <Loader2 className="size-3.5 animate-spin text-[#1D4ED8]" />
-              <AnimatedShinyText>{queueNotice ?? THINKING_PHRASES[thinkingIdx]}</AnimatedShinyText>
+              <span className="font-medium">{queueNotice ?? THINKING_PHRASES[thinkingIdx]}</span>
             </div>
           </div>
         )}
       </div>
 
       {error && (
-        <div className="mx-3.5 mb-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 flex items-center justify-between gap-2">
+        <div className="mx-3.5 mb-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-[#991B1B] flex items-center justify-between gap-2">
           <span>{error}</span>
           {failedRetryPayload && (
             <Button type="button" size="sm" variant="destructive" onClick={() => void retryLastFailed()}>
@@ -415,7 +412,7 @@ export function ReportChat({
           e.preventDefault();
           void sendMessage();
         }}
-        className="border-t border-[#E2E2DC] bg-white p-2.5 space-y-2"
+        className="border-t border-[#E6DFD3] bg-white p-2.5 space-y-2"
       >
         {quickPrompts.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
@@ -425,7 +422,7 @@ export function ReportChat({
                 type="button"
                 disabled={composerDisabled}
                 onClick={() => void sendMessage(item.prompt)}
-                className="rounded-md border border-[#D8D8D0] bg-[#F8F8F6] px-2.5 py-1 text-[11px] font-medium text-[#141413] hover:border-[#C7D7FE] hover:bg-[#EFF4FF] hover:text-[#1D4ED8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 transition cursor-pointer disabled:opacity-50"
+                className="rounded-md border border-[#D9D2C5] bg-[#F7F4EE] px-2.5 py-1 text-xs font-medium text-[#1F1B16] hover:border-[#C7D7FE] hover:bg-[#EEF4FF] hover:text-[#1E40AF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 transition-colors cursor-pointer disabled:opacity-50"
               >
                 {item.label}
               </button>
@@ -433,7 +430,7 @@ export function ReportChat({
           </div>
         )}
 
-        <div className="flex items-end gap-2 rounded-lg border border-[#D8D8D0] bg-[#F8F8F6] px-2.5 py-1.5 focus-within:border-[#1D4ED8] focus-within:bg-white transition duration-150">
+        <div className="flex items-end gap-2 rounded-lg border border-[#D9D2C5] bg-[#F7F4EE] px-2.5 py-1.5 focus-within:border-[#1D4ED8] focus-within:bg-white transition-colors duration-150">
           <textarea
             ref={inputRef}
             rows={1}
@@ -453,8 +450,8 @@ export function ReportChat({
               }
             }}
             disabled={composerDisabled}
-            placeholder="Ask AI or paste weekly notes…"
-            className="flex-1 bg-transparent py-1.5 text-base sm:text-sm leading-snug text-[#141413] placeholder:text-[#5C5C57]/75 outline-none resize-none overflow-hidden max-h-[120px] disabled:opacity-60"
+            placeholder="Ask AI or paste weekly notes"
+            className="flex-1 bg-transparent py-1.5 text-base sm:text-sm leading-snug text-[#1F1B16] placeholder:text-[#7B7266] outline-none resize-none overflow-hidden max-h-[120px] disabled:opacity-60"
           />
 
           <div className="flex items-center gap-1.5 shrink-0 pb-0.5">
@@ -463,7 +460,7 @@ export function ReportChat({
               size="sm"
               variant="outline"
               onClick={onOpenPreview}
-              className="lg:hidden h-9 w-9 p-0 sm:h-8 sm:w-auto sm:px-2.5"
+              className="xl:hidden h-9 w-9 p-0 sm:h-8 sm:w-auto sm:px-2.5"
               title="View document preview"
               aria-label="View document preview"
             >

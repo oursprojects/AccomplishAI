@@ -2,8 +2,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export default function ReportWorkspaceLoading() {
   return (
-    <div className="min-h-dvh flex flex-col md:flex-row bg-[#F8F8F6]">
-      <aside className="hidden md:flex w-60 shrink-0 flex-col justify-between border-r border-[#E2E2DC] bg-[#F1F1EE] p-4">
+    <div className="min-h-dvh flex flex-col md:flex-row bg-[#F7F4EE]">
+      <aside className="hidden md:flex w-64 shrink-0 flex-col justify-between border-r border-[#E6DFD3] bg-[#EFE9DF] p-4">
         <div className="space-y-5">
           <div className="flex items-center gap-2.5 px-1">
             <Skeleton className="h-11 w-11 rounded-xl" />
@@ -12,10 +12,10 @@ export default function ReportWorkspaceLoading() {
               <Skeleton className="h-2.5 w-16" />
             </div>
           </div>
-          <Skeleton className="h-9 w-full rounded-xl" />
+          <Skeleton className="h-9 w-full rounded-lg" />
           <div className="space-y-1.5">
             {[1, 2, 3].map((n) => (
-              <Skeleton key={n} className="h-9 w-full rounded-xl" />
+              <Skeleton key={n} className="h-9 w-full rounded-lg" />
             ))}
           </div>
         </div>
@@ -23,15 +23,15 @@ export default function ReportWorkspaceLoading() {
       </aside>
 
       <div className="flex-1 flex flex-col min-w-0">
-        <div className="hidden md:flex items-center justify-between border-b border-[#E2E2DC] px-6 py-3">
+        <div className="hidden md:flex items-center justify-between border-b border-[#E6DFD3] px-6 py-3">
           <Skeleton className="h-5 w-40" />
-          <Skeleton className="h-6 w-36 rounded-full" />
+          <Skeleton className="h-6 w-36 rounded-md" />
         </div>
         <div className="p-4 sm:p-6 space-y-4">
-          <Skeleton className="h-14 w-full rounded-2xl bg-white border border-[#E2E2DC]" />
+          <Skeleton className="h-14 w-full rounded-2xl bg-white border border-[#E6DFD3]" />
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            <Skeleton className="lg:col-span-5 h-[540px] rounded-2xl bg-white border border-[#E2E2DC]" />
-            <Skeleton className="lg:col-span-7 h-[540px] rounded-2xl bg-[#ECEAE2]/80" />
+            <Skeleton className="lg:col-span-5 h-[540px] rounded-2xl bg-white border border-[#E6DFD3]" />
+            <Skeleton className="lg:col-span-7 h-[540px] rounded-2xl bg-[#EFE9DF]" />
           </div>
         </div>
       </div>
