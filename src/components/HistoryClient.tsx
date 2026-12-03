@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { Icons8Icon } from "@/components/icons/Icons8Icon";
 import { fetchCachedTemplateBytes, prefetchTemplatePreview } from "@/lib/docx/client-cache";
+import { exportReportToSinglePagePdf } from "@/lib/docx/export-pdf";
 import { defaultReportFileName, DOCX_MIME, fillTemplate } from "@/lib/docx/fill";
 import { resolveTemplateTexts, type DetectedField } from "@/lib/docx/types";
 import {
@@ -134,6 +135,7 @@ export function HistoryClient({
   const [isNavPending, startNavTransition] = useTransition();
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [downloadingPdfId, setDownloadingPdfId] = useState<string | null>(null);
   const [previewReport, setPreviewReport] = useState<ReportSummary | null>(null);
   const [cachedTemplateBytes, setCachedTemplateBytes] = useState<ArrayBuffer | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<{ id: string; title: string } | null>(null);
@@ -147,6 +149,7 @@ export function HistoryClient({
     exportingAll ||
     Boolean(deletingId) ||
     Boolean(downloadingId) ||
+    Boolean(downloadingPdfId) ||
     savingAnchor ||
     savingRename;
 
@@ -350,6 +353,27 @@ export function HistoryClient({
       toast.error(err instanceof Error ? err.message : "Could not download report.");
     } finally {
       setDownloadingId(null);
+    }
+  }
+
+  async function handleQuickDownloadPdf(report: ReportSummary, displayTitle: string) {
+    if (!exportTemplate || isBusy) return;
+    setDownloadingPdfId(report.id);
+    try {
+      const bytes = await loadTemplateBytes();
+      const customTexts = resolveTemplateTexts(exportTemplate.fields);
+      const filled = fillTemplate(bytes, report.structured_data, exportTemplate.fields, customTexts);
+      const savedName = await exportReportToSinglePagePdf({
+        filledBytes: filled,
+        customTexts,
+        data: report.structured_data,
+        reportTitle: displayTitle,
+      });
+      toast.success(`Downloaded single-page PDF ${savedName}`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not export PDF.");
+    } finally {
+      setDownloadingPdfId(null);
     }
   }
 
@@ -954,6 +978,21 @@ export function HistoryClient({
                                   <Icons8Icon name="download" className="size-4" />
                                 )}
                                 <span>{downloadingId === report.id ? "Saving..." : ".docx"}</span>
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                disabled={isBusy}
+                                onClick={() => void handleQuickDownloadPdf(report, displayTitle)}
+                                title="Export 1-page Letter PDF"
+                              >
+                                {downloadingPdfId === report.id ? (
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                ) : (
+                                  <Icons8Icon name="pdf" className="size-4" />
+                                )}
+                                <span>{downloadingPdfId === report.id ? "PDF..." : ".pdf"}</span>
                               </Button>
                             </>
                           )}

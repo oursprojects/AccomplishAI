@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { saveAs } from "file-saver";
-import { Download, RefreshCw, RotateCcw, X, ZoomIn, ZoomOut } from "lucide-react";
+import { Download, Loader2, RefreshCw, RotateCcw, X, ZoomIn, ZoomOut } from "lucide-react";
 import { Icons8Icon } from "@/components/icons/Icons8Icon";
 import { fetchCachedTemplateBytes, invalidateTemplateCache, warmDocxPreview } from "@/lib/docx/client-cache";
-import { defaultReportFileName, DOCX_MIME, fillTemplate } from "@/lib/docx/fill";
 import { enhanceCsuPreviewChrome, PAPER_DIMENSIONS, type PaperSize } from "@/lib/docx/csu-template-chrome";
+import { exportReportToSinglePagePdf } from "@/lib/docx/export-pdf";
+import { defaultReportFileName, DOCX_MIME, fillTemplate } from "@/lib/docx/fill";
 import { resolveTemplateTexts, type DetectedField } from "@/lib/docx/types";
 import { DAYS, type ReportData } from "@/lib/report-schema";
 import { Button } from "@/components/ui/button";
@@ -58,6 +59,8 @@ export function DocxPreviewPanel({ templateId, templateVersion, fields, data, re
   const [modalManualZoom, setModalManualZoom] = useState(false);
 
   const [downloadModalOpen, setDownloadModalOpen] = useState(false);
+  const [downloadFormat, setDownloadFormat] = useState<"docx" | "pdf">("docx");
+  const [exportingPdf, setExportingPdf] = useState(false);
   const [customFileName, setCustomFileName] = useState("");
   const [copiedSummary, setCopiedSummary] = useState(false);
 
@@ -253,12 +256,13 @@ export function DocxPreviewPanel({ templateId, templateVersion, fields, data, re
     };
   }, [loadedKey, targetKey, data, fields, customTexts, paperSize, previewModalOpen, renderInto]);
 
-  function openDownloadPrompt() {
+  function openDownloadPrompt(fmt: "docx" | "pdf" = "docx") {
+    setDownloadFormat(fmt);
     setCustomFileName(defaultReportFileName(data, reportTitle));
     setDownloadModalOpen(true);
   }
 
-  function confirmDownload(e: React.FormEvent) {
+  async function confirmDownload(e: React.FormEvent) {
     e.preventDefault();
     if (!templateBytesRef.current) {
       toast.error("Template is still loading — please wait or retry preview.");
@@ -269,14 +273,31 @@ export function DocxPreviewPanel({ templateId, templateVersion, fields, data, re
       const cleaned = customFileName
         .trim()
         .replace(/[<>:"/\\|?*]+/g, "-")
-        .replace(/\.docx$/i, "");
+        .replace(/\.(docx|pdf)$/i, "");
+
+      if (downloadFormat === "pdf") {
+        setExportingPdf(true);
+        const savedName = await exportReportToSinglePagePdf({
+          filledBytes: filled,
+          customTexts,
+          data,
+          fileName: cleaned || undefined,
+          reportTitle,
+        });
+        setDownloadModalOpen(false);
+        toast.success(`Downloaded single-page PDF ${savedName}`);
+        return;
+      }
+
       const finalName = `${cleaned || defaultReportFileName(data, reportTitle)}.docx`;
       const copy = new Uint8Array(filled);
       saveAs(new Blob([copy], { type: DOCX_MIME }), finalName);
       setDownloadModalOpen(false);
       toast.success(`Downloaded ${finalName}`);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not generate .docx download.");
+      toast.error(err instanceof Error ? err.message : `Could not generate .${downloadFormat} download.`);
+    } finally {
+      setExportingPdf(false);
     }
   }
 
@@ -358,9 +379,21 @@ export function DocxPreviewPanel({ templateId, templateVersion, fields, data, re
               <span>Expand</span>
             </Button>
 
-            <Button type="button" size="sm" onClick={openDownloadPrompt} disabled={loadingTemplate}>
+            <Button type="button" size="sm" onClick={() => openDownloadPrompt("docx")} disabled={loadingTemplate || exportingPdf}>
               <Download className="size-3.5" />
               <span>.docx</span>
+            </Button>
+
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => openDownloadPrompt("pdf")}
+              disabled={loadingTemplate || exportingPdf}
+              title="Export 1-page Letter PDF"
+            >
+              {exportingPdf ? <Loader2 className="size-3.5 animate-spin" /> : <Icons8Icon name="pdf" className="size-4" />}
+              <span>.pdf</span>
             </Button>
           </div>
         </div>
@@ -464,9 +497,21 @@ export function DocxPreviewPanel({ templateId, templateVersion, fields, data, re
                 )}
               </div>
 
-              <Button type="button" size="sm" onClick={openDownloadPrompt}>
+              <Button type="button" size="sm" onClick={() => openDownloadPrompt("docx")} disabled={loadingTemplate || exportingPdf}>
                 <Download className="size-3.5" />
                 <span>.docx</span>
+              </Button>
+
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => openDownloadPrompt("pdf")}
+                disabled={loadingTemplate || exportingPdf}
+                title="Export 1-page Letter PDF"
+              >
+                {exportingPdf ? <Loader2 className="size-3.5 animate-spin" /> : <Icons8Icon name="pdf" className="size-4" />}
+                <span>.pdf</span>
               </Button>
 
               <Button
@@ -506,22 +551,29 @@ export function DocxPreviewPanel({ templateId, templateVersion, fields, data, re
       </Dialog>
 
       {/* Custom Filename Download Modal */}
-      <Dialog open={downloadModalOpen} onOpenChange={setDownloadModalOpen}>
+      <Dialog open={downloadModalOpen} onOpenChange={(o) => !exportingPdf && setDownloadModalOpen(o)}>
         <DialogContent>
-          <form onSubmit={confirmDownload}>
+          <form onSubmit={(e) => void confirmDownload(e)}>
             <DialogHeader>
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-center gap-2.5">
-                  <Icons8Icon name="download" className="size-6 shrink-0" />
+                  <Icons8Icon name={downloadFormat === "pdf" ? "pdf" : "download"} className="size-6 shrink-0" />
                   <div>
-                    <DialogTitle>Download Word Document</DialogTitle>
-                    <DialogDescription>Choose a file name before saving your `.docx`.</DialogDescription>
+                    <DialogTitle>
+                      {downloadFormat === "pdf" ? "Export Single-Page PDF" : "Download Word Document"}
+                    </DialogTitle>
+                    <DialogDescription>
+                      {downloadFormat === "pdf"
+                        ? 'Exports at exact 8.5" × 11" Letter size scaled cleanly onto 1 page.'
+                        : "Choose a file name before saving your `.docx`."}
+                    </DialogDescription>
                   </div>
                 </div>
                 <Button
                   type="button"
                   size="icon"
                   variant="ghost"
+                  disabled={exportingPdf}
                   onClick={() => setDownloadModalOpen(false)}
                   aria-label="Cancel download"
                 >
@@ -530,33 +582,62 @@ export function DocxPreviewPanel({ templateId, templateVersion, fields, data, re
               </div>
             </DialogHeader>
 
-            <div className="px-5 py-2">
-              <label htmlFor="docx-filename" className="block text-xs font-medium text-[#5E554A] mb-1.5">
-                File name
-              </label>
-              <div className="flex items-center rounded-xl border border-[#D9D2C5] bg-[#F7F4EE] focus-within:border-[#1D4ED8] focus-within:bg-white overflow-hidden">
-                <Input
-                  id="docx-filename"
-                  type="text"
-                  autoFocus
-                  value={customFileName}
-                  onChange={(e) => setCustomFileName(e.target.value)}
-                  placeholder="Weekly-Accomplishment-Report"
-                  className="border-0 bg-transparent focus:bg-transparent"
-                />
-                <span className="border-l border-[#D9D2C5] bg-[#EFE9DF] px-3 py-2 text-xs font-mono text-[#7B7266]">
-                  .docx
-                </span>
+            <div className="px-5 py-2 space-y-3">
+              <div className="grid grid-cols-2 gap-2 rounded-xl border border-[#E6DFD3] bg-[#F7F4EE] p-1 text-xs font-medium">
+                <button
+                  type="button"
+                  disabled={exportingPdf}
+                  onClick={() => setDownloadFormat("docx")}
+                  className={`rounded-lg py-1.5 transition-colors cursor-pointer ${
+                    downloadFormat === "docx"
+                      ? "bg-white text-[#1F1B16] border border-[#E6DFD3] shadow-2xs"
+                      : "text-[#5E554A] hover:text-[#1F1B16]"
+                  }`}
+                >
+                  Word (.docx)
+                </button>
+                <button
+                  type="button"
+                  disabled={exportingPdf}
+                  onClick={() => setDownloadFormat("pdf")}
+                  className={`rounded-lg py-1.5 transition-colors cursor-pointer ${
+                    downloadFormat === "pdf"
+                      ? "bg-white text-[#1F1B16] border border-[#E6DFD3] shadow-2xs"
+                      : "text-[#5E554A] hover:text-[#1F1B16]"
+                  }`}
+                >
+                  PDF (.pdf · 1 Page)
+                </button>
+              </div>
+
+              <div>
+                <label htmlFor="docx-filename" className="block text-xs font-medium text-[#5E554A] mb-1.5">
+                  File name
+                </label>
+                <div className="flex items-center rounded-xl border border-[#D9D2C5] bg-[#F7F4EE] focus-within:border-[#1D4ED8] focus-within:bg-white overflow-hidden">
+                  <Input
+                    id="docx-filename"
+                    type="text"
+                    autoFocus
+                    value={customFileName}
+                    onChange={(e) => setCustomFileName(e.target.value)}
+                    placeholder="Weekly-Accomplishment-Report"
+                    className="border-0 bg-transparent focus:bg-transparent"
+                  />
+                  <span className="border-l border-[#D9D2C5] bg-[#EFE9DF] px-3 py-2 text-xs font-mono text-[#7B7266]">
+                    .{downloadFormat}
+                  </span>
+                </div>
               </div>
             </div>
 
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setDownloadModalOpen(false)}>
+              <Button type="button" variant="outline" disabled={exportingPdf} onClick={() => setDownloadModalOpen(false)}>
                 Cancel
               </Button>
-              <Button type="submit">
-                <Download className="size-3.5" />
-                <span>Download</span>
+              <Button type="submit" disabled={exportingPdf}>
+                {exportingPdf ? <Loader2 className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}
+                <span>{exportingPdf ? "Exporting PDF..." : "Download"}</span>
               </Button>
             </DialogFooter>
           </form>

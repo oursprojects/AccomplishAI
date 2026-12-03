@@ -5,8 +5,9 @@ import { saveAs } from "file-saver";
 import { Download, Loader2, RotateCcw, X, ZoomIn, ZoomOut } from "lucide-react";
 import { Icons8Icon } from "@/components/icons/Icons8Icon";
 import { fetchCachedTemplateBytes, warmDocxPreview } from "@/lib/docx/client-cache";
-import { defaultReportFileName, DOCX_MIME, fillTemplate } from "@/lib/docx/fill";
 import { enhanceCsuPreviewChrome, PAPER_DIMENSIONS, type PaperSize } from "@/lib/docx/csu-template-chrome";
+import { exportReportToSinglePagePdf } from "@/lib/docx/export-pdf";
+import { defaultReportFileName, DOCX_MIME, fillTemplate } from "@/lib/docx/fill";
 import { resolveTemplateTexts, type DetectedField } from "@/lib/docx/types";
 import type { ReportData } from "@/lib/report-schema";
 import { Button } from "@/components/ui/button";
@@ -46,6 +47,7 @@ export function QuickDocxPreviewModal({
   const [zoom, setZoom] = useState(0.75);
   const [manualZoom, setManualZoom] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
 
   const customTexts = useMemo(() => resolveTemplateTexts(fields), [fields]);
   const dims = PAPER_DIMENSIONS[paperSize];
@@ -134,6 +136,24 @@ export function QuickDocxPreviewModal({
     toast.success(`Downloaded ${name}`);
   }
 
+  async function handleDownloadPdf() {
+    if (!filledBytes || exportingPdf) return;
+    setExportingPdf(true);
+    try {
+      const savedName = await exportReportToSinglePagePdf({
+        filledBytes,
+        customTexts,
+        data,
+        reportTitle,
+      });
+      toast.success(`Downloaded single-page PDF ${savedName}`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not export PDF.");
+    } finally {
+      setExportingPdf(false);
+    }
+  }
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex h-[94dvh] max-h-[94dvh] w-full max-w-5xl flex-col bg-[#F7F4EE]">
@@ -187,9 +207,21 @@ export function QuickDocxPreviewModal({
               )}
             </div>
 
-            <Button type="button" size="sm" disabled={loading || !filledBytes} onClick={handleDownload}>
+            <Button type="button" size="sm" disabled={loading || exportingPdf || !filledBytes} onClick={handleDownload}>
               <Download className="size-3.5" />
               <span>.docx</span>
+            </Button>
+
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={loading || exportingPdf || !filledBytes}
+              onClick={() => void handleDownloadPdf()}
+              title="Export 1-page Letter PDF"
+            >
+              {exportingPdf ? <Loader2 className="size-3.5 animate-spin" /> : <Icons8Icon name="pdf" className="size-4" />}
+              <span>{exportingPdf ? "PDF..." : ".pdf"}</span>
             </Button>
 
             <Button
