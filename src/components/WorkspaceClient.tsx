@@ -566,11 +566,11 @@ export function WorkspaceClient({
         </Alert>
       )}
 
-      {/* Mobile, tablet & compact laptop tab bar — full-width panes below xl (1280px) */}
+      {/* Mobile, tablet & compact laptop tab bar — aligned cleanly under AppShell sticky headers */}
       <Tabs
         value={tab}
         onValueChange={(value) => setTab(value as WorkspaceTab)}
-        className="xl:hidden sticky top-[53px] md:top-16 z-20"
+        className="xl:hidden sticky top-[61px] md:top-[56px] z-20"
       >
         <TabsList className="grid w-full grid-cols-3 gap-1 rounded-xl bg-white/95 backdrop-blur p-1 h-auto">
           <TabsTrigger value="preview" className="min-h-[40px] rounded-lg py-2 font-medium">

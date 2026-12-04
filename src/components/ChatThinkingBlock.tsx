@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, ChevronRight, Loader2, Sparkles } from "lucide-react";
+import { ChevronDown, ChevronRight, Loader2 } from "lucide-react";
+import { Icons8Icon } from "@/components/icons/Icons8Icon";
 
 interface ChatThinkingBlockProps {
   thinking?: string;
@@ -38,7 +39,7 @@ export function ChatThinkingBlock({
           {isActiveThinking ? (
             <Loader2 className="size-3 animate-spin text-[#1D4ED8] shrink-0" />
           ) : (
-            <Sparkles className="size-3 text-[#1D4ED8] shrink-0" />
+            <Icons8Icon name="ai-sparkles" className="size-3.5 shrink-0" />
           )}
           <span>{isActiveThinking ? "Thinking…" : isStreaming ? "Thinking" : "Thought process"}</span>
         </span>

@@ -3,13 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import {
-  Brain,
   Eraser,
-  Image as ImageIcon,
   Send,
   Square,
   X,
-  Zap,
 } from "lucide-react";
 import { Icons8Icon } from "@/components/icons/Icons8Icon";
 import type { QuotaStatus } from "@/lib/admin";
@@ -450,9 +447,11 @@ export function ReportChat({
   return (
     <Card className="overflow-hidden flex flex-col">
       {/* Header */}
-      <div className="border-b border-[#E6DFD3] px-4 py-3 flex flex-wrap items-center justify-between gap-2 bg-[#EFE9DF]">
+      <div className="border-b border-[#E6DFD3] px-3.5 sm:px-4 py-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-2 bg-[#EFE9DF]">
         <div className="flex items-center gap-2.5 min-w-0">
-          <Icons8Icon name="bot" className="size-6 shrink-0" />
+          <span className="flex size-7 items-center justify-center rounded-lg border border-[#D9D2C5] bg-white shrink-0">
+            <Icons8Icon name="bot" className="size-5" />
+          </span>
           <div className="min-w-0">
             <h2 className="text-sm font-medium text-[#1F1B16] leading-tight">Report Assistant</h2>
             <p className="text-xs text-[#5E554A] truncate">
@@ -463,10 +462,10 @@ export function ReportChat({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-1.5 shrink-0">
           <span
             title="Full conversation history with automatic sliding context window"
-            className="font-mono text-xs text-[#7B7266] tabular-nums"
+            className="hidden sm:inline font-mono text-xs text-[#7B7266] tabular-nums pr-0.5"
           >
             {contextCount} msg{contextCount === 1 ? "" : "s"}
           </span>
@@ -495,7 +494,7 @@ export function ReportChat({
               title="Clear chat messages only — keeps your filled .docx document intact"
             >
               <Eraser className="size-3.5 text-[#5E554A]" />
-              <span>Clear Chat</span>
+              <span className="hidden xs:inline">Clear</span>
             </Button>
           )}
         </div>
@@ -507,15 +506,15 @@ export function ReportChat({
         role="log"
         aria-live="polite"
         aria-label="Accomplish AI conversation"
-        className="flex-1 h-[54dvh] min-h-[280px] sm:h-[58dvh] xl:h-[calc(100dvh-19.5rem)] xl:max-h-[660px] overflow-y-auto px-4 py-3.5 space-y-3 bg-[#F7F4EE]"
+        className="flex-1 h-[calc(100dvh-17rem)] min-h-[320px] sm:h-[calc(100dvh-16rem)] xl:h-[calc(100dvh-13.5rem)] xl:max-h-[740px] overflow-y-auto px-3 sm:px-4 py-3.5 space-y-4 bg-[#F7F4EE]"
       >
         {messages.map((m, mIdx) => (
           <div key={m.id} className={`flex flex-col ${m.role === "user" ? "items-end" : "items-start"}`}>
             <div
-              className={`max-w-[92%] rounded-xl px-3.5 py-2.5 text-sm leading-relaxed ${
+              className={`rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
                 m.role === "user"
-                  ? "bg-[#1F1B16] text-[#F7F4EE] rounded-br-xs whitespace-pre-wrap"
-                  : "bg-white border border-[#E6DFD3] text-[#1F1B16] rounded-bl-xs"
+                  ? "max-w-[88%] bg-[#1F1B16] text-[#F7F4EE] rounded-br-sm whitespace-pre-wrap shadow-xs"
+                  : "w-full max-w-[96%] bg-white border border-[#E6DFD3] text-[#1F1B16] rounded-bl-sm shadow-[0_1px_3px_rgba(31,27,22,0.04)]"
               }`}
             >
               {m.role === "assistant" ? (
@@ -622,52 +621,30 @@ export function ReportChat({
           e.preventDefault();
           void sendMessage();
         }}
-        className="border-t border-[#E6DFD3] bg-white p-2.5 space-y-2"
+        className="border-t border-[#E6DFD3] bg-white px-3 py-2.5 space-y-2"
       >
-        <div className="flex flex-wrap items-center justify-between gap-1.5">
-          {quickPrompts.length > 0 ? (
-            <div className="flex flex-wrap gap-1.5">
-              {quickPrompts.slice(0, 3).map((item) => (
-                <button
-                  key={item.label}
-                  type="button"
-                  disabled={composerDisabled}
-                  onClick={() => void sendMessage(item.prompt)}
-                  className="rounded-md border border-[#D9D2C5] bg-[#F7F4EE] px-2.5 py-1 text-xs font-medium text-[#1F1B16] hover:border-[#C7D7FE] hover:bg-[#EEF4FF] hover:text-[#1E40AF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 transition-colors cursor-pointer disabled:opacity-50"
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-          ) : (
-            <span />
-          )}
-          <button
-            type="button"
-            disabled={composerDisabled}
-            onClick={() => setReasoningMode((m) => (m === "fast" ? "think" : "fast"))}
-            title={
-              reasoningMode === "think"
-                ? "Deep Think mode enabled — model shows reasoning trace"
-                : "Fast mode — direct concise edits with low token usage"
-            }
-            className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-50 ${
-              reasoningMode === "think"
-                ? "border-[#1D4ED8] bg-[#EFF4FF] text-[#1E40AF]"
-                : "border-[#D9D2C5] bg-[#F7F4EE] text-[#5E554A] hover:bg-[#EFE9DF]"
-            }`}
-          >
-            {reasoningMode === "think" ? <Brain className="size-3" /> : <Zap className="size-3" />}
-            <span>{reasoningMode === "think" ? "Think" : "Fast"}</span>
-          </button>
-        </div>
+        {quickPrompts.length > 0 && (
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+            {quickPrompts.slice(0, 3).map((item) => (
+              <button
+                key={item.label}
+                type="button"
+                disabled={composerDisabled}
+                onClick={() => void sendMessage(item.prompt)}
+                className="shrink-0 rounded-lg border border-[#D9D2C5] bg-[#F7F4EE] px-2.5 py-1 text-xs font-medium text-[#1F1B16] hover:border-[#C7D7FE] hover:bg-[#EEF4FF] hover:text-[#1E40AF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 transition-colors cursor-pointer disabled:opacity-50"
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        )}
 
         {attachedImages.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
             {attachedImages.map((img) => (
               <span
                 key={img.id}
-                className="inline-flex items-center gap-1.5 rounded-md border border-[#D9D2C5] bg-[#F7F4EE] px-2 py-1 text-[11px] font-medium text-[#1F1B16]"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#D9D2C5] bg-[#F7F4EE] px-2 py-1 text-[11px] font-medium text-[#1F1B16]"
               >
                 {img.imageDataUrl && (
                   <Image
@@ -706,7 +683,7 @@ export function ReportChat({
           }}
         />
 
-        <div className="flex items-end gap-2 rounded-lg border border-[#D9D2C5] bg-[#F7F4EE] px-2.5 py-1.5 focus-within:border-[#1D4ED8] focus-within:bg-white transition-colors duration-150">
+        <div className="rounded-2xl border border-[#D9D2C5] bg-[#F7F4EE] px-3 py-2 focus-within:border-[#1D4ED8] focus-within:bg-white transition-colors duration-150">
           <textarea
             ref={inputRef}
             rows={1}
@@ -740,55 +717,79 @@ export function ReportChat({
             }}
             disabled={composerDisabled}
             placeholder="Ask AI, paste notes, or paste screenshots"
-            className="flex-1 bg-transparent py-1.5 text-base sm:text-sm leading-snug text-[#1F1B16] placeholder:text-[#7B7266] outline-none resize-none overflow-hidden max-h-[120px] disabled:opacity-60"
+            className="w-full bg-transparent py-1 text-base sm:text-sm leading-snug text-[#1F1B16] placeholder:text-[#7B7266] outline-none resize-none overflow-hidden max-h-[120px] disabled:opacity-60"
           />
 
-          <div className="flex items-center gap-1.5 shrink-0 pb-0.5">
-            <LiveVoiceButton
-              disabled={composerDisabled}
-              onAppendText={(spoken) =>
-                setInput((prev) => (prev.trim() ? `${prev.trim()} ${spoken}` : spoken))
-              }
-              onSendLiveNotes={(spoken) => void sendMessage(spoken)}
-            />
-            <button
-              type="button"
-              disabled={composerDisabled || attachedImages.length >= 3}
-              onClick={() => imageInputRef.current?.click()}
-              title="Attach notes photo or screenshot"
-              aria-label="Attach image"
-              className="inline-flex size-9 sm:size-8 items-center justify-center rounded-md border border-[#D9D2C5] bg-white text-[#5E554A] hover:bg-[#EFE9DF] hover:text-[#1F1B16] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 transition-colors cursor-pointer disabled:opacity-50"
-            >
-              <ImageIcon className="size-3.5" />
-            </button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={onOpenPreview}
-              className="xl:hidden h-9 w-9 p-0 sm:h-8 sm:w-auto sm:px-2.5"
-              title="View document preview"
-              aria-label="View document preview"
-            >
-              <Icons8Icon name="eye" className="size-4" />
-            </Button>
-            {sending ? (
-              <Button type="button" size="sm" variant="destructive" onClick={handleStop} className="h-9 sm:h-8 px-3">
-                <Square className="size-3 fill-current" />
-                <span>Stop</span>
-              </Button>
-            ) : (
-              <Button
-                type="submit"
-                size="sm"
-                variant="accent"
-                disabled={composerDisabled || (!input.trim() && attachedImages.length === 0)}
-                className="h-9 sm:h-8 px-3"
+          <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-[#E6DFD3]/80 pt-1.5">
+            <div className="flex items-center gap-1 sm:gap-1.5">
+              <button
+                type="button"
+                disabled={composerDisabled}
+                onClick={() => setReasoningMode((m) => (m === "fast" ? "think" : "fast"))}
+                title={
+                  reasoningMode === "think"
+                    ? "Think mode — model shows reasoning trace"
+                    : "Fast mode — direct concise edits with low token usage"
+                }
+                className={`inline-flex h-8 items-center gap-1 rounded-lg border px-2 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50 ${
+                  reasoningMode === "think"
+                    ? "border-[#1D4ED8] bg-[#EFF4FF] text-[#1E40AF]"
+                    : "border-[#D9D2C5] bg-white text-[#5E554A] hover:bg-[#EFE9DF]"
+                }`}
               >
-                <Send className="size-3.5" />
-                <span>Send</span>
+                <Icons8Icon name={reasoningMode === "think" ? "ai-sparkles" : "goal"} className="size-3.5" />
+                <span>{reasoningMode === "think" ? "Think" : "Fast"}</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={composerDisabled || attachedImages.length >= 3}
+                onClick={() => imageInputRef.current?.click()}
+                title="Attach notes photo or screenshot"
+                aria-label="Attach image"
+                className="inline-flex size-8 items-center justify-center rounded-lg border border-[#D9D2C5] bg-white text-[#5E554A] hover:bg-[#EFE9DF] hover:text-[#1F1B16] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 transition-colors cursor-pointer disabled:opacity-50"
+              >
+                <Icons8Icon name="attach" className="size-4" />
+              </button>
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              <LiveVoiceButton
+                disabled={composerDisabled}
+                onAppendText={(spoken) =>
+                  setInput((prev) => (prev.trim() ? `${prev.trim()} ${spoken}` : spoken))
+                }
+                onSendLiveNotes={(spoken) => void sendMessage(spoken)}
+              />
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={onOpenPreview}
+                className="xl:hidden h-8 px-2"
+                title="View document preview"
+                aria-label="View document preview"
+              >
+                <Icons8Icon name="eye" className="size-4" />
               </Button>
-            )}
+              {sending ? (
+                <Button type="button" size="sm" variant="destructive" onClick={handleStop} className="h-8 px-3 rounded-lg">
+                  <Square className="size-3 fill-current" />
+                  <span>Stop</span>
+                </Button>
+              ) : (
+                <Button
+                  type="submit"
+                  size="sm"
+                  variant="accent"
+                  disabled={composerDisabled || (!input.trim() && attachedImages.length === 0)}
+                  className="h-8 px-3 rounded-lg"
+                >
+                  <Send className="size-3.5" />
+                  <span>Send</span>
+                </Button>
+              )}
+            </div>
           </div>
         </div>
       </form>

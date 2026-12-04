@@ -38,7 +38,7 @@ export function StreamingAssistantBubble({
   return (
     <div className="flex flex-col items-start">
       <div
-        className={`w-full ${maxWidthClass} rounded-xl rounded-bl-xs border border-[#E6DFD3] bg-white px-3.5 py-2.5 text-sm leading-relaxed text-[#1F1B16]`}
+        className={`w-full ${maxWidthClass} rounded-2xl rounded-bl-sm border border-[#E6DFD3] bg-white px-4 py-3 text-sm leading-relaxed text-[#1F1B16] shadow-[0_1px_3px_rgba(31,27,22,0.04)]`}
       >
         {hasThinking && (
           <ChatThinkingBlock

@@ -5,12 +5,10 @@ import Image from "next/image";
 import Link, { useLinkStatus } from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  FilePlus2,
   Loader2,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
-  Sparkles,
   X,
 } from "lucide-react";
 import { useClerk } from "@clerk/nextjs";
@@ -375,7 +373,7 @@ export function AppShell({
                 {creatingReport || isNavTransition ? (
                   <Loader2 className="size-4 animate-spin" />
                 ) : (
-                  <FilePlus2 className="size-4" />
+                  <Icons8Icon name="add-file" className="size-4" />
                 )}
                 <span>{creatingReport || isNavTransition ? "Creating…" : "New Report"}</span>
               </Button>
@@ -493,7 +491,7 @@ export function AppShell({
             {creatingReport || isNavTransition ? (
               <Loader2 className="size-4 animate-spin shrink-0" />
             ) : (
-              <FilePlus2 className="size-4 shrink-0" />
+              <Icons8Icon name="add-file" className="size-4" />
             )}
             {!collapsed && <span>{creatingReport || isNavTransition ? "Creating…" : "New Report"}</span>}
           </Button>
@@ -602,11 +600,13 @@ export function AppShell({
               type="button"
               onClick={() => setGlobalAiOpen(true)}
               aria-label="Open Overall Accomplish AI"
-              className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-4 sm:right-6 z-40 inline-flex items-center justify-center gap-2 rounded-xl bg-[#1F1B16] text-[#F7F4EE] size-12 sm:w-auto sm:h-10 sm:px-4 shadow-[0_8px_24px_rgba(31,27,22,0.14)] border border-[#352F27] hover:bg-[#352F27] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2 transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer"
+              className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-4 sm:right-6 z-40 inline-flex items-center justify-center gap-2 rounded-2xl bg-[#1F1B16] text-[#F7F4EE] h-12 px-3.5 sm:h-11 sm:px-4 shadow-[0_8px_24px_rgba(31,27,22,0.16)] border border-[#352F27] hover:bg-[#352F27] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2 transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer"
             >
-              <Sparkles className="size-4" />
-              <span className="hidden sm:inline text-xs font-medium">Overall AI</span>
-              <kbd className="hidden lg:inline-flex items-center rounded border border-white/15 bg-white/10 px-1.5 py-0.5 font-mono text-xs text-[#F7F4EE]/90">
+              <span className="flex size-6 items-center justify-center rounded-lg bg-white/95 shrink-0">
+                <Icons8Icon name="clawd" className="size-4.5" />
+              </span>
+              <span className="text-xs font-medium">Overall AI</span>
+              <kbd className="hidden lg:inline-flex items-center rounded border border-white/15 bg-white/10 px-1.5 py-0.5 font-mono text-[11px] text-[#F7F4EE]/90">
                 Ctrl K
               </kbd>
             </button>

@@ -5,20 +5,15 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  Brain,
   ExternalLink,
-  Globe,
   History,
-  Image as ImageIcon,
   Maximize2,
   Minimize2,
   Paperclip,
   Send,
   Slash,
   Square,
-  Trash2,
   X,
-  Zap,
 } from "lucide-react";
 import type { QuotaStatus } from "@/lib/admin";
 import { consumeChatSseStream } from "@/lib/ai/chat-stream";
@@ -147,7 +142,7 @@ const SLASH_COMMANDS: ReadonlyArray<{
       label: "Web Search",
       desc: "Search the live web with source citations",
       template: "Search the web for: ",
-      iconName: "search",
+      iconName: "globe",
     },
   ];
 
@@ -659,20 +654,21 @@ export function GlobalAssistantDrawer({
           setDraggingFile(false);
           void handleFilesSelected(e.dataTransfer.files);
         }}
-        className={`relative z-10 flex h-full w-full flex-col border-l border-[#E6DFD3] bg-[#F7F4EE] shadow-[0_8px_24px_rgba(31,27,22,0.1)] transition-[max-width] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] ${wideMode ? "max-w-3xl" : "max-w-lg"
+        className={`relative z-10 flex h-dvh w-full flex-col border-l border-[#E6DFD3] bg-[#F7F4EE] shadow-[0_8px_24px_rgba(31,27,22,0.1)] transition-[max-width] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] ${wideMode ? "max-w-3xl" : "max-w-lg"
           }`}
       >
         {/* Drag overlay */}
         {draggingFile && (
           <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center bg-[#1D4ED8]/10 border-2 border-dashed border-[#1D4ED8] m-2 rounded-xl">
-            <div className="rounded-lg bg-white border border-[#E6DFD3] px-4 py-2.5 text-xs font-medium text-[#1F1B16] shadow-md">
-              Drop .docx, .csv, .json, .txt, or code file to attach
+            <div className="inline-flex items-center gap-2 rounded-lg bg-white border border-[#E6DFD3] px-4 py-2.5 text-xs font-medium text-[#1F1B16] shadow-md">
+              <Icons8Icon name="attach" className="size-4" />
+              <span>Drop image, .docx, .csv, .json, .txt, or code file</span>
             </div>
           </div>
         )}
 
         {/* Header */}
-        <div className="flex items-center justify-between gap-2 border-b border-[#E6DFD3] bg-white px-4 py-3 shrink-0">
+        <div className="flex items-center justify-between gap-2 border-b border-[#E6DFD3] bg-white px-3.5 sm:px-4 py-2.5 sm:py-3 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <Icons8Icon name="clawd" className="size-6 shrink-0" />
             <div className="min-w-0">
@@ -779,7 +775,7 @@ export function GlobalAssistantDrawer({
                       aria-label="Delete conversation"
                       className="rounded-md p-1.5 text-[#7B7266] hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 cursor-pointer disabled:opacity-40"
                     >
-                      <Trash2 className="size-3.5" />
+                      <Icons8Icon name="trash" className="size-3.5" />
                     </button>
                   </div>
                 );
@@ -790,37 +786,51 @@ export function GlobalAssistantDrawer({
 
         {/* Starter suggestions when thread is fresh */}
         {messages.length === 1 && (
-          <div className="border-b border-[#E6DFD3] bg-[#EFE9DF]/70 px-4 py-2.5 space-y-1.5 shrink-0">
+          <div className="border-b border-[#E6DFD3] bg-[#EFE9DF]/70 px-3.5 sm:px-4 py-2.5 space-y-1.5 shrink-0">
             <p className="text-xs font-medium text-[#5E554A]">
               Suggested prompts
             </p>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex items-stretch gap-1.5 overflow-x-auto pb-1 sm:grid sm:grid-cols-2 sm:overflow-visible sm:pb-0">
               {(
                 /^\/reports\/[0-9a-f-]{36}/i.test(pathname)
                   ? ["Review my currently open report & fill missing sections", ...STARTER_PROMPTS.slice(0, 5)]
                   : STARTER_PROMPTS
-              ).map((q) => (
-                <button
-                  key={q}
-                  type="button"
-                  disabled={sending || blocked}
-                  onClick={() => void submitPrompt(q)}
-                  className="inline-flex items-center gap-1 rounded-md border border-[#D9D2C5] bg-white px-2.5 py-1 text-xs font-medium text-[#5E554A] hover:bg-[#EFF4FF] hover:border-[#C7D7FE] hover:text-[#1D4ED8] transition-colors duration-150 cursor-pointer disabled:opacity-50"
-                >
-                  {q.includes("chart") && <Icons8Icon name="chart" className="size-3.5" />}
-                  <span>{q}</span>
-                </button>
-              ))}
+              ).map((q) => {
+                const iconName: Icons8IconName = q.includes("chart")
+                  ? "chart"
+                  : q.includes("Excel")
+                    ? "excel"
+                    : q.includes("Mermaid")
+                      ? "flowchart"
+                      : q.includes("Search")
+                        ? "search"
+                        : q.includes("report")
+                          ? "document"
+                          : "ai-sparkles";
+                return (
+                  <button
+                    key={q}
+                    type="button"
+                    disabled={sending || blocked}
+                    onClick={() => void submitPrompt(q)}
+                    className="inline-flex shrink-0 sm:shrink items-center gap-2 rounded-xl border border-[#D9D2C5] bg-white px-3 py-2 text-left text-xs font-medium text-[#5E554A] hover:bg-[#EFF4FF] hover:border-[#C7D7FE] hover:text-[#1D4ED8] transition-colors duration-150 cursor-pointer disabled:opacity-50 max-w-[230px] sm:max-w-none"
+                  >
+                    <Icons8Icon name={iconName} className="size-4 shrink-0" />
+                    <span className="line-clamp-2 leading-snug">{q}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
         )}
 
         {/* Messages */}
-        <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto px-4 py-4 space-y-3">
+        <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto px-3 sm:px-5 py-4">
+          <div className={`mx-auto w-full space-y-4 ${wideMode ? "max-w-2xl" : ""}`}>
           {messages.map((m, mIdx) => (
             <div key={m.id} className={`group flex flex-col ${m.role === "user" ? "items-end" : "items-start"}`}>
               {m.role === "user" && editingId === m.id ? (
-                <div className="w-full max-w-[90%] rounded-xl border border-[#1D4ED8] bg-white p-2.5 space-y-2">
+                <div className="w-full max-w-[90%] rounded-2xl border border-[#1D4ED8] bg-white p-2.5 space-y-2">
                   <textarea
                     rows={3}
                     value={editingText}
@@ -845,9 +855,9 @@ export function GlobalAssistantDrawer({
                 </div>
               ) : (
                 <div
-                  className={`rounded-xl px-3.5 py-2.5 text-sm leading-relaxed ${m.role === "user"
-                    ? "max-w-[85%] bg-[#1F1B16] text-[#F7F4EE] rounded-br-xs whitespace-pre-wrap"
-                    : "w-full max-w-[96%] bg-white border border-[#E6DFD3] text-[#1F1B16] rounded-bl-xs"
+                  className={`rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${m.role === "user"
+                    ? "max-w-[85%] bg-[#1F1B16] text-[#F7F4EE] rounded-br-sm whitespace-pre-wrap shadow-xs"
+                    : "w-full max-w-[96%] bg-white border border-[#E6DFD3] text-[#1F1B16] rounded-bl-sm shadow-[0_1px_3px_rgba(31,27,22,0.04)]"
                     }`}
                 >
                   {m.role === "assistant" ? (
@@ -919,7 +929,7 @@ export function GlobalAssistantDrawer({
                           rel="noopener noreferrer"
                           className="inline-flex items-center gap-1 rounded-md border border-[#C7D7FE] bg-[#EFF4FF] px-2 py-0.5 text-[11px] font-medium text-[#1E40AF] hover:bg-[#DBEAFE] max-w-48 truncate"
                         >
-                          <Globe className="size-3 shrink-0" />
+                          <Icons8Icon name="globe" className="size-3 shrink-0" />
                           <span className="truncate">{src.title}</span>
                         </a>
                       ))}
@@ -987,6 +997,7 @@ export function GlobalAssistantDrawer({
               maxWidthClass="max-w-[96%]"
             />
           )}
+          </div>
         </div>
 
         {error && (
@@ -1011,7 +1022,7 @@ export function GlobalAssistantDrawer({
             e.preventDefault();
             void submitPrompt(input);
           }}
-          className="relative border-t border-[#E6DFD3] bg-white p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shrink-0 space-y-2"
+          className="relative border-t border-[#E6DFD3] bg-white px-3 sm:px-4 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] shrink-0 space-y-2"
         >
           {/* Slash command popover */}
           {filteredCommands.length > 0 && (
@@ -1044,56 +1055,13 @@ export function GlobalAssistantDrawer({
             </div>
           )}
 
-          {/* Capability toggles: Fast / Think & Web Search */}
-          <div className="flex flex-wrap items-center justify-between gap-1.5 px-0.5">
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                disabled={sending || blocked}
-                onClick={() => setReasoningMode((m) => (m === "fast" ? "think" : "fast"))}
-                title={
-                  reasoningMode === "think"
-                    ? "Deep Think mode enabled — model shows reasoning trace"
-                    : "Fast mode — direct concise answers with low token usage"
-                }
-                className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-50 ${
-                  reasoningMode === "think"
-                    ? "border-[#1D4ED8] bg-[#EFF4FF] text-[#1E40AF]"
-                    : "border-[#D9D2C5] bg-[#F7F4EE] text-[#5E554A] hover:bg-[#EFE9DF]"
-                }`}
-              >
-                {reasoningMode === "think" ? <Brain className="size-3" /> : <Zap className="size-3" />}
-                <span>{reasoningMode === "think" ? "Think" : "Fast"}</span>
-              </button>
-
-              <button
-                type="button"
-                disabled={sending || blocked}
-                onClick={() => setWebSearch((v) => !v)}
-                title="Ground answers with live Google Web Search & clickable citations"
-                className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-50 ${
-                  webSearch
-                    ? "border-[#1D4ED8] bg-[#EFF4FF] text-[#1E40AF]"
-                    : "border-[#D9D2C5] bg-[#F7F4EE] text-[#5E554A] hover:bg-[#EFE9DF]"
-                }`}
-              >
-                <Globe className="size-3" />
-                <span>Web</span>
-              </button>
-            </div>
-
-            <span className="hidden sm:inline text-[11px] text-[#7B7266]">
-              Paste screenshots (<kbd className="font-mono">Ctrl+V</kbd>) or drop files
-            </span>
-          </div>
-
           {/* Staged Attachments */}
           {attachments.length > 0 && (
-            <div className="flex flex-wrap gap-1.5">
+            <div className="mx-auto w-full max-w-2xl flex flex-wrap gap-1.5">
               {attachments.map((att) => (
                 <span
                   key={att.id}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-[#D9D2C5] bg-[#F7F4EE] px-2 py-1 text-[11px] font-medium text-[#1F1B16]"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#D9D2C5] bg-[#F7F4EE] px-2 py-1 text-[11px] font-medium text-[#1F1B16]"
                 >
                   {att.kind === "image" && att.imageDataUrl ? (
                     <Image
@@ -1134,7 +1102,11 @@ export function GlobalAssistantDrawer({
             }}
           />
 
-          <div className="flex items-end gap-2 rounded-lg border border-[#D9D2C5] bg-[#F7F4EE] px-2.5 py-1.5 focus-within:border-[#1D4ED8] focus-within:bg-white transition-colors duration-150">
+          <div
+            className={`mx-auto w-full rounded-2xl border border-[#D9D2C5] bg-[#F7F4EE] px-3 py-2 focus-within:border-[#1D4ED8] focus-within:bg-white transition-colors duration-150 ${
+              wideMode ? "max-w-2xl" : ""
+            }`}
+          >
             <textarea
               ref={textareaRef}
               rows={1}
@@ -1170,63 +1142,105 @@ export function GlobalAssistantDrawer({
               placeholder={
                 blocked
                   ? "Daily prompt limit reached"
-                  : "Ask anything, paste screenshots, or type /"
+                  : "Ask anything, paste a screenshot, or type /"
               }
-              className="flex-1 bg-transparent py-1.5 text-base sm:text-sm leading-snug text-[#1F1B16] placeholder:text-[#7B7266] outline-none resize-none overflow-hidden max-h-36 disabled:opacity-60"
+              className="w-full bg-transparent py-1 text-base sm:text-sm leading-snug text-[#1F1B16] placeholder:text-[#7B7266] outline-none resize-none overflow-hidden max-h-36 disabled:opacity-60"
             />
-            <div className="flex items-center gap-1 shrink-0 pb-0.5">
-              <LiveVoiceButton
-                disabled={sending || blocked}
-                onAppendText={(spoken) =>
-                  setInput((prev) => (prev.trim() ? `${prev.trim()} ${spoken}` : spoken))
-                }
-                onSendLiveNotes={(spoken) => void submitPrompt(spoken)}
-              />
-              <button
-                type="button"
-                disabled={sending || blocked || attachments.length >= 3}
-                onClick={() => fileInputRef.current?.click()}
-                title="Attach images, screenshots, .docx, .csv, .json, .txt, or code"
-                aria-label="Attach image or file"
-                className="inline-flex size-9 sm:size-8 items-center justify-center rounded-md border border-[#D9D2C5] bg-white text-[#5E554A] hover:bg-[#EFE9DF] hover:text-[#1F1B16] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 transition-colors cursor-pointer disabled:opacity-50"
-              >
-                <ImageIcon className="size-3.5" />
-              </button>
-              <button
-                type="button"
-                disabled={sending || blocked}
-                onClick={() => {
-                  setInput((prev) => (prev.startsWith("/") ? "" : "/"));
-                  textareaRef.current?.focus();
-                }}
-                title="Slash commands (/chart, /mermaid, /excel, /pdf, /docx)"
-                aria-label="Slash commands"
-                className="inline-flex size-9 sm:size-8 items-center justify-center rounded-md border border-[#D9D2C5] bg-white text-[#5E554A] hover:bg-[#EFE9DF] hover:text-[#1F1B16] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 transition-colors cursor-pointer disabled:opacity-50"
-              >
-                <Slash className="size-3.5" />
-              </button>
-              {sending ? (
-                <Button type="button" size="sm" variant="destructive" onClick={handleStop} className="h-9 sm:h-8 px-3">
-                  <Square className="size-3 fill-current" />
-                  <span>Stop</span>
-                </Button>
-              ) : (
-                <Button
-                  type="submit"
-                  size="sm"
-                  variant="accent"
-                  disabled={blocked || (!input.trim() && attachments.length === 0)}
-                  className="h-9 sm:h-8 px-3"
+
+            <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-[#E6DFD3]/80 pt-1.5">
+              <div className="flex items-center gap-1 sm:gap-1.5 overflow-x-auto">
+                <button
+                  type="button"
+                  disabled={sending || blocked}
+                  onClick={() => setReasoningMode((m) => (m === "fast" ? "think" : "fast"))}
+                  title={
+                    reasoningMode === "think"
+                      ? "Think mode — shows step-by-step reasoning"
+                      : "Fast mode — direct answers with minimal token burn"
+                  }
+                  className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border px-2 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50 ${
+                    reasoningMode === "think"
+                      ? "border-[#1D4ED8] bg-[#EFF4FF] text-[#1E40AF]"
+                      : "border-[#D9D2C5] bg-white text-[#5E554A] hover:bg-[#EFE9DF]"
+                  }`}
                 >
-                  <Send className="size-3.5" />
-                  <span>Ask</span>
-                </Button>
-              )}
+                  <Icons8Icon name={reasoningMode === "think" ? "ai-sparkles" : "goal"} className="size-3.5" />
+                  <span>{reasoningMode === "think" ? "Think" : "Fast"}</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={sending || blocked}
+                  onClick={() => setWebSearch((v) => !v)}
+                  title="Ground answers with live Google Web Search & citations"
+                  className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border px-2 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50 ${
+                    webSearch
+                      ? "border-[#1D4ED8] bg-[#EFF4FF] text-[#1E40AF]"
+                      : "border-[#D9D2C5] bg-white text-[#5E554A] hover:bg-[#EFE9DF]"
+                  }`}
+                >
+                  <Icons8Icon name="globe" className="size-3.5" />
+                  <span>Web</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={sending || blocked || attachments.length >= 3}
+                  onClick={() => fileInputRef.current?.click()}
+                  title="Attach images, screenshots, .docx, .csv, .json, .txt, or code"
+                  aria-label="Attach image or file"
+                  className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-[#D9D2C5] bg-white text-[#5E554A] hover:bg-[#EFE9DF] hover:text-[#1F1B16] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  <Icons8Icon name="attach" className="size-4" />
+                </button>
+
+                <button
+                  type="button"
+                  disabled={sending || blocked}
+                  onClick={() => {
+                    setInput((prev) => (prev.startsWith("/") ? "" : "/"));
+                    textareaRef.current?.focus();
+                  }}
+                  title="Slash commands (/chart, /mermaid, /excel, /pdf, /docx, /web)"
+                  aria-label="Slash commands"
+                  className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-[#D9D2C5] bg-white text-[#5E554A] hover:bg-[#EFE9DF] hover:text-[#1F1B16] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  <Slash className="size-3.5" />
+                </button>
+              </div>
+
+              <div className="flex items-center gap-1.5 shrink-0">
+                <LiveVoiceButton
+                  disabled={sending || blocked}
+                  onAppendText={(spoken) =>
+                    setInput((prev) => (prev.trim() ? `${prev.trim()} ${spoken}` : spoken))
+                  }
+                  onSendLiveNotes={(spoken) => void submitPrompt(spoken)}
+                />
+                {sending ? (
+                  <Button type="button" size="sm" variant="destructive" onClick={handleStop} className="h-8 px-3 rounded-lg">
+                    <Square className="size-3 fill-current" />
+                    <span>Stop</span>
+                  </Button>
+                ) : (
+                  <Button
+                    type="submit"
+                    size="sm"
+                    variant="accent"
+                    disabled={blocked || (!input.trim() && attachments.length === 0)}
+                    className="h-8 px-3 rounded-lg"
+                  >
+                    <Send className="size-3.5" />
+                    <span>Ask</span>
+                  </Button>
+                )}
+              </div>
             </div>
           </div>
-          <p className="text-xs text-[#7B7266] px-1">
-            Type <kbd className="font-mono">/</kbd> for shortcuts · Drop{" "}
-            <span className="font-medium text-[#1F1B16]">.docx, .csv, .json, .txt</span>
+
+          <p className="hidden sm:block text-center text-[11px] text-[#7B7266]">
+            Type <kbd className="font-mono">/</kbd> for shortcuts · Paste screenshots (<kbd className="font-mono">Ctrl+V</kbd>) or drop{" "}
+            <span className="font-medium text-[#1F1B16]">images, .docx, .csv, .json, .txt</span>
           </p>
         </form>
       </aside>
