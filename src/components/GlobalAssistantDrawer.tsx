@@ -17,7 +17,7 @@ import {
   X,
 } from "lucide-react";
 import type { QuotaStatus } from "@/lib/admin";
-import { getGlobalThinkingPhrases } from "@/lib/ai/thinking-status";
+import { consumeChatSseStream } from "@/lib/ai/chat-stream";
 import { Icons8Icon, type Icons8IconName } from "@/components/icons/Icons8Icon";
 import { LiveVoiceButton } from "@/components/LiveVoiceButton";
 import {
@@ -30,6 +30,14 @@ import { parseJsonResponse } from "@/lib/client-json";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ChatMarkdown } from "./ChatMarkdown";
+import { ChatThinkingBlock } from "./ChatThinkingBlock";
+
+interface StreamDraftState {
+  status: string;
+  thinking: string;
+  content: string;
+  toolActions: string[];
+}
 
 interface ChatAttachmentMeta {
   name: string;
@@ -40,6 +48,7 @@ interface GlobalChatTurn {
   id: string;
   role: "user" | "assistant";
   content: string;
+  thinking?: string;
   attachments?: ChatAttachmentMeta[];
   toolActions?: string[];
   mcpToolsUsed?: string[];
@@ -165,7 +174,7 @@ export function GlobalAssistantDrawer({
   const [sending, setSending] = useState(false);
   const [wideMode, setWideMode] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [thinkingIdx, setThinkingIdx] = useState(0);
+  const [streamDraft, setStreamDraft] = useState<StreamDraftState | null>(null);
   const [queueNotice, setQueueNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -176,14 +185,10 @@ export function GlobalAssistantDrawer({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const latestDraftRef = useRef<StreamDraftState | null>(null);
 
   const activeThread = threads.find((t) => t.id === activeThreadId) ?? threads[0];
   const messages = useMemo(() => activeThread?.messages ?? [INITIAL_WELCOME], [activeThread]);
-  const lastUserTurn = [...messages].reverse().find((m) => m.role === "user");
-  const thinkingPhrases = getGlobalThinkingPhrases(
-    lastUserTurn?.content ?? "",
-    (lastUserTurn?.attachments?.length ?? 0) > 0 || attachments.length > 0,
-  );
 
   function updateActiveMessages(updater: (prev: GlobalChatTurn[]) => GlobalChatTurn[], titleCandidate?: string) {
     setThreads((prevThreads) => {
@@ -262,15 +267,7 @@ export function GlobalAssistantDrawer({
   useEffect(() => {
     if (!open) return;
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
-  }, [messages, sending, open]);
-
-  useEffect(() => {
-    if (!sending) return;
-    const id = window.setInterval(() => {
-      setThinkingIdx((prev) => (prev + 1) % thinkingPhrases.length);
-    }, 1800);
-    return () => window.clearInterval(id);
-  }, [sending, thinkingPhrases.length]);
+  }, [messages, sending, streamDraft?.content, streamDraft?.thinking, open]);
 
   useEffect(() => {
     if (!open) return;
@@ -295,8 +292,23 @@ export function GlobalAssistantDrawer({
     abortRef.current = controller;
     setError(null);
     setQueueNotice(null);
-    setThinkingIdx(0);
+    const initialDraft: StreamDraftState = {
+      status: "Responding…",
+      thinking: "",
+      content: "",
+      toolActions: [],
+    };
+    latestDraftRef.current = initialDraft;
+    setStreamDraft(initialDraft);
     setSending(true);
+
+    const patchDraft = (fn: (prev: StreamDraftState) => StreamDraftState) => {
+      setStreamDraft((prev) => {
+        const next = fn(prev ?? initialDraft);
+        latestDraftRef.current = next;
+        return next;
+      });
+    };
 
     try {
       const res = await fetch("/api/chat-global", {
@@ -309,51 +321,127 @@ export function GlobalAssistantDrawer({
           attachments: attachedFiles.map((a) => ({ name: a.name, textContent: a.textContent })),
         }),
       });
-      const json = await parseJsonResponse<{
+
+      const contentType = res.headers.get("content-type") ?? "";
+      if (!contentType.includes("text/event-stream")) {
+        const json = await parseJsonResponse<{
+          reply?: string;
+          thinking?: string;
+          toolActions?: string[];
+          mcpToolsUsed?: string[];
+          createdReportId?: string;
+          updatedReport?: { id: string; structuredData: Record<string, string> };
+          mutated?: boolean;
+          model?: string;
+          retryAfterSeconds?: number;
+          error?: string;
+        }>(res);
+
+        if (res.status === 429 && attempt < 1) {
+          const waitSecs = Math.max(2, Math.min(8, Number(json?.retryAfterSeconds ?? 4)));
+          setQueueNotice(`High concurrent traffic — retrying automatically in ${waitSecs}s…`);
+          await new Promise((r) => setTimeout(r, waitSecs * 1000));
+          setQueueNotice(null);
+          return runChatTurn(historyToSend, attachedFiles, attempt + 1);
+        }
+
+        if (!res.ok || !json?.reply) {
+          throw new Error(json?.error ?? `Could not reach Overall AI (HTTP ${res.status}).`);
+        }
+
+        const assistantTurn: GlobalChatTurn = {
+          id: `a-${crypto.randomUUID()}`,
+          role: "assistant",
+          content: json.reply,
+          ...(json.thinking ? { thinking: json.thinking } : {}),
+          toolActions: json.toolActions,
+          mcpToolsUsed: json.mcpToolsUsed,
+          createdReportId: json.createdReportId,
+          model: json.model,
+        };
+        updateActiveMessages(() => [...historyToSend, assistantTurn]);
+
+        if (json.updatedReport) {
+          window.dispatchEvent(new CustomEvent("accomplish:report-updated", { detail: json.updatedReport }));
+        }
+        if (json.mutated || json.createdReportId) {
+          router.refresh();
+        }
+        return;
+      }
+
+      type GlobalDonePayload = {
         reply?: string;
+        thinking?: string;
         toolActions?: string[];
         mcpToolsUsed?: string[];
         createdReportId?: string;
         updatedReport?: { id: string; structuredData: Record<string, string> };
         mutated?: boolean;
         model?: string;
-        retryAfterSeconds?: number;
-        error?: string;
-      }>(res);
+      };
 
-      if (res.status === 429 && attempt < 1) {
-        const waitSecs = Math.max(2, Math.min(8, Number(json?.retryAfterSeconds ?? 4)));
-        setQueueNotice(`High concurrent traffic — retrying automatically in ${waitSecs}s...`);
-        await new Promise((r) => setTimeout(r, waitSecs * 1000));
-        setQueueNotice(null);
-        return runChatTurn(historyToSend, attachedFiles, attempt + 1);
+      const donePayload = await consumeChatSseStream<GlobalDonePayload>(res, {
+        onStatus: (status) => patchDraft((prev) => ({ ...prev, status })),
+        onThinking: (delta) => patchDraft((prev) => ({ ...prev, thinking: prev.thinking + delta })),
+        onContent: (delta) => patchDraft((prev) => ({ ...prev, content: prev.content + delta })),
+        onToolAction: (action) =>
+          patchDraft((prev) =>
+            prev.toolActions.includes(action)
+              ? prev
+              : { ...prev, toolActions: [...prev.toolActions, action] },
+          ),
+        onReset: (content, thinking) =>
+          patchDraft((prev) => ({
+            ...prev,
+            ...(content !== undefined ? { content } : {}),
+            ...(thinking !== undefined ? { thinking } : {}),
+          })),
+      });
+
+      const finalReply = donePayload?.reply || latestDraftRef.current?.content.trim();
+      if (!finalReply) {
+        throw new Error("Could not reach Overall AI.");
       }
 
-      if (!res.ok || !json?.reply) {
-        throw new Error(json?.error ?? `Could not reach Overall AI (HTTP ${res.status}).`);
-      }
-
+      const finalThinking = donePayload?.thinking ?? (latestDraftRef.current?.thinking.trim() || undefined);
       const assistantTurn: GlobalChatTurn = {
         id: `a-${crypto.randomUUID()}`,
         role: "assistant",
-        content: json.reply,
-        toolActions: json.toolActions,
-        mcpToolsUsed: json.mcpToolsUsed,
-        createdReportId: json.createdReportId,
-        model: json.model,
+        content: finalReply,
+        ...(finalThinking ? { thinking: finalThinking } : {}),
+        toolActions: donePayload?.toolActions ?? latestDraftRef.current?.toolActions,
+        mcpToolsUsed: donePayload?.mcpToolsUsed,
+        createdReportId: donePayload?.createdReportId,
+        model: donePayload?.model,
       };
       updateActiveMessages(() => [...historyToSend, assistantTurn]);
 
-      if (json.updatedReport) {
-        window.dispatchEvent(new CustomEvent("accomplish:report-updated", { detail: json.updatedReport }));
+      if (donePayload?.updatedReport) {
+        window.dispatchEvent(new CustomEvent("accomplish:report-updated", { detail: donePayload.updatedReport }));
       }
-      if (json.mutated || json.createdReportId) {
+      if (donePayload?.mutated || donePayload?.createdReportId) {
         router.refresh();
       }
     } catch (err) {
       setQueueNotice(null);
       if (err instanceof DOMException && err.name === "AbortError") {
-        setError("Generation stopped.");
+        const partial = latestDraftRef.current?.content.trim();
+        const partialThink = latestDraftRef.current?.thinking.trim();
+        if (partial) {
+          updateActiveMessages(() => [
+            ...historyToSend,
+            {
+              id: `a-${crypto.randomUUID()}`,
+              role: "assistant",
+              content: partial,
+              ...(partialThink ? { thinking: partialThink } : {}),
+              toolActions: latestDraftRef.current?.toolActions,
+            },
+          ]);
+        } else {
+          setError("Generation stopped.");
+        }
       } else {
         setError(err instanceof Error ? err.message : "Failed to send message.");
       }
@@ -361,6 +449,8 @@ export function GlobalAssistantDrawer({
       if (abortRef.current === controller) {
         abortRef.current = null;
       }
+      latestDraftRef.current = null;
+      setStreamDraft(null);
       setSending(false);
     }
   }
@@ -702,7 +792,10 @@ export function GlobalAssistantDrawer({
                     }`}
                 >
                   {m.role === "assistant" ? (
-                    <ChatMarkdown content={m.content} />
+                    <>
+                      <ChatThinkingBlock thinking={m.thinking} />
+                      <ChatMarkdown content={m.content} />
+                    </>
                   ) : (
                     <>
                       {m.attachments && m.attachments.length > 0 && (
@@ -790,14 +883,40 @@ export function GlobalAssistantDrawer({
             </div>
           ))}
 
-          {sending && (
-            <div className="flex items-start">
-              <div className="inline-flex items-center gap-2 rounded-xl rounded-bl-xs border border-[#E6DFD3] bg-white px-3.5 py-2 text-xs text-[#5E554A]">
-                <Loader2 className="size-3.5 animate-spin text-[#1D4ED8]" />
-                <span className="font-medium">
-                  {queueNotice ?? thinkingPhrases[thinkingIdx % thinkingPhrases.length]}
-                </span>
+          {sending && streamDraft && (
+            <div className="flex flex-col items-start">
+              <div className="w-full max-w-[96%] rounded-xl rounded-bl-xs border border-[#E6DFD3] bg-white px-3.5 py-2.5 text-sm leading-relaxed text-[#1F1B16]">
+                <ChatThinkingBlock
+                  thinking={streamDraft.thinking}
+                  isActiveThinking={Boolean(streamDraft.thinking.trim()) && !streamDraft.content}
+                />
+                {streamDraft.content ? (
+                  <div>
+                    <ChatMarkdown content={streamDraft.content} streaming />
+                    <span
+                      aria-hidden="true"
+                      className="inline-block ml-0.5 h-3.5 w-1.5 align-middle rounded-xs bg-[#1D4ED8] animate-pulse"
+                    />
+                  </div>
+                ) : (
+                  <div className="inline-flex items-center gap-2 text-xs text-[#5E554A]">
+                    <Loader2 className="size-3.5 animate-spin text-[#1D4ED8]" />
+                    <span className="font-medium">
+                      {queueNotice ?? streamDraft.status}
+                    </span>
+                  </div>
+                )}
               </div>
+              {streamDraft.toolActions.length > 0 && (
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                  {streamDraft.toolActions.map((act, idx) => (
+                    <Badge key={idx} variant="success" className="font-medium">
+                      <Icons8Icon name="check" className="size-3.5" />
+                      {act}
+                    </Badge>
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </div>

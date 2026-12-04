@@ -10,7 +10,8 @@ import {
   resolveWeekNumber,
 } from "@/lib/internship-calendar";
 import { groqErrorResponse, stripThinkingTags } from "@/lib/ai/groq";
-import { groqChatWithTools, type GroqMessage } from "@/lib/ai/chat-tools";
+import { groqChatWithToolsStream, type GroqMessage } from "@/lib/ai/chat-tools";
+import { encodeSseEvent, friendlyToolStatus, sseResponseHeaders } from "@/lib/ai/chat-stream";
 import { compactJsonString } from "@/lib/ai/token-saver";
 import { computeReportStatus } from "@/lib/mcp/accomplish-mcp-server";
 import { openAccomplishMcpSession, type AccomplishMcpSession } from "@/lib/mcp/in-memory-bridge";
@@ -208,7 +209,7 @@ RULES:
 3. Hours: \`hours_this_week = worked_days × ${profile?.default_daily_hours ?? 8}\`; \`total_hours_worked = ${prevTotalNum} + hours_this_week\`.
 4. Always call \`set_report_fields\` or \`clear_report_fields\` before confirming edits. Never pretend empty fields were cleared.
 5. Accomplishments (\`mon_accomplishments\`-\`fri_accomplishments\`): Translate Tagalog/shorthand into past-tense English work tasks ONLY (no arrival/departure times, breaks, commute, markdown bullets). Max 1-${aiSettings.maxBulletsPerDay} lines/day (<=12 words/line, separated by \`\\n\`). Same for trainings/problems/solutions (1-2 short lines).
-6. Reply concisely in Markdown (no HTML tags like \`<br>\`). Supports \`\`\`chart, \`\`\`mermaid, and \`\`\`file blocks when asked.`;
+6. Directness: Answer directly in 1-3 crisp sentences or concise bullets (zero filler greetings, apologies, or repeating unchanged table data unless requested). Supports \`\`\`chart, \`\`\`mermaid, and \`\`\`file blocks when asked; no HTML tags like \`<br>\`.`;
 
     const recentMessages = body.data.messages.slice(-Math.min(10, contextWindowSize));
     const loopMessages: GroqMessage[] = [
@@ -245,142 +246,226 @@ RULES:
       (t) => !("function" in t && t.function?.name === "create_weekly_report"),
     );
 
-    for (let step = 0; step < 5; step++) {
-      const { completion, model } = await groqChatWithTools({
-        messages: loopMessages,
-        tools: reportTools,
-        toolChoice: nextToolChoice,
-        temperature: 0.2,
-        maxTokens: 1500,
-        preferredModel: usedModel || aiSettings.activeTextModel,
-        reasoningEffort: "medium",
-      });
-      nextToolChoice = "auto";
-      usedModel = model;
+    const stream = new ReadableStream<Uint8Array>({
+      async start(controller) {
+        let streamClosed = false;
+        const sendEvent = (evt: Parameters<typeof encodeSseEvent>[0]) => {
+          if (streamClosed || request.signal.aborted) return;
+          try {
+            controller.enqueue(encodeSseEvent(evt));
+          } catch {
+            streamClosed = true;
+          }
+        };
 
-      const msg = completion.choices[0]?.message;
-      if (!msg) break;
-
-      const toolCalls = msg.tool_calls ?? [];
-      if (toolCalls.length === 0) {
-        const draftReply = stripThinkingTags(msg.content ?? "");
-
-        if (!didMutateThisTurn && !forcedToolRetryUsed && looksLikeUnappliedMutation(draftReply)) {
-          forcedToolRetryUsed = true;
-          loopMessages.push({ role: "assistant", content: draftReply });
-          loopMessages.push({
-            role: "system",
-            content:
-              "You described updating or clearing report fields without calling a tool. Call set_report_fields or clear_report_fields now so the report data is actually updated.",
-          });
-          nextToolChoice = "required";
-          continue;
-        }
-
-        const defaultReply =
-          toolActions.length > 0
-            ? `All set — ${toolActions.join(", ").toLowerCase()} in your live report preview.`
-            : "Everything on your report looks good as-is.";
-        const reply = (draftReply || defaultReply).replace(/<br\s*\/?>/gi, "; ");
-        const status = computeReportStatus(workingData);
-
-        const nextHistory = [
-          ...body.data.messages.map((m, idx) => ({ id: `h-${idx}`, role: m.role, content: m.content })),
-          {
-            id: `a-${Date.now()}`,
-            role: "assistant" as const,
-            content: reply,
-            ...(toolActions.length ? { toolActions } : {}),
-            ...(mcpSession.mcpToolsUsed.length ? { mcpToolsUsed: mcpSession.mcpToolsUsed } : {}),
-          },
-        ].slice(-200);
-
-        await Promise.all([
-          supabase.from("prompt_usage_logs").insert({
-            user_id: user.id,
-            kind: "chat_report",
-            model: usedModel,
-          }),
-          persistConversation(supabase, user.id, body.data.reportId, workingData, nextHistory),
-        ]);
-        const quotaAfter = await getUserQuotaStatus(supabase, user.id, user.email);
-
-        return NextResponse.json({
-          reply,
-          structuredData: workingData,
-          updatedKeys: Array.from(updatedKeys),
-          toolActions,
-          mcpToolsUsed: mcpSession.mcpToolsUsed,
-          ...status,
-          model: usedModel,
-          quota: quotaAfter,
-        });
-      }
-
-      loopMessages.push({
-        role: "assistant",
-        content: msg.content ?? "",
-        tool_calls: toolCalls,
-      });
-
-      for (const tc of toolCalls) {
-        let args: Record<string, unknown> = {};
         try {
-          args = JSON.parse(tc.function.arguments || "{}") as Record<string, unknown>;
-        } catch {
-          args = {};
+          sendEvent({ type: "status", status: "Responding…" });
+
+          let thinkingTrace = "";
+
+          for (let step = 0; step < 5; step++) {
+            if (request.signal.aborted) return;
+            let stepDraftContent = "";
+
+            const { completion, model } = await groqChatWithToolsStream({
+              messages: loopMessages,
+              tools: reportTools,
+              toolChoice: nextToolChoice,
+              temperature: 0.2,
+              maxTokens: 900,
+              preferredModel: usedModel || aiSettings.activeTextModel,
+              reasoningEffort: "low",
+              signal: request.signal,
+              onStatus: (status) => sendEvent({ type: "status", status }),
+              onThinkingDelta: (delta) => {
+                thinkingTrace += delta;
+                sendEvent({ type: "thinking", delta });
+              },
+              onContentDelta: (delta) => {
+                stepDraftContent += delta;
+                sendEvent({ type: "content", delta });
+              },
+              onResetDraft: () => {
+                stepDraftContent = "";
+                thinkingTrace = "";
+                sendEvent({ type: "reset", content: "", thinking: "" });
+              },
+            });
+            nextToolChoice = "auto";
+            usedModel = model;
+
+            const msg = completion.choices[0]?.message;
+            if (!msg) break;
+
+            const toolCalls = msg.tool_calls ?? [];
+            if (toolCalls.length === 0) {
+              const draftReply = stripThinkingTags(msg.content ?? stepDraftContent);
+
+              if (!didMutateThisTurn && !forcedToolRetryUsed && looksLikeUnappliedMutation(draftReply)) {
+                forcedToolRetryUsed = true;
+                sendEvent({ type: "reset", content: "" });
+                sendEvent({ type: "status", status: "Updating report fields…" });
+                loopMessages.push({ role: "assistant", content: draftReply });
+                loopMessages.push({
+                  role: "system",
+                  content:
+                    "You described updating or clearing report fields without calling a tool. Call set_report_fields or clear_report_fields now so the report data is actually updated.",
+                });
+                nextToolChoice = "required";
+                continue;
+              }
+
+              const defaultReply =
+                toolActions.length > 0
+                  ? `Updated ${toolActions.join(", ").toLowerCase()} in your live preview.`
+                  : "Everything on your report looks good as-is.";
+              const reply = (draftReply || defaultReply).replace(/<br\s*\/?>/gi, "; ");
+              const status = computeReportStatus(workingData);
+
+              const nextHistory = [
+                ...body.data.messages.map((m, idx) => ({ id: `h-${idx}`, role: m.role, content: m.content })),
+                {
+                  id: `a-${Date.now()}`,
+                  role: "assistant" as const,
+                  content: reply,
+                  ...(toolActions.length ? { toolActions } : {}),
+                  ...(mcpSession!.mcpToolsUsed.length ? { mcpToolsUsed: mcpSession!.mcpToolsUsed } : {}),
+                },
+              ].slice(-200);
+
+              await Promise.all([
+                supabase.from("prompt_usage_logs").insert({
+                  user_id: user.id,
+                  kind: "chat_report",
+                  model: usedModel,
+                }),
+                persistConversation(supabase, user.id, body.data.reportId, workingData, nextHistory),
+              ]);
+              const quotaAfter = await getUserQuotaStatus(supabase, user.id, user.email);
+
+              sendEvent({
+                type: "done",
+                payload: {
+                  reply,
+                  ...(thinkingTrace.trim() ? { thinking: thinkingTrace.trim() } : {}),
+                  structuredData: workingData,
+                  updatedKeys: Array.from(updatedKeys),
+                  toolActions,
+                  mcpToolsUsed: mcpSession!.mcpToolsUsed,
+                  ...status,
+                  model: usedModel,
+                  quota: quotaAfter,
+                },
+              });
+              return;
+            }
+
+            if (stepDraftContent) {
+              sendEvent({ type: "reset", content: "" });
+            }
+
+            loopMessages.push({
+              role: "assistant",
+              content: msg.content ?? "",
+              tool_calls: toolCalls,
+            });
+
+            for (const tc of toolCalls) {
+              sendEvent({ type: "status", status: friendlyToolStatus(tc.function.name) });
+              let args: Record<string, unknown> = {};
+              try {
+                args = JSON.parse(tc.function.arguments || "{}") as Record<string, unknown>;
+              } catch {
+                args = {};
+              }
+
+              const beforeLen = toolActions.length;
+              const toolContent = await mcpSession!.callTool(tc.function.name, args);
+              for (const action of toolActions.slice(beforeLen)) {
+                sendEvent({ type: "tool_action", action });
+              }
+              loopMessages.push({
+                role: "tool",
+                tool_call_id: tc.id,
+                content: toolContent,
+              });
+            }
+            sendEvent({ type: "status", status: "Drafting reply…" });
+          }
+
+          const status = computeReportStatus(workingData);
+          const missingHints = status.missingEssential.slice(0, 2).map((m) => m.label);
+          const fallbackReply =
+            toolActions.length > 0
+              ? `Updated ${toolActions.join(", ").toLowerCase()}.${
+                  missingHints.length > 0 ? ` Next: ${missingHints.join(" & ")}.` : ""
+                }`
+              : "No changes needed. Tell me what to add or update.";
+
+          const nextHistory = [
+            ...body.data.messages.map((m, idx) => ({ id: `h-${idx}`, role: m.role, content: m.content })),
+            {
+              id: `a-${Date.now()}`,
+              role: "assistant" as const,
+              content: fallbackReply,
+              ...(toolActions.length ? { toolActions } : {}),
+              ...(mcpSession!.mcpToolsUsed.length ? { mcpToolsUsed: mcpSession!.mcpToolsUsed } : {}),
+            },
+          ].slice(-200);
+
+          await Promise.all([
+            supabase.from("prompt_usage_logs").insert({
+              user_id: user.id,
+              kind: "chat_report",
+              model: usedModel || aiSettings.activeTextModel,
+            }),
+            persistConversation(supabase, user.id, body.data.reportId, workingData, nextHistory),
+          ]);
+          const quotaAfter = await getUserQuotaStatus(supabase, user.id, user.email);
+
+          sendEvent({
+            type: "done",
+            payload: {
+              reply: fallbackReply,
+              ...(thinkingTrace.trim() ? { thinking: thinkingTrace.trim() } : {}),
+              structuredData: workingData,
+              updatedKeys: Array.from(updatedKeys),
+              toolActions,
+              mcpToolsUsed: mcpSession!.mcpToolsUsed,
+              ...status,
+              model: usedModel || aiSettings.activeTextModel,
+              quota: quotaAfter,
+            },
+          });
+        } catch (err) {
+          if (request.signal.aborted) return;
+          console.error("[chat-report:stream]", err);
+          const mapped = groqErrorResponse(err);
+          sendEvent({
+            type: "error",
+            error: mapped.message,
+            ...(mapped.retryAfterSeconds ? { retryAfterSeconds: mapped.retryAfterSeconds } : {}),
+          });
+        } finally {
+          await mcpSession?.close();
+          if (!streamClosed) {
+            streamClosed = true;
+            try {
+              controller.close();
+            } catch {
+              // Ignore already closed stream
+            }
+          }
         }
-
-        const toolContent = await mcpSession.callTool(tc.function.name, args);
-        loopMessages.push({
-          role: "tool",
-          tool_call_id: tc.id,
-          content: toolContent,
-        });
-      }
-    }
-
-    const status = computeReportStatus(workingData);
-    const missingHints = status.missingEssential.slice(0, 2).map((m) => m.label);
-    const fallbackReply =
-      toolActions.length > 0
-        ? `Done — updated ${toolActions.join(", ").toLowerCase()} on your live document preview.${
-            missingHints.length > 0 ? ` Whenever you're ready, share ${missingHints.join(" & ")} next.` : ""
-          }`
-        : "Got it — no report fields needed changes yet. Let me know what you'd like to add or adjust!";
-
-    const nextHistory = [
-      ...body.data.messages.map((m, idx) => ({ id: `h-${idx}`, role: m.role, content: m.content })),
-      {
-        id: `a-${Date.now()}`,
-        role: "assistant" as const,
-        content: fallbackReply,
-        ...(toolActions.length ? { toolActions } : {}),
-        ...(mcpSession.mcpToolsUsed.length ? { mcpToolsUsed: mcpSession.mcpToolsUsed } : {}),
       },
-    ].slice(-200);
-
-    await Promise.all([
-      supabase.from("prompt_usage_logs").insert({
-        user_id: user.id,
-        kind: "chat_report",
-        model: usedModel || aiSettings.activeTextModel,
-      }),
-      persistConversation(supabase, user.id, body.data.reportId, workingData, nextHistory),
-    ]);
-    const quotaAfter = await getUserQuotaStatus(supabase, user.id, user.email);
-
-    return NextResponse.json({
-      reply: fallbackReply,
-      structuredData: workingData,
-      updatedKeys: Array.from(updatedKeys),
-      toolActions,
-      mcpToolsUsed: mcpSession.mcpToolsUsed,
-      ...status,
-      model: usedModel || aiSettings.activeTextModel,
-      quota: quotaAfter,
+      async cancel() {
+        await mcpSession?.close();
+      },
     });
+
+    return new Response(stream, { headers: sseResponseHeaders() });
   } catch (err) {
+    await mcpSession?.close();
     console.error("[chat-report]", err);
     const mapped = groqErrorResponse(err);
     return NextResponse.json(
@@ -393,7 +478,5 @@ RULES:
         ...(mapped.retryAfterSeconds ? { headers: { "Retry-After": String(mapped.retryAfterSeconds) } } : {}),
       },
     );
-  } finally {
-    await mcpSession?.close();
   }
 }

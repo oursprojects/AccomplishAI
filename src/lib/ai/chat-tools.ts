@@ -1,3 +1,8 @@
 import "server-only";
 
-export { groqChatWithTools, type GroqMessage, type GroqTool } from "./groq";
+export {
+  groqChatWithTools,
+  groqChatWithToolsStream,
+  type GroqMessage,
+  type GroqTool,
+} from "./groq";

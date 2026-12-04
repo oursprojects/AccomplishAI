@@ -9,6 +9,33 @@ import {
   modelSupportsTools,
   stripThinkingTags,
 } from "./token-saver";
+import { ThinkingStreamSplitter } from "./thinking-stream";
+
+export interface StreamCallbacks {
+  onThinkingDelta?: (delta: string) => void;
+  onContentDelta?: (delta: string) => void;
+  signal?: AbortSignal;
+}
+
+function linkTimeoutAndSignal(timeoutMs: number, external?: AbortSignal): { signal: AbortSignal; cleanup: () => void } {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(new Error("AI request timed out.")), timeoutMs);
+  const onExternalAbort = () => controller.abort(external?.reason);
+  if (external) {
+    if (external.aborted) {
+      controller.abort(external.reason);
+    } else {
+      external.addEventListener("abort", onExternalAbort, { once: true });
+    }
+  }
+  return {
+    signal: controller.signal,
+    cleanup: () => {
+      clearTimeout(timer);
+      external?.removeEventListener("abort", onExternalAbort);
+    },
+  };
+}
 
 export interface UnifiedMessage {
   role: "system" | "user" | "assistant" | "tool";
@@ -84,7 +111,7 @@ function resolveAnthropicEndpoint(baseUrl: string): string {
   return `${clean}/v1/messages`;
 }
 
-async function callOpenAiCompatible(opts: {
+interface InvokeProviderOpts {
   provider: AiProviderConnection;
   model: string;
   messages: UnifiedMessage[];
@@ -93,7 +120,10 @@ async function callOpenAiCompatible(opts: {
   temperature: number;
   maxTokens: number;
   jsonMode?: boolean;
-}): Promise<UnifiedChatCompletion> {
+  signal?: AbortSignal;
+}
+
+async function fetchOpenAiResponse(opts: InvokeProviderOpts, stream: boolean): Promise<{ res: Response; cleanup: () => void }> {
   const apiKey = opts.provider.apiKey?.trim();
   if (!apiKey) throw new ProviderHttpError(401, `Provider "${opts.provider.label}" has no API key configured.`);
 
@@ -112,7 +142,7 @@ async function callOpenAiCompatible(opts: {
   const cappedMaxTokens = isCompactGemmaModel(opts.model)
     ? Math.min(opts.maxTokens, 1400)
     : tokenSaverOn
-      ? Math.min(opts.maxTokens, 2400)
+      ? Math.min(opts.maxTokens, 2000)
       : opts.maxTokens;
 
   const formattedMessages = budgetedMessages.map((m) => {
@@ -133,6 +163,7 @@ async function callOpenAiCompatible(opts: {
       messages: formattedMessages,
       temperature: opts.provider.temperature ?? opts.temperature,
       max_tokens: cappedMaxTokens,
+      ...(stream ? { stream: true } : {}),
     };
 
     if (allowReasoningEffort) {
@@ -148,54 +179,201 @@ async function callOpenAiCompatible(opts: {
     return payload;
   };
 
-  const timeoutMs = Math.max(5000, (opts.provider.timeoutSeconds ?? 35) * 1000);
+  const timeoutMs = Math.max(8000, (opts.provider.timeoutSeconds ?? 35) * 1000);
+  const linked = linkTimeoutAndSignal(timeoutMs, opts.signal);
+
   const fetchPayload = (allowResponseFormat: boolean, allowReasoningEffort: boolean) =>
     fetch(url, {
       method: "POST",
       headers,
       body: JSON.stringify(buildPayload(allowResponseFormat, allowReasoningEffort)),
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: linked.signal,
     });
 
-  let res = await fetchPayload(true, supportsReasoningEffort);
+  let res: Response;
+  try {
+    res = await fetchPayload(true, supportsReasoningEffort);
 
-  // Some providers/models reject `reasoning_effort` or strict `response_format=json_object` with HTTP 400; retry without them
-  if (res.status === 400 && supportsReasoningEffort) {
-    res = await fetchPayload(true, false);
-  }
-  if (res.status === 400 && opts.jsonMode && !(opts.tools && opts.tools.length > 0)) {
-    res = await fetchPayload(false, false);
-  }
-
-  if (!res.ok) {
-    const errText = await res.text().catch(() => "");
-    if (res.status === 429 || res.status === 413 || res.status === 503) {
-      const retryRaw = res.headers.get("retry-after");
-      const retrySec = retryRaw && Number.isFinite(Number(retryRaw)) ? Math.max(10, Math.min(60, Number(retryRaw))) : 25;
-      markExternalModelCooldown(opts.provider.id, opts.model, retrySec * 1000);
+    // Some providers/models reject `reasoning_effort` or strict `response_format=json_object` with HTTP 400; retry without them
+    if (res.status === 400 && supportsReasoningEffort) {
+      res = await fetchPayload(true, false);
     }
-    throw new ProviderHttpError(
-      res.status,
-      `${opts.provider.label} (${opts.model}) HTTP ${res.status}: ${errText.slice(0, 240)}`,
-    );
+    if (res.status === 400 && opts.jsonMode && !(opts.tools && opts.tools.length > 0)) {
+      res = await fetchPayload(false, false);
+    }
+
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      if (res.status === 429 || res.status === 413 || res.status === 503) {
+        const retryRaw = res.headers.get("retry-after");
+        const retrySec = retryRaw && Number.isFinite(Number(retryRaw)) ? Math.max(10, Math.min(60, Number(retryRaw))) : 25;
+        markExternalModelCooldown(opts.provider.id, opts.model, retrySec * 1000);
+      }
+      throw new ProviderHttpError(
+        res.status,
+        `${opts.provider.label} (${opts.model}) HTTP ${res.status}: ${errText.slice(0, 240)}`,
+      );
+    }
+  } catch (err) {
+    linked.cleanup();
+    throw err;
   }
 
-  const data = (await res.json()) as UnifiedChatCompletion;
-  if (typeof data.choices?.[0]?.message?.content === "string") {
-    data.choices[0].message.content = stripThinkingTags(data.choices[0].message.content);
-  }
-  return data;
+  return { res, cleanup: linked.cleanup };
 }
 
-async function callAnthropicMessages(opts: {
-  provider: AiProviderConnection;
-  model: string;
-  messages: UnifiedMessage[];
-  tools?: UnifiedTool[];
-  toolChoice?: "auto" | "required" | "none";
-  temperature: number;
-  maxTokens: number;
-}): Promise<UnifiedChatCompletion> {
+async function callOpenAiCompatible(opts: InvokeProviderOpts): Promise<UnifiedChatCompletion> {
+  const { res, cleanup } = await fetchOpenAiResponse(opts, false);
+  try {
+    const data = (await res.json()) as UnifiedChatCompletion;
+    if (typeof data.choices?.[0]?.message?.content === "string") {
+      data.choices[0].message.content = stripThinkingTags(data.choices[0].message.content);
+    }
+    return data;
+  } finally {
+    cleanup();
+  }
+}
+
+async function callOpenAiCompatibleStream(
+  opts: InvokeProviderOpts & StreamCallbacks,
+): Promise<{ completion: UnifiedChatCompletion; thinking: string }> {
+  const { res, cleanup } = await fetchOpenAiResponse(opts, true);
+  try {
+    const contentType = res.headers.get("content-type") ?? "";
+    if (!contentType.includes("text/event-stream") || !res.body) {
+      const data = (await res.json()) as UnifiedChatCompletion;
+      const raw = data.choices?.[0]?.message?.content ?? "";
+      const clean = stripThinkingTags(raw);
+      if (data.choices?.[0]?.message) {
+        data.choices[0].message.content = clean;
+      }
+      if (clean) opts.onContentDelta?.(clean);
+      return { completion: data, thinking: "" };
+    }
+
+    let contentBuf = "";
+    let thinkingBuf = "";
+    const toolCallsByIndex = new Map<number, { id: string; type: "function"; function: { name: string; arguments: string } }>();
+    let usage: UnifiedChatCompletion["usage"];
+
+    const splitter = new ThinkingStreamSplitter({
+      onContent: (delta) => {
+        contentBuf += delta;
+        opts.onContentDelta?.(delta);
+      },
+      onThinking: (delta) => {
+        thinkingBuf += delta;
+        opts.onThinkingDelta?.(delta);
+      },
+    });
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let sseBuffer = "";
+
+    const handleLine = (rawLine: string) => {
+      const line = rawLine.trim();
+      if (!line.startsWith("data:")) return;
+      const payload = line.slice(5).trim();
+      if (!payload || payload === "[DONE]") return;
+
+      let chunk: {
+        choices?: Array<{
+          delta?: {
+            content?: string | null;
+            reasoning?: string | null;
+            reasoning_content?: string | null;
+            tool_calls?: Array<{
+              index?: number;
+              id?: string;
+              type?: "function";
+              function?: { name?: string; arguments?: string };
+            }>;
+          };
+        }>;
+        usage?: UnifiedChatCompletion["usage"];
+      };
+      try {
+        chunk = JSON.parse(payload);
+      } catch {
+        return;
+      }
+
+      if (chunk.usage) usage = chunk.usage;
+      const delta = chunk.choices?.[0]?.delta;
+      if (!delta) return;
+
+      const reasoningChunk = delta.reasoning_content ?? delta.reasoning;
+      if (typeof reasoningChunk === "string" && reasoningChunk.length > 0) {
+        thinkingBuf += reasoningChunk;
+        opts.onThinkingDelta?.(reasoningChunk);
+      }
+
+      if (typeof delta.content === "string" && delta.content.length > 0) {
+        splitter.push(delta.content);
+      }
+
+      if (Array.isArray(delta.tool_calls)) {
+        for (const tc of delta.tool_calls) {
+          const idx = tc.index ?? 0;
+          const existing = toolCallsByIndex.get(idx) ?? {
+            id: tc.id || `call_${idx}`,
+            type: "function" as const,
+            function: { name: "", arguments: "" },
+          };
+          if (tc.id) existing.id = tc.id;
+          if (tc.function?.name) existing.function.name += tc.function.name;
+          if (tc.function?.arguments) existing.function.arguments += tc.function.arguments;
+          toolCallsByIndex.set(idx, existing);
+        }
+      }
+    };
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (value) {
+        sseBuffer += decoder.decode(value, { stream: true });
+        let nl = sseBuffer.indexOf("\n");
+        while (nl !== -1) {
+          handleLine(sseBuffer.slice(0, nl));
+          sseBuffer = sseBuffer.slice(nl + 1);
+          nl = sseBuffer.indexOf("\n");
+        }
+      }
+      if (done) break;
+    }
+    if (sseBuffer.trim()) handleLine(sseBuffer);
+    splitter.flush();
+
+    const orderedTools = Array.from(toolCallsByIndex.entries())
+      .sort(([a], [b]) => a - b)
+      .map(([, tc]) => tc);
+
+    return {
+      thinking: thinkingBuf.trim(),
+      completion: {
+        choices: [
+          {
+            message: {
+              role: "assistant",
+              content: contentBuf.trim(),
+              ...(orderedTools.length > 0 ? { tool_calls: orderedTools } : {}),
+            },
+          },
+        ],
+        ...(usage ? { usage } : {}),
+      },
+    };
+  } finally {
+    cleanup();
+  }
+}
+
+async function fetchAnthropicResponse(
+  opts: Omit<InvokeProviderOpts, "jsonMode">,
+  stream: boolean,
+): Promise<{ res: Response; cleanup: () => void }> {
   const apiKey = opts.provider.apiKey?.trim();
   if (!apiKey) throw new ProviderHttpError(401, `Provider "${opts.provider.label}" has no API key configured.`);
 
@@ -253,6 +431,7 @@ async function callAnthropicMessages(opts: {
     max_tokens: opts.maxTokens,
     temperature: opts.provider.temperature ?? opts.temperature,
     messages: anthropicMessages,
+    ...(stream ? { stream: true } : {}),
   };
   if (systemParts.length > 0) {
     body.system = systemParts.join("\n\n");
@@ -270,85 +449,221 @@ async function callAnthropicMessages(opts: {
     }
   }
 
-  const timeoutMs = Math.max(5000, (opts.provider.timeoutSeconds ?? 35) * 1000);
-  const res = await fetch(resolveAnthropicEndpoint(opts.provider.endpointUrl), {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-api-key": apiKey,
-      "anthropic-version": "2023-06-01",
-      ...parseCustomHeaders(opts.provider.customHeadersJson),
-    },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(timeoutMs),
-  });
-
-  if (!res.ok) {
-    const errText = await res.text().catch(() => "");
-    throw new ProviderHttpError(
-      res.status,
-      `${opts.provider.label} (${opts.model}) HTTP ${res.status}: ${errText.slice(0, 240)}`,
-    );
-  }
-
-  const json = (await res.json()) as {
-    content?: Array<
-      | { type: "text"; text?: string }
-      | { type: "tool_use"; id: string; name: string; input?: unknown }
-    >;
-    usage?: { input_tokens?: number; output_tokens?: number };
-  };
-
-  const textParts: string[] = [];
-  const toolCalls: NonNullable<UnifiedChatCompletion["choices"][0]["message"]["tool_calls"]> = [];
-
-  for (const block of json.content ?? []) {
-    if (block.type === "text" && block.text) {
-      textParts.push(block.text);
-    } else if (block.type === "tool_use") {
-      toolCalls.push({
-        id: block.id,
-        type: "function",
-        function: {
-          name: block.name,
-          arguments: JSON.stringify(block.input ?? {}),
-        },
-      });
-    }
-  }
-
-  return {
-    choices: [
-      {
-        message: {
-          role: "assistant",
-          content: stripThinkingTags(textParts.join("\n")),
-          ...(toolCalls.length > 0 ? { tool_calls: toolCalls } : {}),
-        },
+  const timeoutMs = Math.max(8000, (opts.provider.timeoutSeconds ?? 35) * 1000);
+  const linked = linkTimeoutAndSignal(timeoutMs, opts.signal);
+  try {
+    const res = await fetch(resolveAnthropicEndpoint(opts.provider.endpointUrl), {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": apiKey,
+        "anthropic-version": "2023-06-01",
+        ...parseCustomHeaders(opts.provider.customHeadersJson),
       },
-    ],
-    usage: {
-      prompt_tokens: json.usage?.input_tokens ?? 0,
-      completion_tokens: json.usage?.output_tokens ?? 0,
-      total_tokens: (json.usage?.input_tokens ?? 0) + (json.usage?.output_tokens ?? 0),
-    },
-  };
+      body: JSON.stringify(body),
+      signal: linked.signal,
+    });
+
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      throw new ProviderHttpError(
+        res.status,
+        `${opts.provider.label} (${opts.model}) HTTP ${res.status}: ${errText.slice(0, 240)}`,
+      );
+    }
+
+    return { res, cleanup: linked.cleanup };
+  } catch (err) {
+    linked.cleanup();
+    throw err;
+  }
 }
 
-export async function invokeExternalProvider(opts: {
-  provider: AiProviderConnection;
-  model: string;
-  messages: UnifiedMessage[];
-  tools?: UnifiedTool[];
-  toolChoice?: "auto" | "required" | "none";
-  temperature: number;
-  maxTokens: number;
-  jsonMode?: boolean;
-}): Promise<UnifiedChatCompletion> {
+async function callAnthropicMessages(opts: Omit<InvokeProviderOpts, "jsonMode">): Promise<UnifiedChatCompletion> {
+  const { res, cleanup } = await fetchAnthropicResponse(opts, false);
+  try {
+    const json = (await res.json()) as {
+      content?: Array<
+        | { type: "text"; text?: string }
+        | { type: "tool_use"; id: string; name: string; input?: unknown }
+      >;
+      usage?: { input_tokens?: number; output_tokens?: number };
+    };
+
+    const textParts: string[] = [];
+    const toolCalls: NonNullable<UnifiedChatCompletion["choices"][0]["message"]["tool_calls"]> = [];
+
+    for (const block of json.content ?? []) {
+      if (block.type === "text" && block.text) {
+        textParts.push(block.text);
+      } else if (block.type === "tool_use") {
+        toolCalls.push({
+          id: block.id,
+          type: "function",
+          function: {
+            name: block.name,
+            arguments: JSON.stringify(block.input ?? {}),
+          },
+        });
+      }
+    }
+
+    return {
+      choices: [
+        {
+          message: {
+            role: "assistant",
+            content: stripThinkingTags(textParts.join("\n")),
+            ...(toolCalls.length > 0 ? { tool_calls: toolCalls } : {}),
+          },
+        },
+      ],
+      usage: {
+        prompt_tokens: json.usage?.input_tokens ?? 0,
+        completion_tokens: json.usage?.output_tokens ?? 0,
+        total_tokens: (json.usage?.input_tokens ?? 0) + (json.usage?.output_tokens ?? 0),
+      },
+    };
+  } finally {
+    cleanup();
+  }
+}
+
+async function callAnthropicMessagesStream(
+  opts: Omit<InvokeProviderOpts, "jsonMode"> & StreamCallbacks,
+): Promise<{ completion: UnifiedChatCompletion; thinking: string }> {
+  const { res, cleanup } = await fetchAnthropicResponse(opts, true);
+  try {
+    const contentType = res.headers.get("content-type") ?? "";
+    if (!contentType.includes("text/event-stream") || !res.body) {
+      const completion = await callAnthropicMessages(opts);
+      const text = completion.choices[0]?.message?.content ?? "";
+      if (text) opts.onContentDelta?.(text);
+      return { completion, thinking: "" };
+    }
+
+    let contentBuf = "";
+    let thinkingBuf = "";
+    const toolBlocks = new Map<number, { id: string; type: "function"; function: { name: string; arguments: string } }>();
+    let inputTokens = 0;
+    let outputTokens = 0;
+
+    const splitter = new ThinkingStreamSplitter({
+      onContent: (delta) => {
+        contentBuf += delta;
+        opts.onContentDelta?.(delta);
+      },
+      onThinking: (delta) => {
+        thinkingBuf += delta;
+        opts.onThinkingDelta?.(delta);
+      },
+    });
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let sseBuffer = "";
+
+    const handleLine = (rawLine: string) => {
+      const line = rawLine.trim();
+      if (!line.startsWith("data:")) return;
+      const payload = line.slice(5).trim();
+      if (!payload) return;
+
+      let evt: {
+        type?: string;
+        index?: number;
+        message?: { usage?: { input_tokens?: number } };
+        usage?: { output_tokens?: number };
+        content_block?: { type?: string; id?: string; name?: string };
+        delta?: { type?: string; text?: string; thinking?: string; partial_json?: string };
+      };
+      try {
+        evt = JSON.parse(payload);
+      } catch {
+        return;
+      }
+
+      if (evt.type === "message_start" && evt.message?.usage?.input_tokens) {
+        inputTokens = evt.message.usage.input_tokens;
+      } else if (evt.type === "message_delta" && evt.usage?.output_tokens) {
+        outputTokens = evt.usage.output_tokens;
+      } else if (evt.type === "content_block_start" && evt.content_block?.type === "tool_use") {
+        toolBlocks.set(evt.index ?? 0, {
+          id: evt.content_block.id || `tool_${evt.index ?? 0}`,
+          type: "function",
+          function: { name: evt.content_block.name || "", arguments: "" },
+        });
+      } else if (evt.type === "content_block_delta" && evt.delta) {
+        if (evt.delta.type === "thinking_delta" && evt.delta.thinking) {
+          thinkingBuf += evt.delta.thinking;
+          opts.onThinkingDelta?.(evt.delta.thinking);
+        } else if (evt.delta.type === "text_delta" && evt.delta.text) {
+          splitter.push(evt.delta.text);
+        } else if (evt.delta.type === "input_json_delta" && evt.delta.partial_json) {
+          const tb = toolBlocks.get(evt.index ?? 0);
+          if (tb) tb.function.arguments += evt.delta.partial_json;
+        }
+      }
+    };
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (value) {
+        sseBuffer += decoder.decode(value, { stream: true });
+        let nl = sseBuffer.indexOf("\n");
+        while (nl !== -1) {
+          handleLine(sseBuffer.slice(0, nl));
+          sseBuffer = sseBuffer.slice(nl + 1);
+          nl = sseBuffer.indexOf("\n");
+        }
+      }
+      if (done) break;
+    }
+    if (sseBuffer.trim()) handleLine(sseBuffer);
+    splitter.flush();
+
+    const orderedTools = Array.from(toolBlocks.entries())
+      .sort(([a], [b]) => a - b)
+      .map(([, tc]) => tc);
+
+    return {
+      thinking: thinkingBuf.trim(),
+      completion: {
+        choices: [
+          {
+            message: {
+              role: "assistant",
+              content: contentBuf.trim(),
+              ...(orderedTools.length > 0 ? { tool_calls: orderedTools } : {}),
+            },
+          },
+        ],
+        usage: {
+          prompt_tokens: inputTokens,
+          completion_tokens: outputTokens,
+          total_tokens: inputTokens + outputTokens,
+        },
+      },
+    };
+  } finally {
+    cleanup();
+  }
+}
+
+export async function invokeExternalProvider(opts: InvokeProviderOpts): Promise<UnifiedChatCompletion> {
   if (opts.provider.apiFormat === "anthropic_messages" || opts.provider.kind === "claude") {
     return callAnthropicMessages(opts);
   }
   return callOpenAiCompatible(opts);
+}
+
+export async function streamExternalProvider(
+  opts: InvokeProviderOpts & StreamCallbacks,
+): Promise<{ completion: UnifiedChatCompletion; thinking: string }> {
+  if (opts.provider.apiFormat === "anthropic_messages" || opts.provider.kind === "claude") {
+    return callAnthropicMessagesStream(opts);
+  }
+  return callOpenAiCompatibleStream(opts);
 }
 
 const providerCursorMap = new Map<string, number>();

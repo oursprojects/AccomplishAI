@@ -9,7 +9,8 @@ import {
   parseHoursNumber,
 } from "@/lib/internship-calendar";
 import { groqErrorResponse, stripThinkingTags } from "@/lib/ai/groq";
-import { groqChatWithTools, type GroqMessage } from "@/lib/ai/chat-tools";
+import { groqChatWithToolsStream, type GroqMessage } from "@/lib/ai/chat-tools";
+import { encodeSseEvent, friendlyToolStatus, sseResponseHeaders } from "@/lib/ai/chat-stream";
 import { compactJsonString, needsWorkspaceTools } from "@/lib/ai/token-saver";
 import { emptyReport, reportDataSchema, type ReportData } from "@/lib/report-schema";
 import { computeReportStatus } from "@/lib/mcp/accomplish-mcp-server";
@@ -216,10 +217,18 @@ Rules:
 1. Answer general coding/writing/math/study cleanly. Use snapshot strictly for workspace Qs; call tools when querying/editing reports, hours, holidays, or profile.
 2. Charts -> \`\`\`chart JSON ({"type":"bar|line|area|pie|donut","title":"...","unit":"hrs","data":[{"label":"...","value":40}]}). Diagrams -> \`\`\`mermaid.
 3. Export files -> \`\`\`file JSON ({"format":"docx|pdf|xlsx","filename":"...","title":"...","sections":[{"heading":"...","paragraphs":["..."],"bullets":["..."],"chart":{...},"mermaid":"..."}],"table":{"headers":[...],"rows":[...]}}).
-4. Report fields: past-tense English tasks only, ALL CAPS names, Month Day Year dates.`;
+4. Report fields: past-tense English tasks only, ALL CAPS names, Month Day Year dates.
+5. Directness: Give direct answers with zero filler greetings, apologies, restating the question, or wrap-ups. Keep replies tight unless the user asks for code, charts, diagrams, or exported files.`;
 
     const recentMessages = body.data.messages.slice(-Math.min(10, contextWindowSize));
     const attachWorkspaceTools = needsWorkspaceTools(recentMessages, body.data.currentPath);
+    const lastUserText = recentMessages[recentMessages.length - 1]?.content ?? "";
+    const wantsDetailedOutput =
+      body.data.attachments.length > 0 ||
+      /\b(?:chart|mermaid|flowchart|diagram|pdf|docx|xlsx|excel|export|code|script|example|table|essay|letter|explain|how|why|compare|analyze|detail|breakdown)\b/i.test(
+        lastUserText,
+      );
+    const maxReplyTokens = wantsDetailedOutput ? 1800 : 950;
     const maxCharsPerAttachment = Math.max(3000, Math.floor(9000 / Math.max(1, body.data.attachments.length)));
     const attachmentContext =
       body.data.attachments.length > 0
@@ -270,100 +279,186 @@ Rules:
       },
     });
 
-    for (let step = 0; step < 5; step++) {
-      const { completion, model } = await groqChatWithTools({
-        messages: loopMessages,
-        tools: attachWorkspaceTools ? mcpSession.groqTools : undefined,
-        toolChoice: attachWorkspaceTools ? nextToolChoice : undefined,
-        temperature: 0.35,
-        maxTokens: 2000,
-        preferredModel: usedModel || aiSettings.activeTextModel,
-        reasoningEffort: "medium",
-      });
-      nextToolChoice = "auto";
-      usedModel = model;
+    const stream = new ReadableStream<Uint8Array>({
+      async start(controller) {
+        let streamClosed = false;
+        const sendEvent = (evt: Parameters<typeof encodeSseEvent>[0]) => {
+          if (streamClosed || request.signal.aborted) return;
+          try {
+            controller.enqueue(encodeSseEvent(evt));
+          } catch {
+            streamClosed = true;
+          }
+        };
 
-      const msg = completion.choices[0]?.message;
-      if (!msg) break;
-
-      const toolCalls = msg.tool_calls ?? [];
-      if (toolCalls.length === 0) {
-        const draftReply = stripThinkingTags(msg.content ?? "");
-        if (!mutated && !forcedToolRetryUsed && looksLikeUnappliedGlobalMutation(draftReply)) {
-          forcedToolRetryUsed = true;
-          loopMessages.push({ role: "assistant", content: draftReply });
-          loopMessages.push({
-            role: "system",
-            content:
-              "You described creating or modifying Supabase data without calling an MCP tool. Call the appropriate MCP tool now before replying.",
-          });
-          nextToolChoice = "required";
-          continue;
-        }
-        const reply = draftReply || "Done! Checked your workspace.";
-
-        await supabase.from("prompt_usage_logs").insert({
-          user_id: user.id,
-          kind: "chat_global",
-          model: usedModel,
-        });
-        const quotaAfter = await getUserQuotaStatus(supabase, user.id, user.email);
-
-        return NextResponse.json({
-          reply,
-          toolActions: Array.from(new Set(toolActions)),
-          mcpToolsUsed: Array.from(new Set(mcpSession.mcpToolsUsed)),
-          createdReportId,
-          updatedReport,
-          mutated,
-          model: usedModel,
-          quota: quotaAfter,
-        });
-      }
-
-      loopMessages.push({
-        role: "assistant",
-        content: msg.content ?? "",
-        tool_calls: toolCalls,
-      });
-
-      for (const tc of toolCalls) {
-        let args: Record<string, unknown> = {};
         try {
-          args = JSON.parse(tc.function.arguments || "{}") as Record<string, unknown>;
-        } catch {
-          args = {};
+          sendEvent({ type: "status", status: "Responding…" });
+
+          let thinkingTrace = "";
+
+          for (let step = 0; step < 5; step++) {
+            if (request.signal.aborted) return;
+            let stepDraftContent = "";
+
+            const { completion, model } = await groqChatWithToolsStream({
+              messages: loopMessages,
+              tools: attachWorkspaceTools ? mcpSession!.groqTools : undefined,
+              toolChoice: attachWorkspaceTools ? nextToolChoice : undefined,
+              temperature: 0.3,
+              maxTokens: maxReplyTokens,
+              preferredModel: usedModel || aiSettings.activeTextModel,
+              reasoningEffort: "low",
+              signal: request.signal,
+              onStatus: (status) => sendEvent({ type: "status", status }),
+              onThinkingDelta: (delta) => {
+                thinkingTrace += delta;
+                sendEvent({ type: "thinking", delta });
+              },
+              onContentDelta: (delta) => {
+                stepDraftContent += delta;
+                sendEvent({ type: "content", delta });
+              },
+              onResetDraft: () => {
+                stepDraftContent = "";
+                thinkingTrace = "";
+                sendEvent({ type: "reset", content: "", thinking: "" });
+              },
+            });
+            nextToolChoice = "auto";
+            usedModel = model;
+
+            const msg = completion.choices[0]?.message;
+            if (!msg) break;
+
+            const toolCalls = msg.tool_calls ?? [];
+            if (toolCalls.length === 0) {
+              const draftReply = stripThinkingTags(msg.content ?? stepDraftContent);
+              if (!mutated && !forcedToolRetryUsed && looksLikeUnappliedGlobalMutation(draftReply)) {
+                forcedToolRetryUsed = true;
+                sendEvent({ type: "reset", content: "" });
+                sendEvent({ type: "status", status: "Applying workspace updates…" });
+                loopMessages.push({ role: "assistant", content: draftReply });
+                loopMessages.push({
+                  role: "system",
+                  content:
+                    "You described creating or modifying Supabase data without calling an MCP tool. Call the appropriate MCP tool now before replying.",
+                });
+                nextToolChoice = "required";
+                continue;
+              }
+              const reply = draftReply || "Done.";
+
+              await supabase.from("prompt_usage_logs").insert({
+                user_id: user.id,
+                kind: "chat_global",
+                model: usedModel,
+              });
+              const quotaAfter = await getUserQuotaStatus(supabase, user.id, user.email);
+
+              sendEvent({
+                type: "done",
+                payload: {
+                  reply,
+                  ...(thinkingTrace.trim() ? { thinking: thinkingTrace.trim() } : {}),
+                  toolActions: Array.from(new Set(toolActions)),
+                  mcpToolsUsed: Array.from(new Set(mcpSession!.mcpToolsUsed)),
+                  createdReportId,
+                  updatedReport,
+                  mutated,
+                  model: usedModel,
+                  quota: quotaAfter,
+                },
+              });
+              return;
+            }
+
+            // Clear any pre-tool filler tokens before executing tools and streaming the final response
+            if (stepDraftContent) {
+              sendEvent({ type: "reset", content: "" });
+            }
+
+            loopMessages.push({
+              role: "assistant",
+              content: msg.content ?? "",
+              tool_calls: toolCalls,
+            });
+
+            for (const tc of toolCalls) {
+              sendEvent({ type: "status", status: friendlyToolStatus(tc.function.name) });
+              let args: Record<string, unknown> = {};
+              try {
+                args = JSON.parse(tc.function.arguments || "{}") as Record<string, unknown>;
+              } catch {
+                args = {};
+              }
+              const beforeLen = toolActions.length;
+              const toolContent = await mcpSession!.callTool(tc.function.name, args);
+              for (const action of toolActions.slice(beforeLen)) {
+                sendEvent({ type: "tool_action", action });
+              }
+              loopMessages.push({
+                role: "tool",
+                tool_call_id: tc.id,
+                content: toolContent,
+              });
+            }
+            sendEvent({ type: "status", status: "Drafting reply…" });
+          }
+
+          await supabase.from("prompt_usage_logs").insert({
+            user_id: user.id,
+            kind: "chat_global",
+            model: usedModel || aiSettings.activeTextModel,
+          });
+          const quotaAfter = await getUserQuotaStatus(supabase, user.id, user.email);
+          const fallbackReply =
+            toolActions.length > 0
+              ? `Done — ${Array.from(new Set(toolActions)).join(", ").toLowerCase()}.`
+              : "Checked your workspace.";
+
+          sendEvent({
+            type: "done",
+            payload: {
+              reply: fallbackReply,
+              ...(thinkingTrace.trim() ? { thinking: thinkingTrace.trim() } : {}),
+              toolActions: Array.from(new Set(toolActions)),
+              mcpToolsUsed: Array.from(new Set(mcpSession!.mcpToolsUsed)),
+              createdReportId,
+              updatedReport,
+              mutated,
+              model: usedModel || aiSettings.activeTextModel,
+              quota: quotaAfter,
+            },
+          });
+        } catch (err) {
+          if (request.signal.aborted) return;
+          console.error("[chat-global:stream]", err);
+          const mapped = groqErrorResponse(err);
+          sendEvent({
+            type: "error",
+            error: mapped.message,
+            ...(mapped.retryAfterSeconds ? { retryAfterSeconds: mapped.retryAfterSeconds } : {}),
+          });
+        } finally {
+          await mcpSession?.close();
+          if (!streamClosed) {
+            streamClosed = true;
+            try {
+              controller.close();
+            } catch {
+              // Ignore already closed stream
+            }
+          }
         }
-        const toolContent = await mcpSession.callTool(tc.function.name, args);
-        loopMessages.push({
-          role: "tool",
-          tool_call_id: tc.id,
-          content: toolContent,
-        });
-      }
-    }
-
-    await supabase.from("prompt_usage_logs").insert({
-      user_id: user.id,
-      kind: "chat_global",
-      model: usedModel || aiSettings.activeTextModel,
+      },
+      async cancel() {
+        await mcpSession?.close();
+      },
     });
-    const quotaAfter = await getUserQuotaStatus(supabase, user.id, user.email);
 
-    return NextResponse.json({
-      reply:
-        toolActions.length > 0
-          ? `Done — completed ${Array.from(new Set(toolActions)).join(", ").toLowerCase()} across your AccomplishAI workspace.`
-          : "I checked your AccomplishAI workspace. What would you like to review or update next?",
-      toolActions: Array.from(new Set(toolActions)),
-      mcpToolsUsed: Array.from(new Set(mcpSession.mcpToolsUsed)),
-      createdReportId,
-      updatedReport,
-      mutated,
-      model: usedModel || aiSettings.activeTextModel,
-      quota: quotaAfter,
-    });
+    return new Response(stream, { headers: sseResponseHeaders() });
   } catch (err) {
+    await mcpSession?.close();
     console.error("[chat-global]", err);
     const mapped = groqErrorResponse(err);
     return NextResponse.json(
@@ -376,7 +471,5 @@ Rules:
         ...(mapped.retryAfterSeconds ? { headers: { "Retry-After": String(mapped.retryAfterSeconds) } } : {}),
       },
     );
-  } finally {
-    await mcpSession?.close();
   }
 }

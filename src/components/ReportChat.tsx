@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { Icons8Icon } from "@/components/icons/Icons8Icon";
 import type { QuotaStatus } from "@/lib/admin";
-import { getReportThinkingPhrases } from "@/lib/ai/thinking-status";
+import { consumeChatSseStream } from "@/lib/ai/chat-stream";
 import { parseJsonResponse } from "@/lib/client-json";
 import { DAYS, type ReportData, type ReportKey } from "@/lib/report-schema";
 import { AnimatedCheckIcon } from "@/components/icons/AnimatedIcons";
@@ -17,15 +17,24 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ChatMarkdown } from "./ChatMarkdown";
+import { ChatThinkingBlock } from "./ChatThinkingBlock";
 import { LiveVoiceButton } from "./LiveVoiceButton";
 
 export interface ChatTurn {
   id: string;
   role: "user" | "assistant";
   content: string;
+  thinking?: string;
   toolActions?: string[];
   mcpToolsUsed?: string[];
   updatedKeys?: ReportKey[];
+}
+
+interface ReportStreamDraft {
+  status: string;
+  thinking: string;
+  content: string;
+  toolActions: string[];
 }
 
 interface ReportChatProps {
@@ -69,7 +78,7 @@ export function ReportChat({
 }: ReportChatProps) {
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
-  const [thinkingIdx, setThinkingIdx] = useState(0);
+  const [streamDraft, setStreamDraft] = useState<ReportStreamDraft | null>(null);
   const [queueNotice, setQueueNotice] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -77,26 +86,11 @@ export function ReportChat({
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
-
-  const lastUserPrompt = (() => {
-    for (let i = messages.length - 1; i >= 0; i--) {
-      if (messages[i].role === "user") return messages[i].content;
-    }
-    return "";
-  })();
-  const thinkingPhrases = getReportThinkingPhrases(lastUserPrompt);
+  const latestDraftRef = useRef<ReportStreamDraft | null>(null);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
-  }, [messages, sending]);
-
-  useEffect(() => {
-    if (!sending) return;
-    const id = window.setInterval(() => {
-      setThinkingIdx((prev) => (prev + 1) % thinkingPhrases.length);
-    }, 1800);
-    return () => window.clearInterval(id);
-  }, [sending, thinkingPhrases.length]);
+  }, [messages, sending, streamDraft?.content, streamDraft?.thinking]);
 
   async function handleCopyReply(id: string, text: string) {
     try {
@@ -155,6 +149,23 @@ export function ReportChat({
   async function submitHistory(nextHistory: ChatTurn[], attempt = 0): Promise<void> {
     const controller = new AbortController();
     abortRef.current = controller;
+    const initialDraft: ReportStreamDraft = {
+      status: "Responding…",
+      thinking: "",
+      content: "",
+      toolActions: [],
+    };
+    latestDraftRef.current = initialDraft;
+    setStreamDraft(initialDraft);
+
+    const patchDraft = (fn: (prev: ReportStreamDraft) => ReportStreamDraft) => {
+      setStreamDraft((prev) => {
+        const next = fn(prev ?? initialDraft);
+        latestDraftRef.current = next;
+        return next;
+      });
+    };
+
     try {
       const res = await fetch("/api/chat-report", {
         method: "POST",
@@ -166,59 +177,140 @@ export function ReportChat({
           currentData: data,
         }),
       });
-      const json = await parseJsonResponse<{
+
+      const contentType = res.headers.get("content-type") ?? "";
+      if (!contentType.includes("text/event-stream")) {
+        const json = await parseJsonResponse<{
+          reply?: string;
+          thinking?: string;
+          structuredData?: ReportData;
+          updatedKeys?: ReportKey[];
+          toolActions?: string[];
+          mcpToolsUsed?: string[];
+          quota?: QuotaStatus;
+          retryAfterSeconds?: number;
+          error?: string;
+        }>(res);
+        if (json?.quota) onQuotaChange(json.quota);
+
+        if (res.status === 429 && attempt < 1) {
+          const waitSecs = Math.max(2, Math.min(8, Number(json?.retryAfterSeconds ?? 4)));
+          setQueueNotice(`High concurrent traffic — retrying automatically in ${waitSecs}s…`);
+          await new Promise((r) => setTimeout(r, waitSecs * 1000));
+          setQueueNotice(null);
+          return submitHistory(nextHistory, attempt + 1);
+        }
+
+        if (!res.ok || !json?.reply) {
+          throw new Error(json?.error ?? `Could not reach AI assistant (HTTP ${res.status}).`);
+        }
+
+        if (
+          json.structuredData &&
+          ((json.updatedKeys && json.updatedKeys.length > 0) || JSON.stringify(json.structuredData) !== JSON.stringify(data))
+        ) {
+          onAiDataUpdate(json.structuredData);
+        }
+
+        setFailedRetryPayload(null);
+        const assistantTurn: ChatTurn = {
+          id: `a-${crypto.randomUUID()}`,
+          role: "assistant",
+          content: json.reply,
+          ...(json.thinking ? { thinking: json.thinking } : {}),
+          toolActions: json.toolActions,
+          mcpToolsUsed: json.mcpToolsUsed,
+          updatedKeys: json.updatedKeys,
+        };
+        onMessagesChange([...nextHistory, assistantTurn]);
+        return;
+      }
+
+      type ReportDonePayload = {
         reply?: string;
+        thinking?: string;
         structuredData?: ReportData;
         updatedKeys?: ReportKey[];
         toolActions?: string[];
         mcpToolsUsed?: string[];
         quota?: QuotaStatus;
-        retryAfterSeconds?: number;
-        error?: string;
-      }>(res);
-      if (json?.quota) onQuotaChange(json.quota);
+      };
 
-      if (res.status === 429 && attempt < 1) {
-        const waitSecs = Math.max(2, Math.min(8, Number(json?.retryAfterSeconds ?? 4)));
-        setQueueNotice(`High concurrent traffic — retrying automatically in ${waitSecs}s...`);
-        await new Promise((r) => setTimeout(r, waitSecs * 1000));
-        setQueueNotice(null);
-        return submitHistory(nextHistory, attempt + 1);
-      }
+      const donePayload = await consumeChatSseStream<ReportDonePayload>(res, {
+        onStatus: (status) => patchDraft((prev) => ({ ...prev, status })),
+        onThinking: (delta) => patchDraft((prev) => ({ ...prev, thinking: prev.thinking + delta })),
+        onContent: (delta) => patchDraft((prev) => ({ ...prev, content: prev.content + delta })),
+        onToolAction: (action) =>
+          patchDraft((prev) =>
+            prev.toolActions.includes(action)
+              ? prev
+              : { ...prev, toolActions: [...prev.toolActions, action] },
+          ),
+        onReset: (content, thinking) =>
+          patchDraft((prev) => ({
+            ...prev,
+            ...(content !== undefined ? { content } : {}),
+            ...(thinking !== undefined ? { thinking } : {}),
+          })),
+      });
 
-      if (!res.ok || !json?.reply) {
-        throw new Error(json?.error ?? `Could not reach AI assistant (HTTP ${res.status}).`);
+      if (donePayload?.quota) onQuotaChange(donePayload.quota);
+      const finalReply = donePayload?.reply || latestDraftRef.current?.content.trim();
+      if (!finalReply) {
+        throw new Error("Could not reach AI assistant.");
       }
 
       if (
-        json.structuredData &&
-        ((json.updatedKeys && json.updatedKeys.length > 0) || JSON.stringify(json.structuredData) !== JSON.stringify(data))
+        donePayload?.structuredData &&
+        ((donePayload.updatedKeys && donePayload.updatedKeys.length > 0) ||
+          JSON.stringify(donePayload.structuredData) !== JSON.stringify(data))
       ) {
-        onAiDataUpdate(json.structuredData);
+        onAiDataUpdate(donePayload.structuredData);
       }
 
       setFailedRetryPayload(null);
+      const finalThinking = donePayload?.thinking ?? (latestDraftRef.current?.thinking.trim() || undefined);
       const assistantTurn: ChatTurn = {
         id: `a-${crypto.randomUUID()}`,
         role: "assistant",
-        content: json.reply,
-        toolActions: json.toolActions,
-        mcpToolsUsed: json.mcpToolsUsed,
-        updatedKeys: json.updatedKeys,
+        content: finalReply,
+        ...(finalThinking ? { thinking: finalThinking } : {}),
+        toolActions: donePayload?.toolActions ?? latestDraftRef.current?.toolActions,
+        mcpToolsUsed: donePayload?.mcpToolsUsed,
+        updatedKeys: donePayload?.updatedKeys,
       };
       onMessagesChange([...nextHistory, assistantTurn]);
     } catch (err) {
       setQueueNotice(null);
-      setFailedRetryPayload(nextHistory);
       if (err instanceof DOMException && err.name === "AbortError") {
-        setError("Generation stopped.");
+        const partial = latestDraftRef.current?.content.trim();
+        const partialThink = latestDraftRef.current?.thinking.trim();
+        if (partial) {
+          onMessagesChange([
+            ...nextHistory,
+            {
+              id: `a-${crypto.randomUUID()}`,
+              role: "assistant",
+              content: partial,
+              ...(partialThink ? { thinking: partialThink } : {}),
+              toolActions: latestDraftRef.current?.toolActions,
+            },
+          ]);
+          setFailedRetryPayload(null);
+        } else {
+          setFailedRetryPayload(nextHistory);
+          setError("Generation stopped.");
+        }
       } else {
+        setFailedRetryPayload(nextHistory);
         setError(err instanceof Error ? err.message : "Failed to send message.");
       }
     } finally {
       if (abortRef.current === controller) {
         abortRef.current = null;
       }
+      latestDraftRef.current = null;
+      setStreamDraft(null);
     }
   }
 
@@ -239,7 +331,6 @@ export function ReportChat({
         inputRef.current.style.overflowY = "hidden";
       }
     }
-    setThinkingIdx(0);
     setSending(true);
     try {
       await submitHistory(nextHistory, 0);
@@ -252,7 +343,6 @@ export function ReportChat({
     if (!failedRetryPayload || sending) return;
     setError(null);
     setQueueNotice(null);
-    setThinkingIdx(0);
     setSending(true);
     try {
       await submitHistory(failedRetryPayload, 0);
@@ -332,7 +422,14 @@ export function ReportChat({
                   : "bg-white border border-[#E6DFD3] text-[#1F1B16] rounded-bl-xs"
               }`}
             >
-              {m.role === "assistant" ? <ChatMarkdown content={m.content} /> : m.content}
+              {m.role === "assistant" ? (
+                <>
+                  <ChatThinkingBlock thinking={m.thinking} />
+                  <ChatMarkdown content={m.content} />
+                </>
+              ) : (
+                m.content
+              )}
             </div>
             {m.role === "assistant" && (
               <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
@@ -368,12 +465,38 @@ export function ReportChat({
           </div>
         ))}
 
-        {sending && (
-          <div className="flex items-start">
-            <div className="inline-flex items-center gap-2 rounded-xl rounded-bl-xs border border-[#E6DFD3] bg-white px-3.5 py-2 text-xs text-[#5E554A]">
-              <Loader2 className="size-3.5 animate-spin text-[#1D4ED8]" />
-              <span className="font-medium">{queueNotice ?? thinkingPhrases[thinkingIdx % thinkingPhrases.length]}</span>
+        {sending && streamDraft && (
+          <div className="flex flex-col items-start">
+            <div className="max-w-[92%] rounded-xl rounded-bl-xs border border-[#E6DFD3] bg-white px-3.5 py-2.5 text-sm leading-relaxed text-[#1F1B16]">
+              <ChatThinkingBlock
+                thinking={streamDraft.thinking}
+                isActiveThinking={Boolean(streamDraft.thinking.trim()) && !streamDraft.content}
+              />
+              {streamDraft.content ? (
+                <div>
+                  <ChatMarkdown content={streamDraft.content} streaming />
+                  <span
+                    aria-hidden="true"
+                    className="inline-block ml-0.5 h-3.5 w-1.5 align-middle rounded-xs bg-[#1D4ED8] animate-pulse"
+                  />
+                </div>
+              ) : (
+                <div className="inline-flex items-center gap-2 text-xs text-[#5E554A]">
+                  <Loader2 className="size-3.5 animate-spin text-[#1D4ED8]" />
+                  <span className="font-medium">{queueNotice ?? streamDraft.status}</span>
+                </div>
+              )}
             </div>
+            {streamDraft.toolActions.length > 0 && (
+              <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                {streamDraft.toolActions.map((act, idx) => (
+                  <Badge key={idx} variant="success" className="font-medium">
+                    <AnimatedCheckIcon className="size-3" />
+                    {act}
+                  </Badge>
+                ))}
+              </div>
+            )}
           </div>
         )}
       </div>

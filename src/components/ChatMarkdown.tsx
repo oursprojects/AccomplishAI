@@ -154,7 +154,7 @@ function collectMessageVisuals(lines: string[]): MessageVisualBlock[] {
   return visuals;
 }
 
-export function ChatMarkdown({ content }: { content: string }) {
+export function ChatMarkdown({ content, streaming = false }: { content: string; streaming?: boolean }) {
   const lines = content.replace(/\r\n/g, "\n").split("\n");
   const messageVisuals = collectMessageVisuals(lines);
   const blocks: React.ReactNode[] = [];
@@ -173,10 +173,30 @@ export function ChatMarkdown({ content }: { content: string }) {
         codeLines.push(lines[i]);
         i++;
       }
-      if (i < lines.length && lines[i].trim().startsWith("```")) {
+      const fenceClosed = i < lines.length && lines[i].trim().startsWith("```");
+      if (fenceClosed) {
         i++;
       }
       const rawCode = codeLines.join("\n");
+      if (
+        streaming &&
+        !fenceClosed &&
+        (lang === "mermaid" || lang === "chart" || lang === "file" || lang === "export" || lang === "document")
+      ) {
+        blocks.push(
+          <div
+            key={`pending-${i}`}
+            className="my-2 rounded-lg border border-[#E6DFD3] bg-[#F7F4EE] px-3 py-2 text-xs text-[#5E554A] font-medium"
+          >
+            {lang === "mermaid"
+              ? "Drawing diagram…"
+              : lang === "chart"
+                ? "Building chart…"
+                : "Preparing downloadable file…"}
+          </div>,
+        );
+        continue;
+      }
       if (lang === "mermaid") {
         blocks.push(<ChatMermaid key={`mmd-${i}`} code={rawCode} />);
         continue;

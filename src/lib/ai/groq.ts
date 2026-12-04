@@ -6,11 +6,14 @@ import {
   getActiveExternalProvidersPlan,
   invokeExternalProvider,
   ProviderHttpError,
+  streamExternalProvider,
+  type StreamCallbacks,
   type UnifiedMessage,
   type UnifiedTool,
 } from "./external-providers";
 import type { AiProviderConnection } from "@/lib/ai-providers-shared";
 import { stripThinkingTags } from "./token-saver";
+import { ThinkingStreamSplitter } from "./thinking-stream";
 
 export { stripThinkingTags };
 
@@ -179,6 +182,74 @@ async function tryExternalProvidersChat(
         };
       } catch (err) {
         console.warn(`[ai-router] ${provider.label} (${candidateModel}) chat call failed:`, err);
+      }
+    }
+  }
+  return null;
+}
+
+async function tryExternalProvidersChatStream(
+  providers: AiProviderConnection[],
+  opts: {
+    messages: GroqMessage[];
+    tools?: GroqTool[];
+    toolChoice?: "auto" | "required" | "none";
+    temperature?: number;
+    maxTokens?: number;
+    onResetDraft?: () => void;
+    onStatus?: (status: string) => void;
+  } & StreamCallbacks,
+): Promise<{
+  completion: Groq.Chat.Completions.ChatCompletion;
+  model: string;
+  thinking: string;
+} | null> {
+  const unifiedMessages = toUnifiedMessages(opts.messages);
+  const unifiedTools = toUnifiedTools(opts.tools);
+
+  for (const provider of providers) {
+    const hasTools = Boolean(opts.tools?.length);
+    const models = buildProviderModelCandidates(provider, hasTools);
+    for (const candidateModel of models) {
+      if (opts.signal?.aborted) throw opts.signal.reason ?? new DOMException("Aborted", "AbortError");
+      let emittedAnything = false;
+      try {
+        const res = await streamExternalProvider({
+          provider,
+          model: candidateModel,
+          messages: unifiedMessages,
+          tools: unifiedTools,
+          toolChoice: opts.toolChoice,
+          temperature: opts.temperature ?? 0.35,
+          maxTokens: opts.maxTokens ?? 1800,
+          signal: opts.signal,
+          onThinkingDelta: (delta) => {
+            emittedAnything = true;
+            opts.onThinkingDelta?.(delta);
+          },
+          onContentDelta: (delta) => {
+            emittedAnything = true;
+            opts.onContentDelta?.(delta);
+          },
+        });
+        const firstMsg = res.completion.choices[0]?.message;
+        const hasContent = typeof firstMsg?.content === "string" && firstMsg.content.trim().length > 0;
+        const hasToolsInReply = Boolean(firstMsg?.tool_calls && firstMsg.tool_calls.length > 0);
+        if (!hasContent && !hasToolsInReply) {
+          throw new Error(`Model ${candidateModel} returned empty output after reasoning strip.`);
+        }
+        return {
+          completion: res.completion as unknown as Groq.Chat.Completions.ChatCompletion,
+          model: `${provider.kind}:${candidateModel}`,
+          thinking: res.thinking,
+        };
+      } catch (err) {
+        if (opts.signal?.aborted) throw err;
+        if (emittedAnything) {
+          opts.onResetDraft?.();
+        }
+        opts.onStatus?.("Switching to fallback model…");
+        console.warn(`[ai-router] ${provider.label} (${candidateModel}) stream failed:`, err);
       }
     }
   }
@@ -354,6 +425,180 @@ export async function groqChatWithTools(opts: {
   } catch (err) {
     if (secondaryExternal.length > 0) {
       const ext = await tryExternalProvidersChat(secondaryExternal, opts);
+      if (ext) return ext;
+    }
+    throw err;
+  }
+}
+
+export async function groqChatWithToolsStream(opts: {
+  messages: GroqMessage[];
+  tools?: GroqTool[];
+  toolChoice?: "auto" | "required" | "none";
+  temperature?: number;
+  maxTokens?: number;
+  preferredModel?: string;
+  reasoningEffort?: ReasoningEffort;
+  onThinkingDelta?: (delta: string) => void;
+  onContentDelta?: (delta: string) => void;
+  onResetDraft?: () => void;
+  onStatus?: (status: string) => void;
+  signal?: AbortSignal;
+}): Promise<{ completion: Groq.Chat.Completions.ChatCompletion; model: string; thinking: string }> {
+  const plan = await getActiveExternalProvidersPlan();
+  const primaryExternal =
+    plan.routingMode === "auto"
+      ? plan.orderedProviders
+      : plan.orderedProviders.filter((p) => p.priority < 50);
+  const secondaryExternal =
+    plan.routingMode === "auto"
+      ? []
+      : plan.orderedProviders.filter((p) => p.priority >= 50);
+
+  if (primaryExternal.length > 0) {
+    const ext = await tryExternalProvidersChatStream(primaryExternal, opts);
+    if (ext) return ext;
+  }
+
+  const all = [GROQ_TEXT_MODEL, ...GROQ_TEXT_FALLBACK_MODELS];
+  const models = opts.preferredModel ? [opts.preferredModel, ...all.filter((m) => m !== opts.preferredModel)] : all;
+  const trimmedMessages = trimMessagesToBudget(opts.messages);
+
+  try {
+    const { result, model } = await runWithGroqLoadBalancer({
+      models,
+      preferredModel: opts.preferredModel,
+      execute: async (activeModel) => {
+        if (opts.signal?.aborted) throw opts.signal.reason ?? new DOMException("Aborted", "AbortError");
+        const isReasoningModel = activeModel.includes("gpt-oss") || activeModel.includes("qwen3");
+        const effort: ReasoningEffort = opts.reasoningEffort ?? "low";
+        let emittedAnything = false;
+
+        try {
+          const stream = await getGroq().chat.completions.create(
+            {
+              model: activeModel,
+              messages: trimmedMessages,
+              ...(opts.tools && opts.tools.length > 0
+                ? { tools: opts.tools, tool_choice: opts.toolChoice ?? "auto" }
+                : {}),
+              temperature: opts.temperature ?? 0.35,
+              max_tokens: opts.maxTokens ?? 1800,
+              ...(isReasoningModel ? { reasoning_effort: effort } : {}),
+              stream: true,
+            },
+            opts.signal ? { signal: opts.signal } : undefined,
+          );
+
+          let contentBuf = "";
+          let thinkingBuf = "";
+          const toolCallsByIndex = new Map<
+            number,
+            { id: string; type: "function"; function: { name: string; arguments: string } }
+          >();
+
+          const splitter = new ThinkingStreamSplitter({
+            onContent: (delta) => {
+              emittedAnything = true;
+              contentBuf += delta;
+              opts.onContentDelta?.(delta);
+            },
+            onThinking: (delta) => {
+              emittedAnything = true;
+              thinkingBuf += delta;
+              opts.onThinkingDelta?.(delta);
+            },
+          });
+
+          for await (const chunk of stream) {
+            if (opts.signal?.aborted) break;
+            const delta = chunk.choices?.[0]?.delta as
+              | {
+                  content?: string | null;
+                  reasoning?: string | null;
+                  reasoning_content?: string | null;
+                  tool_calls?: Array<{
+                    index?: number;
+                    id?: string;
+                    type?: "function";
+                    function?: { name?: string; arguments?: string };
+                  }>;
+                }
+              | undefined;
+            if (!delta) continue;
+
+            const reasoningChunk = delta.reasoning_content ?? delta.reasoning;
+            if (typeof reasoningChunk === "string" && reasoningChunk.length > 0) {
+              emittedAnything = true;
+              thinkingBuf += reasoningChunk;
+              opts.onThinkingDelta?.(reasoningChunk);
+            }
+
+            if (typeof delta.content === "string" && delta.content.length > 0) {
+              splitter.push(delta.content);
+            }
+
+            if (Array.isArray(delta.tool_calls)) {
+              for (const tc of delta.tool_calls) {
+                const idx = tc.index ?? 0;
+                const existing = toolCallsByIndex.get(idx) ?? {
+                  id: tc.id || `call_${idx}`,
+                  type: "function" as const,
+                  function: { name: "", arguments: "" },
+                };
+                if (tc.id) existing.id = tc.id;
+                if (tc.function?.name) existing.function.name += tc.function.name;
+                if (tc.function?.arguments) existing.function.arguments += tc.function.arguments;
+                toolCallsByIndex.set(idx, existing);
+              }
+            }
+          }
+          splitter.flush();
+
+          const orderedTools = Array.from(toolCallsByIndex.entries())
+            .sort(([a], [b]) => a - b)
+            .map(([, tc]) => tc);
+
+          const cleanContent = contentBuf.trim();
+          if (!cleanContent && orderedTools.length === 0) {
+            throw new Error(`Groq (${activeModel}) returned empty output.`);
+          }
+
+          return {
+            thinking: thinkingBuf.trim(),
+            completion: {
+              id: `groq-stream-${Date.now()}`,
+              object: "chat.completion",
+              created: Math.floor(Date.now() / 1000),
+              model: activeModel,
+              choices: [
+                {
+                  index: 0,
+                  finish_reason: orderedTools.length > 0 ? "tool_calls" : "stop",
+                  logprobs: null,
+                  message: {
+                    role: "assistant",
+                    content: cleanContent,
+                    ...(orderedTools.length > 0 ? { tool_calls: orderedTools } : {}),
+                  },
+                },
+              ],
+            } as unknown as Groq.Chat.Completions.ChatCompletion,
+          };
+        } catch (err) {
+          if (emittedAnything && !opts.signal?.aborted) {
+            opts.onResetDraft?.();
+          }
+          throw err;
+        }
+      },
+    });
+
+    return { completion: result.completion, model, thinking: result.thinking };
+  } catch (err) {
+    if (opts.signal?.aborted) throw err;
+    if (secondaryExternal.length > 0) {
+      const ext = await tryExternalProvidersChatStream(secondaryExternal, opts);
       if (ext) return ext;
     }
     throw err;
