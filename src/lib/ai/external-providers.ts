@@ -2,6 +2,11 @@ import "server-only";
 import type { AiProviderConnection } from "@/lib/ai-providers-shared";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
 import { getAiProvidersConfig } from "@/lib/ai-providers-server";
+import {
+  applyTokenSaverToMessages,
+  isCompactGemmaModel,
+  modelSupportsTools,
+} from "./token-saver";
 
 export interface UnifiedMessage {
   role: "system" | "user" | "assistant" | "tool";
@@ -100,38 +105,66 @@ async function callOpenAiCompatible(opts: {
     ...parseCustomHeaders(opts.provider.customHeadersJson),
   };
 
-  const payload: Record<string, unknown> = {
-    model: opts.model,
-    messages: opts.messages.map((m) => {
-      if (m.role === "tool") {
-        return { role: "tool", tool_call_id: m.tool_call_id, content: m.content };
-      }
-      if (m.role === "assistant" && m.tool_calls?.length) {
-        return { role: "assistant", content: m.content || null, tool_calls: m.tool_calls };
-      }
-      return { role: m.role, content: m.content };
-    }),
-    temperature: opts.provider.temperature ?? opts.temperature,
-    max_tokens: opts.maxTokens,
+  const tokenSaverOn = opts.provider.tokenSaver !== false;
+  const budgetedMessages = applyTokenSaverToMessages(opts.messages, opts.model, tokenSaverOn);
+  const cappedMaxTokens = isCompactGemmaModel(opts.model)
+    ? Math.min(opts.maxTokens, 1400)
+    : tokenSaverOn
+      ? Math.min(opts.maxTokens, 2400)
+      : opts.maxTokens;
+
+  const formattedMessages = budgetedMessages.map((m) => {
+    if (m.role === "tool") {
+      return { role: "tool", tool_call_id: m.tool_call_id, content: m.content };
+    }
+    if (m.role === "assistant" && m.tool_calls?.length) {
+      return { role: "assistant", content: m.content || null, tool_calls: m.tool_calls };
+    }
+    return { role: m.role, content: m.content };
+  });
+
+  const buildPayload = (allowResponseFormat: boolean) => {
+    const payload: Record<string, unknown> = {
+      model: opts.model,
+      messages: formattedMessages,
+      temperature: opts.provider.temperature ?? opts.temperature,
+      max_tokens: cappedMaxTokens,
+    };
+
+    if (opts.tools && opts.tools.length > 0) {
+      payload.tools = opts.tools;
+      payload.tool_choice = opts.toolChoice ?? "auto";
+    } else if (allowResponseFormat && opts.jsonMode) {
+      payload.response_format = { type: "json_object" };
+    }
+    return payload;
   };
 
-  if (opts.tools && opts.tools.length > 0) {
-    payload.tools = opts.tools;
-    payload.tool_choice = opts.toolChoice ?? "auto";
-  } else if (opts.jsonMode) {
-    payload.response_format = { type: "json_object" };
-  }
-
   const timeoutMs = Math.max(5000, (opts.provider.timeoutSeconds ?? 35) * 1000);
-  const res = await fetch(url, {
+  let res = await fetch(url, {
     method: "POST",
     headers,
-    body: JSON.stringify(payload),
+    body: JSON.stringify(buildPayload(true)),
     signal: AbortSignal.timeout(timeoutMs),
   });
 
+  // Some open models (e.g. Gemma) reject strict response_format=json_object; retry cleanly with plain text JSON
+  if (res.status === 400 && opts.jsonMode && !(opts.tools && opts.tools.length > 0)) {
+    res = await fetch(url, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(buildPayload(false)),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+  }
+
   if (!res.ok) {
     const errText = await res.text().catch(() => "");
+    if (res.status === 429 || res.status === 413 || res.status === 503) {
+      const retryRaw = res.headers.get("retry-after");
+      const retrySec = retryRaw && Number.isFinite(Number(retryRaw)) ? Math.max(10, Math.min(60, Number(retryRaw))) : 25;
+      markExternalModelCooldown(opts.provider.id, opts.model, retrySec * 1000);
+    }
     throw new ProviderHttpError(
       res.status,
       `${opts.provider.label} (${opts.model}) HTTP ${res.status}: ${errText.slice(0, 240)}`,
@@ -306,18 +339,59 @@ export async function invokeExternalProvider(opts: {
 }
 
 const providerCursorMap = new Map<string, number>();
+const externalCooldownMap = new Map<string, number>();
 
-export function buildProviderModelCandidates(provider: AiProviderConnection): string[] {
+export function markExternalModelCooldown(providerId: string, model: string, ms = 25_000): void {
+  externalCooldownMap.set(`${providerId}:${model}`, Date.now() + ms);
+}
+
+export function buildProviderModelCandidates(
+  provider: AiProviderConnection,
+  requiresTools = false,
+): string[] {
   const unique = Array.from(
     new Set([provider.defaultModel, ...(provider.fallbackModels ?? [])].map((m) => m.trim()).filter(Boolean)),
   );
-  if (unique.length <= 1 || !provider.autoChooseModel) return unique;
+  if (unique.length === 0) return [];
 
-  // Rotate starting model cleanly when autoChooseModel is enabled on a multi-model provider
-  const cursor = providerCursorMap.get(provider.id) ?? 0;
-  const startIdx = cursor % unique.length;
-  providerCursorMap.set(provider.id, cursor + 1);
-  return [...unique.slice(startIdx), ...unique.slice(0, startIdx)];
+  // When strict OpenAI tool-calling is required, filter out Gemma unless it's the only model listed
+  const toolFiltered = requiresTools
+    ? unique.filter((m) => modelSupportsTools(m))
+    : unique;
+  const pool = toolFiltered.length > 0 ? toolFiltered : unique;
+
+  const now = Date.now();
+  const healthy = pool.filter((m) => (externalCooldownMap.get(`${provider.id}:${m}`) ?? 0) <= now);
+  const cooling = pool.filter((m) => (externalCooldownMap.get(`${provider.id}:${m}`) ?? 0) > now);
+
+  if (healthy.length > 1 && provider.autoChooseModel) {
+    // Rotate starting model across healthy free tiers to distribute RPM/RPD smoothly
+    const cursor = providerCursorMap.get(provider.id) ?? 0;
+    const startIdx = cursor % healthy.length;
+    providerCursorMap.set(provider.id, cursor + 1);
+    return [...healthy.slice(startIdx), ...healthy.slice(0, startIdx), ...cooling];
+  }
+
+  return [...healthy, ...cooling];
+}
+
+export async function resolveConnectedGeminiApiKey(): Promise<string | null> {
+  try {
+    const supabase = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()
+      ? createAdminClient()
+      : await createClient();
+    const cfg = await getAiProvidersConfig(supabase, { sanitizeForClient: false });
+    const enabledGemini = cfg.providers.find(
+      (p) => p.enabled && p.kind === "gemini" && p.apiKey?.trim(),
+    );
+    if (enabledGemini?.apiKey?.trim()) return enabledGemini.apiKey.trim();
+
+    const anyGemini = cfg.providers.find((p) => p.kind === "gemini" && p.apiKey?.trim());
+    if (anyGemini?.apiKey?.trim()) return anyGemini.apiKey.trim();
+  } catch {
+    // Ignore DB lookup failures and fall back to env key if present
+  }
+  return process.env.GEMINI_API_KEY?.trim() || null;
 }
 
 export function orderExternalProviders(

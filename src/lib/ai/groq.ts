@@ -98,7 +98,7 @@ async function tryExternalProvidersJson<T>(
   model: string;
 } | null> {
   for (const provider of providers) {
-    const models = buildProviderModelCandidates(provider);
+    const models = buildProviderModelCandidates(provider, false);
     for (const candidateModel of models) {
       try {
         const res = await invokeExternalProvider({
@@ -141,7 +141,8 @@ async function tryExternalProvidersChat(
   const unifiedTools = toUnifiedTools(opts.tools);
 
   for (const provider of providers) {
-    const models = buildProviderModelCandidates(provider);
+    const hasTools = Boolean(opts.tools?.length);
+    const models = buildProviderModelCandidates(provider, hasTools);
     for (const candidateModel of models) {
       try {
         const res = await invokeExternalProvider({

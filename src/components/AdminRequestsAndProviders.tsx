@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { ChevronDown, ChevronUp, Loader2, Pencil, Save, Trash2 } from "lucide-react";
 import {
   AI_PROVIDER_PRESETS,
+  GEMINI_FREE_CHAT_MODELS,
+  GEMINI_FREE_MODEL_CATALOG,
   type AiProviderConnection,
   type AiProviderKind,
   type AiProvidersRuntimeConfig,
@@ -53,6 +55,7 @@ interface DraftProviderForm {
   defaultModel: string;
   fallbackModelsText: string;
   autoChooseModel: boolean;
+  tokenSaver: boolean;
   fallbackProviderId: string;
   priority: number;
   enabled: boolean;
@@ -73,6 +76,7 @@ function makeEmptyDraft(kind: AiProviderKind = "gemini", nextPriority = 10): Dra
     defaultModel: p.defaultModel,
     fallbackModelsText: p.suggestedModels.slice(1).join(", "),
     autoChooseModel: p.suggestedModels.length > 1,
+    tokenSaver: true,
     fallbackProviderId: "",
     priority: nextPriority,
     enabled: true,
@@ -94,6 +98,7 @@ function providerToDraft(p: AiProviderConnection): DraftProviderForm {
     defaultModel: p.defaultModel,
     fallbackModelsText: (p.fallbackModels ?? []).join(", "),
     autoChooseModel: p.autoChooseModel,
+    tokenSaver: p.tokenSaver !== false,
     fallbackProviderId: p.fallbackProviderId ?? "",
     priority: p.priority,
     enabled: p.enabled,
@@ -227,6 +232,7 @@ export function AdminRequestsAndProviders({
             defaultModel: p.defaultModel,
             fallbackModels: p.fallbackModels,
             autoChooseModel: p.autoChooseModel,
+            tokenSaver: p.tokenSaver !== false,
             fallbackProviderId: p.fallbackProviderId,
             priority: p.priority,
             enabled: p.enabled,
@@ -286,6 +292,7 @@ export function AdminRequestsAndProviders({
       defaultModel: draft.defaultModel.trim(),
       fallbackModels,
       autoChooseModel: draft.autoChooseModel,
+      tokenSaver: draft.tokenSaver,
       fallbackProviderId: draft.fallbackProviderId || null,
       priority: Number(draft.priority) || 10,
       enabled: draft.enabled,
@@ -365,6 +372,7 @@ export function AdminRequestsAndProviders({
               .map((s) => s.trim())
               .filter(Boolean),
             autoChooseModel: draft.autoChooseModel,
+            tokenSaver: draft.tokenSaver,
             fallbackProviderId: draft.fallbackProviderId || null,
             priority: Number(draft.priority) || 10,
             enabled: draft.enabled,
@@ -642,6 +650,11 @@ export function AdminRequestsAndProviders({
                           Auto-Choose ({allModels.length} models)
                         </Badge>
                       )}
+                      {p.tokenSaver !== false && (
+                        <Badge variant="outline" className="text-[#14532D] border-[#BCE3CA] bg-[#EEF8F2]">
+                          Token Saver ON
+                        </Badge>
+                      )}
                     </div>
                     <p className="text-xs text-[#5E554A] font-mono truncate">
                       {p.endpointUrl} · Key: {p.maskedApiKey || "saved"} · Primary: {p.defaultModel}
@@ -830,15 +843,111 @@ export function AdminRequestsAndProviders({
                   <span>Primary Model ID</span>
                   <Badge variant="destructive" className="text-[10px] px-1.5 py-0">Required</Badge>
                 </label>
-                <Input
-                  required
-                  value={draft.defaultModel}
-                  onChange={(e) => setDraft({ ...draft, defaultModel: e.target.value })}
-                  placeholder="e.g. gemini-2.5-flash"
-                  className="bg-white font-mono text-xs"
-                />
+                {draft.kind === "gemini" ? (
+                  <select
+                    value={draft.defaultModel}
+                    onChange={(e) => setDraft({ ...draft, defaultModel: e.target.value })}
+                    className="w-full rounded-lg border border-[#D9D2C5] bg-white px-2.5 py-2 font-mono text-xs text-[#1F1B16]"
+                  >
+                    {GEMINI_FREE_MODEL_CATALOG.filter(
+                      (m) => m.category === "text" || m.category === "gemma",
+                    ).map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.id} ({m.rpm} · {m.rpd})
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <Input
+                    required
+                    value={draft.defaultModel}
+                    onChange={(e) => setDraft({ ...draft, defaultModel: e.target.value })}
+                    placeholder="e.g. gpt-4o-mini"
+                    className="bg-white font-mono text-xs"
+                  />
+                )}
               </div>
             </div>
+
+            {draft.kind === "gemini" && (
+              <div className="rounded-xl border border-[#C7D7FE] bg-[#EEF4FF]/70 p-3 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-medium text-[#1F1B16]">
+                      Single-Key Free Gemini, Gemma &amp; Unlimited Live Stack
+                    </p>
+                    <p className="text-[11px] text-[#5E554A]">
+                      Only active free-tier models are listed. Your one API key also enables{" "}
+                      <code className="font-mono">gemini-3.8-live</code> / <code className="font-mono">gemini-4-live</code> (Live Voice) and{" "}
+                      <code className="font-mono">gemini-3.5-transcribe-live</code> (Unlimited Dictation).
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setDraft((prev) => ({
+                        ...prev,
+                        defaultModel: GEMINI_FREE_CHAT_MODELS[0],
+                        fallbackModelsText: GEMINI_FREE_CHAT_MODELS.slice(1).join(", "),
+                        autoChooseModel: true,
+                        tokenSaver: true,
+                      }));
+                    }}
+                    className="bg-white"
+                  >
+                    Auto-Fill All Free Fallbacks
+                  </Button>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {GEMINI_FREE_MODEL_CATALOG.map((m) => {
+                    const isLiveOrStt =
+                      m.category === "live_voice" ||
+                      m.category === "live_transcribe" ||
+                      m.category === "batch_transcribe";
+                    const selectedList = [
+                      draft.defaultModel.trim(),
+                      ...draft.fallbackModelsText.split(",").map((x) => x.trim()),
+                    ];
+                    const active = selectedList.includes(m.id);
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        disabled={isLiveOrStt}
+                        title={m.notes}
+                        onClick={() => {
+                          if (isLiveOrStt) return;
+                          const fallbacks = draft.fallbackModelsText
+                            .split(",")
+                            .map((s) => s.trim())
+                            .filter(Boolean);
+                          if (draft.defaultModel === m.id) return;
+                          const nextFallbacks = fallbacks.includes(m.id)
+                            ? fallbacks.filter((x) => x !== m.id)
+                            : [...fallbacks, m.id];
+                          setDraft((prev) => ({
+                            ...prev,
+                            fallbackModelsText: nextFallbacks.join(", "),
+                          }));
+                        }}
+                        className={`rounded-md border px-2 py-1 text-[11px] font-mono transition-colors ${
+                          isLiveOrStt
+                            ? "border-[#BCE3CA] bg-[#EEF8F2] text-[#14532D] cursor-default"
+                            : active
+                              ? "border-[#1D4ED8] bg-[#1D4ED8] text-white cursor-pointer"
+                              : "border-[#D9D2C5] bg-white text-[#5E554A] hover:bg-[#EFE9DF] cursor-pointer"
+                        }`}
+                      >
+                        {m.id} · {m.rpd}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             {/* Optional Model Fallback, Auto-Choose & Advanced Options */}
             <div className="rounded-xl border border-[#E6DFD3] bg-white p-3 space-y-3">
@@ -892,17 +1001,31 @@ export function AdminRequestsAndProviders({
                     </div>
                   </div>
 
-                  <label className="flex items-center gap-2 text-xs font-medium text-[#1F1B16] cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={draft.autoChooseModel}
-                      onChange={(e) => setDraft({ ...draft, autoChooseModel: e.target.checked })}
-                      className="size-4 accent-[#1D4ED8]"
-                    />
-                    <span>
-                      Auto-Choose from this API&apos;s model list (rotates &amp; falls back automatically across Primary + Fallback models)
-                    </span>
-                  </label>
+                  <div className="space-y-2">
+                    <label className="flex items-center gap-2 text-xs font-medium text-[#1F1B16] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={draft.autoChooseModel}
+                        onChange={(e) => setDraft({ ...draft, autoChooseModel: e.target.checked })}
+                        className="size-4 accent-[#1D4ED8]"
+                      />
+                      <span>
+                        Auto-Choose from this API&apos;s model list (rotates &amp; falls back automatically across Primary + Fallback models)
+                      </span>
+                    </label>
+
+                    <label className="flex items-center gap-2 text-xs font-medium text-[#14532D] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={draft.tokenSaver}
+                        onChange={(e) => setDraft({ ...draft, tokenSaver: e.target.checked })}
+                        className="size-4 accent-[#14532D]"
+                      />
+                      <span>
+                        Token Saver Mode (Recommended — compacts empty report fields, trims history for 16K-TPM Gemma models, and skips unused tool schemas)
+                      </span>
+                    </label>
+                  </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
                     <div>

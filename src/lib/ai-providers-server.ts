@@ -60,6 +60,7 @@ function normalizeProvider(raw: unknown): AiProviderConnection | null {
         : preset.defaultModel,
     fallbackModels,
     autoChooseModel: Boolean(r.autoChooseModel),
+    tokenSaver: r.tokenSaver !== false,
     fallbackProviderId:
       typeof r.fallbackProviderId === "string" && r.fallbackProviderId.trim()
         ? r.fallbackProviderId.trim()

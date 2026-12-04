@@ -5,6 +5,7 @@ import { checkBurstRateLimit, getManilaTodayIso, getQuotaAndAiSettings, getUserQ
 import { normalizeDateToLongFormat } from "@/lib/internship-calendar";
 import { sanitizeAccomplishmentLines } from "@/lib/report-task-format";
 import { groqErrorResponse, groqJson } from "@/lib/ai/groq";
+import { compactJsonValue } from "@/lib/ai/token-saver";
 import { DAYS, REPORT_FIELD_META, REPORT_KEYS, reportDataSchema, type ReportData } from "@/lib/report-schema";
 
 const requestSchema = z.object({
@@ -88,7 +89,7 @@ STRICT ACCOMPLISHED-TASK, PAST-TENSE & TABLE-FIT RULES (the entire report MUST f
       ? String((latestReport.structured_data as Record<string, unknown>).total_hours_worked ?? "")
       : "";
 
-  const userPayload = {
+  const userPayload = compactJsonValue({
     today: getManilaTodayIso(),
     profile_defaults: {
       intern_name_last_first: profile?.name_last_first ?? "",
@@ -99,7 +100,7 @@ STRICT ACCOMPLISHED-TASK, PAST-TENSE & TABLE-FIT RULES (the entire report MUST f
     },
     previous_report_total_hours: prevTotal,
     raw_notes: body.data.rawNotes,
-  };
+  });
 
   try {
     const { data, usage, model } = await groqJson<unknown>({

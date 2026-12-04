@@ -17,6 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ChatMarkdown } from "./ChatMarkdown";
+import { LiveVoiceButton } from "./LiveVoiceButton";
 
 export interface ChatTurn {
   id: string;
@@ -437,6 +438,13 @@ export function ReportChat({
           />
 
           <div className="flex items-center gap-1.5 shrink-0 pb-0.5">
+            <LiveVoiceButton
+              disabled={composerDisabled}
+              onAppendText={(spoken) =>
+                setInput((prev) => (prev.trim() ? `${prev.trim()} ${spoken}` : spoken))
+              }
+              onSendLiveNotes={(spoken) => void sendMessage(spoken)}
+            />
             <Button
               type="button"
               size="sm"

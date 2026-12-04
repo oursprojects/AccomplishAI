@@ -10,6 +10,7 @@ import {
 } from "@/lib/internship-calendar";
 import { groqErrorResponse, stripThinkingTags } from "@/lib/ai/groq";
 import { groqChatWithTools, type GroqMessage } from "@/lib/ai/chat-tools";
+import { compactJsonString, needsWorkspaceTools } from "@/lib/ai/token-saver";
 import { emptyReport, reportDataSchema, type ReportData } from "@/lib/report-schema";
 import { computeReportStatus } from "@/lib/mcp/accomplish-mcp-server";
 import { openAccomplishMcpSession, type AccomplishMcpSession } from "@/lib/mcp/in-memory-bridge";
@@ -205,21 +206,20 @@ export async function POST(request: Request) {
       : null;
 
     const systemPrompt = `You are Overall Accomplish AI — a helpful general assistant and OJT workspace helper.
-Page: ${body.data.currentPath} | Today (Asia/Manila): ${getManilaTodayIso()} | User: ${user.email ?? ""} (${quotaBefore.isAdmin ? "Admin" : "Intern"})
-Profile: ${JSON.stringify(profile ?? {})}
-OJT: ${completedHours}/${targetOjtHours} hrs (${Math.max(0, targetOjtHours - completedHours)} hrs left) | Holidays: ${JSON.stringify(holidayMondays)}
-Next open week: ${JSON.stringify(nextWeek)} | Template: ${tpl ? `${tpl.name} (${tpl.status})` : "none"}
-Upcoming schedule: ${JSON.stringify(calendarWeeks.slice(0, 4).map((w) => ({ w: w.weekNumber, from: w.fromText, to: w.toText })))}
-Recent reports (${reportsSnapshot.length} total): ${JSON.stringify(compactReports)}${activeSummary ? `\nOpen report: ${JSON.stringify(activeSummary)}` : ""}
+Page: ${body.data.currentPath} | Today (Manila): ${getManilaTodayIso()} | User: ${user.email ?? ""} (${quotaBefore.isAdmin ? "Admin" : "Intern"})
+Profile: ${compactJsonString(profile)}
+OJT: ${completedHours}/${targetOjtHours}h (${Math.max(0, targetOjtHours - completedHours)}h left) | Holidays: ${compactJsonString(holidayMondays, "[]")} | Next: ${compactJsonString(nextWeek)} | Template: ${tpl ? `${tpl.name}(${tpl.status})` : "none"}
+Weeks: ${compactJsonString(calendarWeeks.slice(0, 3).map((w) => ({ w: w.weekNumber, from: w.fromText, to: w.toText })), "[]")}
+Reports(${reportsSnapshot.length}): ${compactJsonString(compactReports.slice(0, 6), "[]")}${activeSummary ? `\nOpen: ${compactJsonString(activeSummary)}` : ""}
 
 Rules:
-1. Answer any general coding, writing, math, or study question normally. For workspace questions/edits, rely strictly on the snapshot above and call workspace tools (\`get_ojt_analytics\`, \`list_reports\`, \`search_reports\`, \`get_report_fields\`, \`get_ojt_hours_summary\`, \`get_workspace_overview\`, \`create_weekly_report\`, \`set_report_fields\`, \`clear_report_fields\`, \`update_holiday_weeks\`, \`save_profile_defaults\`); never fabricate report data.
-2. For charts/graphs output valid \`\`\`chart JSON: \`{"type":"bar"|"line"|"area"|"pie"|"donut","title":"...","unit":"hrs","data":[{"label":"Week 1","value":40}]}\` (or \`labels\` + \`series:[{name,data}]\`).
-3. For diagrams output \`\`\`mermaid (quote labels containing spaces or \`()\`).
-4. For downloadable files output valid \`\`\`file JSON: \`{"format":"docx"|"pdf"|"xlsx","filename":"...","title":"...","sections":[{"heading":"...","paragraphs":["..."],"bullets":["..."],"chart":{...},"mermaid":"..."}],"table":{"headers":[...],"rows":[...]}}\` (include \`chart\` or \`mermaid\` inside sections whenever charts or diagrams belong inside the exported PDF/DOCX, or \`sheets\` for multi-tab xlsx).
-5. Report fields: formal English past-tense lines, ALL CAPS names, \`Month Day, Year\` dates.`;
+1. Answer general coding/writing/math/study cleanly. Use snapshot strictly for workspace Qs; call tools when querying/editing reports, hours, holidays, or profile.
+2. Charts -> \`\`\`chart JSON ({"type":"bar|line|area|pie|donut","title":"...","unit":"hrs","data":[{"label":"...","value":40}]}). Diagrams -> \`\`\`mermaid.
+3. Export files -> \`\`\`file JSON ({"format":"docx|pdf|xlsx","filename":"...","title":"...","sections":[{"heading":"...","paragraphs":["..."],"bullets":["..."],"chart":{...},"mermaid":"..."}],"table":{"headers":[...],"rows":[...]}}).
+4. Report fields: past-tense English tasks only, ALL CAPS names, Month Day Year dates.`;
 
-    const recentMessages = body.data.messages.slice(-contextWindowSize);
+    const recentMessages = body.data.messages.slice(-Math.min(10, contextWindowSize));
+    const attachWorkspaceTools = needsWorkspaceTools(recentMessages, body.data.currentPath);
     const maxCharsPerAttachment = Math.max(3000, Math.floor(9000 / Math.max(1, body.data.attachments.length)));
     const attachmentContext =
       body.data.attachments.length > 0
@@ -273,10 +273,10 @@ Rules:
     for (let step = 0; step < 5; step++) {
       const { completion, model } = await groqChatWithTools({
         messages: loopMessages,
-        tools: mcpSession.groqTools,
-        toolChoice: nextToolChoice,
+        tools: attachWorkspaceTools ? mcpSession.groqTools : undefined,
+        toolChoice: attachWorkspaceTools ? nextToolChoice : undefined,
         temperature: 0.35,
-        maxTokens: 2400,
+        maxTokens: 2000,
         preferredModel: usedModel || aiSettings.activeTextModel,
         reasoningEffort: "medium",
       });

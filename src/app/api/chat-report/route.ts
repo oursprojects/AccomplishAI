@@ -11,6 +11,7 @@ import {
 } from "@/lib/internship-calendar";
 import { groqErrorResponse, stripThinkingTags } from "@/lib/ai/groq";
 import { groqChatWithTools, type GroqMessage } from "@/lib/ai/chat-tools";
+import { compactJsonString } from "@/lib/ai/token-saver";
 import { computeReportStatus } from "@/lib/mcp/accomplish-mcp-server";
 import { openAccomplishMcpSession, type AccomplishMcpSession } from "@/lib/mcp/in-memory-bridge";
 import type { Json } from "@/lib/supabase/database.types";
@@ -182,58 +183,34 @@ export async function POST(request: Request) {
     const calendarWeeks = buildInternshipWeeks(startIso, 16, holidayMondays);
     const currentWeekNumber = resolveWeekNumber(startIso, workingData.date_from, holidayMondays);
 
-    const systemPrompt = `You are **Accomplish AI**, a friendly, helpful assistant dedicated strictly to helping a student intern complete their official 1-page **"2026 Weekly Accomplishment Report"** (.docx). You are connected to the user's Supabase database through AccomplishAI's built-in **MCP tools** (\`list_reports\`, \`get_ojt_hours_summary\`, \`get_report_fields\`, \`set_report_fields\`, \`clear_report_fields\`, \`save_profile_defaults\`).
+    const relevantWeeks = calendarWeeks.slice(
+      Math.max(0, (currentWeekNumber ?? 1) - 2),
+      Math.max(6, (currentWeekNumber ?? 1) + 4),
+    );
+    const systemPrompt = `You are Accomplish AI, helping a student intern complete their 1-page "2026 Weekly Accomplishment Report" (.docx) via workspace tools (\`list_reports\`, \`get_ojt_hours_summary\`, \`get_report_fields\`, \`set_report_fields\`, \`clear_report_fields\`, \`save_profile_defaults\`).
 
-Today's date (Asia/Manila): ${getManilaTodayIso()}
-User profile defaults: ${JSON.stringify({
-      name_last_first: profile?.name_last_first ?? "",
-      name_first_last: profile?.name_first_last ?? "",
+Today (Manila): ${getManilaTodayIso()} | Current week #: ${currentWeekNumber ?? "Unknown"}
+Defaults: ${compactJsonString({
+      name_last_first: profile?.name_last_first,
+      name_first_last: profile?.name_first_last,
       office: profile?.office || "DNX",
-      default_verifier: profile?.default_verifier ?? "",
+      default_verifier: profile?.default_verifier,
       default_daily_hours: profile?.default_daily_hours ?? 8,
       internship_start_date: startIso,
     })}
-Internship Mon–Fri Calendar (Week 1 begins ${startIso ?? "not set yet"}): ${JSON.stringify(
-      calendarWeeks.map((w) => ({
-        week: w.weekNumber,
-        date_from_monday: w.fromText,
-        date_to_friday: w.toText,
-      })),
-    )}
-Current report week number (from calendar): ${currentWeekNumber ?? "Unknown"}
-Previous report summary (for cumulative hours & date continuity): ${JSON.stringify(latestPrev)}
-Current report fields (exact live state): ${JSON.stringify(workingData)}
+Calendar: ${compactJsonString(relevantWeeks.map((w) => ({ w: w.weekNumber, from: w.fromText, to: w.toText })), "[]")}
+Prev report: ${compactJsonString(latestPrev)}
+Live fields: ${compactJsonString(workingData)}
 
-CORE BEHAVIOR & STRICT RULES:
-1. **Exact Date & Name Formatting:**
-   - Dates (\`date_from\`, \`date_to\`) MUST ALWAYS be formatted as **Month Day, Year** (e.g. **November 9, 2026** and **November 13, 2026**) — NEVER numeric like \`11-09-2026\` or \`2026-11-09\`.
-   - All person names (\`intern_name_last_first\`, \`intern_name_first_last\`, and \`mon_verified_by\`–\`fri_verified_by\`) MUST be **ALL CAPITAL LETTERS** (e.g. \`SANTIAGO, MIKE RYNO\`, \`MIKE RYNO SANTIAGO\`).
-2. **Calendar-Aware Week Dates (Monday to Friday):**
-   - Use \`Internship Mon–Fri Calendar\` above when resolving "1st week", "Week 2", "this week", etc., or call \`list_reports\` / \`get_ojt_hours_summary\` via MCP whenever the user asks about other weeks or overall OJT hours.
-   - If the user mentions when their internship began (e.g. *"we started November 9"*), call \`save_profile_defaults\` with \`internship_start_date: "YYYY-MM-DD"\` AND set \`date_from\`/\`date_to\` using that week's Monday–Friday.
-3. **Cumulative Total Hours Worked (\`total_hours_worked\`):**
-   - \`total_hours_worked\` = \`${prevTotalNum} + hours_this_week\`. Always compute and update \`total_hours_worked\` whenever \`hours_this_week\` is known or calculated!
-4. **Always Execute Real MCP Tools:**
-   - Whenever the user asks to **add, fill, translate, edit, update, replace, remove, delete, or clear** anything on the report, **ALWAYS call \`set_report_fields\` or \`clear_report_fields\`** BEFORE replying.
-   - Whenever the user asks about past weeks' reports or total OJT progress, call \`list_reports\` or \`get_ojt_hours_summary\` so answers come straight from Supabase.
-5. **Strictly Past-Tense, Bilingual & Task-Focused Only:**
-   - Translate ALL Tagalog, Taglish, or shorthand notes cleanly into crisp formal English **past-tense** work tasks (no Filipino words, slang, or filler left inside the report fields).
-   - Every item in \`mon_accomplishments\`–\`fri_accomplishments\` MUST begin with an English **past-tense** action verb (e.g., *Attended, Assisted, Built, Configured, Created, Debugged, Designed, Developed, Implemented, Integrated, Merged, Prepared, Published, Redesigned, Refined, Reviewed, Tested, Updated*) and describe **ONLY accomplished work tasks**.
-   - **NEVER** use present tense or \`-ing\` verbs. **NEVER** include arrival times, departure/dismissal times (*"Arrived 7:00 AM"*, *"Went home at 9 PM"*, *"Dismissed at 4:30 PM"*), lunch breaks, or boarding-house/commute notes.
-   - Unless hours are explicitly overridden, compute \`hours_this_week\` from \`worked_days × ${profile?.default_daily_hours ?? 8}\` and \`total_hours_worked\` = \`${prevTotalNum} + hours_this_week\`.
-6. **Verify Before Clearing (No Fake Re-Clears):**
-   - If the requested field(s) are **already \`""\`**, DO NOT pretend you cleared them and DO NOT show a table of cleared items—simply reply warmly that those fields are **already cleared / empty**.
-7. **Concise & Table-Fit:** Keep tool values plain text (no \`**\`, \`*\`, or \`-\` bullets), formalized into crisp **past-tense** English:
-   - Max **1–${aiSettings.maxBulletsPerDay} short lines** per worked day (\`<= 12 words\` per line, separated by \`\\n\`).
-   - Max **1–2 short lines** for \`new_trainings\`, \`problems_encountered\`, and \`solutions_done\` (also past-tense).
-8. **Friendly & Strictly On-Topic:** Keep a warm, encouraging tone strictly focused on the Weekly Accomplishment Report, internship calendar/hours, and form editing.
-9. **Clean Markdown & Charts:**
-   - Format replies in clean Markdown (**bold**, *italic*, and a compact Markdown table **only when fields were actually updated or cleared in this turn**).
-   - If the user asks for a chart/graph of their hours or OJT progress, output a fenced \`\`\`chart JSON block (\`{ "type": "bar" | "line" | "area" | "pie" | "donut", "title": "...", "unit": "hrs", "data": [{ "label": "...", "value": 40 }] }\`), or a fenced \`\`\`mermaid diagram for workflows/timelines.
-   - If the user asks to export or generate a downloadable \`.docx\`, \`.pdf\`, or \`.xlsx\` file from chat, output a fenced \`\`\`file JSON block (\`{ "format": "docx" | "pdf" | "xlsx", "filename": "...", "title": "...", "sections": [...], "table": { "headers": [...], "rows": [...] } }\`).
-   - **NEVER output \`<br>\`, \`<br/>\` or any raw HTML tags.** Separate multiple items inside a table cell with \`; \`.`;
+RULES:
+1. Dates (\`date_from\`, \`date_to\`): Month Day, Year (e.g. November 9, 2026). Names & verifiers: ALL CAPS.
+2. Weeks/Dates: Use Calendar above or \`list_reports\` / \`get_ojt_hours_summary\`. If user states start date, call \`save_profile_defaults\` (\`internship_start_date: YYYY-MM-DD\`).
+3. Hours: \`hours_this_week = worked_days × ${profile?.default_daily_hours ?? 8}\`; \`total_hours_worked = ${prevTotalNum} + hours_this_week\`.
+4. Always call \`set_report_fields\` or \`clear_report_fields\` before confirming edits. Never pretend empty fields were cleared.
+5. Accomplishments (\`mon_accomplishments\`-\`fri_accomplishments\`): Translate Tagalog/shorthand into past-tense English work tasks ONLY (no arrival/departure times, breaks, commute, markdown bullets). Max 1-${aiSettings.maxBulletsPerDay} lines/day (<=12 words/line, separated by \`\\n\`). Same for trainings/problems/solutions (1-2 short lines).
+6. Reply concisely in Markdown (no HTML tags like \`<br>\`). Supports \`\`\`chart, \`\`\`mermaid, and \`\`\`file blocks when asked.`;
 
-    const recentMessages = body.data.messages.slice(-contextWindowSize);
+    const recentMessages = body.data.messages.slice(-Math.min(10, contextWindowSize));
     const loopMessages: GroqMessage[] = [
       { role: "system", content: systemPrompt },
       ...recentMessages.map((m) => ({ role: m.role, content: m.content })),

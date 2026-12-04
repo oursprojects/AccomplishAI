@@ -19,6 +19,7 @@ import {
 import type { QuotaStatus } from "@/lib/admin";
 import { getGlobalThinkingPhrases } from "@/lib/ai/thinking-status";
 import { Icons8Icon, type Icons8IconName } from "@/components/icons/Icons8Icon";
+import { LiveVoiceButton } from "@/components/LiveVoiceButton";
 import {
   ACCEPTED_CHAT_FILE_EXTENSIONS,
   formatFileSize,
@@ -920,6 +921,13 @@ export function GlobalAssistantDrawer({
               className="flex-1 bg-transparent py-1.5 text-base sm:text-sm leading-snug text-[#1F1B16] placeholder:text-[#7B7266] outline-none resize-none overflow-hidden max-h-36 disabled:opacity-60"
             />
             <div className="flex items-center gap-1 shrink-0 pb-0.5">
+              <LiveVoiceButton
+                disabled={sending || blocked}
+                onAppendText={(spoken) =>
+                  setInput((prev) => (prev.trim() ? `${prev.trim()} ${spoken}` : spoken))
+                }
+                onSendLiveNotes={(spoken) => void submitPrompt(spoken)}
+              />
               <button
                 type="button"
                 disabled={sending || blocked || attachments.length >= 3}
