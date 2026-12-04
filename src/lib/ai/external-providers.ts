@@ -5,7 +5,9 @@ import { getAiProvidersConfig } from "@/lib/ai-providers-server";
 import {
   applyTokenSaverToMessages,
   isCompactGemmaModel,
+  isThinkingCapableModel,
   modelSupportsTools,
+  stripThinkingTags,
 } from "./token-saver";
 
 export interface UnifiedMessage {
@@ -123,13 +125,19 @@ async function callOpenAiCompatible(opts: {
     return { role: m.role, content: m.content };
   });
 
-  const buildPayload = (allowResponseFormat: boolean) => {
+  const supportsReasoningEffort = isThinkingCapableModel(opts.model);
+
+  const buildPayload = (allowResponseFormat: boolean, allowReasoningEffort: boolean) => {
     const payload: Record<string, unknown> = {
       model: opts.model,
       messages: formattedMessages,
       temperature: opts.provider.temperature ?? opts.temperature,
       max_tokens: cappedMaxTokens,
     };
+
+    if (allowReasoningEffort) {
+      payload.reasoning_effort = "low";
+    }
 
     if (opts.tools && opts.tools.length > 0) {
       payload.tools = opts.tools;
@@ -141,21 +149,22 @@ async function callOpenAiCompatible(opts: {
   };
 
   const timeoutMs = Math.max(5000, (opts.provider.timeoutSeconds ?? 35) * 1000);
-  let res = await fetch(url, {
-    method: "POST",
-    headers,
-    body: JSON.stringify(buildPayload(true)),
-    signal: AbortSignal.timeout(timeoutMs),
-  });
-
-  // Some open models (e.g. Gemma) reject strict response_format=json_object; retry cleanly with plain text JSON
-  if (res.status === 400 && opts.jsonMode && !(opts.tools && opts.tools.length > 0)) {
-    res = await fetch(url, {
+  const fetchPayload = (allowResponseFormat: boolean, allowReasoningEffort: boolean) =>
+    fetch(url, {
       method: "POST",
       headers,
-      body: JSON.stringify(buildPayload(false)),
+      body: JSON.stringify(buildPayload(allowResponseFormat, allowReasoningEffort)),
       signal: AbortSignal.timeout(timeoutMs),
     });
+
+  let res = await fetchPayload(true, supportsReasoningEffort);
+
+  // Some providers/models reject `reasoning_effort` or strict `response_format=json_object` with HTTP 400; retry without them
+  if (res.status === 400 && supportsReasoningEffort) {
+    res = await fetchPayload(true, false);
+  }
+  if (res.status === 400 && opts.jsonMode && !(opts.tools && opts.tools.length > 0)) {
+    res = await fetchPayload(false, false);
   }
 
   if (!res.ok) {
@@ -171,7 +180,11 @@ async function callOpenAiCompatible(opts: {
     );
   }
 
-  return (await res.json()) as UnifiedChatCompletion;
+  const data = (await res.json()) as UnifiedChatCompletion;
+  if (typeof data.choices?.[0]?.message?.content === "string") {
+    data.choices[0].message.content = stripThinkingTags(data.choices[0].message.content);
+  }
+  return data;
 }
 
 async function callAnthropicMessages(opts: {
@@ -309,7 +322,7 @@ async function callAnthropicMessages(opts: {
       {
         message: {
           role: "assistant",
-          content: textParts.join("\n"),
+          content: stripThinkingTags(textParts.join("\n")),
           ...(toolCalls.length > 0 ? { tool_calls: toolCalls } : {}),
         },
       },

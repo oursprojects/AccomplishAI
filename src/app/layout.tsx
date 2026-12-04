@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { ClerkProvider } from "@clerk/nextjs";
 import { IBM_Plex_Mono, IBM_Plex_Sans, UnifrakturMaguntia } from "next/font/google";
 import { Providers } from "@/components/Providers";
+import { PwaInstallBanner } from "@/components/PwaInstallBanner";
 import { Toaster } from "@/components/ui/toast";
 import "./globals.css";
 
@@ -27,6 +28,16 @@ export const metadata: Metadata = {
   title: "Accomplish AI — Weekly Accomplishment Report System",
   description:
     "Turn daily notes into a formatted, print-ready 2026 Weekly Accomplishment Report (.docx).",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "Accomplish AI",
+  },
+  icons: {
+    icon: "/icons/pwa-192.png",
+    apple: "/apple-icon.png",
+  },
 };
 
 export const viewport: Viewport = {
@@ -48,6 +59,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         >
           <Providers>
             {children}
+            <PwaInstallBanner />
             <Toaster />
           </Providers>
         </ClerkProvider>

@@ -10,6 +10,9 @@ import {
   type UnifiedTool,
 } from "./external-providers";
 import type { AiProviderConnection } from "@/lib/ai-providers-shared";
+import { stripThinkingTags } from "./token-saver";
+
+export { stripThinkingTags };
 
 export const GROQ_TEXT_MODEL = "openai/gpt-oss-120b";
 export const GROQ_TEXT_FALLBACK_MODELS = ["openai/gpt-oss-20b", "qwen/qwen3.8-27b"] as const;
@@ -33,16 +36,26 @@ export class MissingGroqKeyError extends Error {
 
 export type ReasoningEffort = "low" | "medium" | "high";
 
-export function stripThinkingTags(text: string): string {
-  return text.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
-}
-
 function parseJsonFromContent<T>(raw: string): T {
   const cleaned = stripThinkingTags(raw)
     .replace(/^```(?:json)?\s*/i, "")
     .replace(/\s*```$/i, "")
     .trim();
-  return JSON.parse(cleaned) as T;
+  try {
+    return JSON.parse(cleaned) as T;
+  } catch {
+    const firstBrace = cleaned.indexOf("{");
+    const lastBrace = cleaned.lastIndexOf("}");
+    if (firstBrace !== -1 && lastBrace > firstBrace) {
+      return JSON.parse(cleaned.slice(firstBrace, lastBrace + 1)) as T;
+    }
+    const firstBracket = cleaned.indexOf("[");
+    const lastBracket = cleaned.lastIndexOf("]");
+    if (firstBracket !== -1 && lastBracket > firstBracket) {
+      return JSON.parse(cleaned.slice(firstBracket, lastBracket + 1)) as T;
+    }
+    throw new SyntaxError("Model output did not contain valid JSON.");
+  }
 }
 
 function toUnifiedMessages(messages: GroqMessage[]): UnifiedMessage[] {
@@ -154,6 +167,12 @@ async function tryExternalProvidersChat(
           temperature: opts.temperature ?? 0.35,
           maxTokens: opts.maxTokens ?? 2400,
         });
+        const firstMsg = res.choices[0]?.message;
+        const hasContent = typeof firstMsg?.content === "string" && firstMsg.content.trim().length > 0;
+        const hasToolsInReply = Boolean(firstMsg?.tool_calls && firstMsg.tool_calls.length > 0);
+        if (!hasContent && !hasToolsInReply) {
+          throw new Error(`Model ${candidateModel} returned empty output after reasoning strip.`);
+        }
         return {
           completion: res as unknown as Groq.Chat.Completions.ChatCompletion,
           model: `${provider.kind}:${candidateModel}`,
@@ -214,13 +233,14 @@ export async function groqJson<T = unknown>(opts: {
       preferredModel: opts.preferredModel,
       execute: (activeModel) => {
         const isReasoningModel = activeModel.includes("gpt-oss") || activeModel.includes("qwen3");
+        const effort: ReasoningEffort = opts.reasoningEffort ?? "low";
         return getGroq().chat.completions.create({
           model: activeModel,
           messages: resolvedMessages,
           temperature: opts.temperature ?? 0.25,
           max_tokens: opts.maxTokens ?? 3000,
           response_format: { type: "json_object" },
-          ...(isReasoningModel && opts.reasoningEffort ? { reasoning_effort: opts.reasoningEffort } : {}),
+          ...(isReasoningModel ? { reasoning_effort: effort } : {}),
         });
       },
     });
@@ -314,16 +334,21 @@ export async function groqChatWithTools(opts: {
       preferredModel: opts.preferredModel,
       execute: (activeModel) => {
         const isReasoningModel = activeModel.includes("gpt-oss") || activeModel.includes("qwen3");
+        const effort: ReasoningEffort = opts.reasoningEffort ?? "low";
         return getGroq().chat.completions.create({
           model: activeModel,
           messages: trimmedMessages,
           ...(opts.tools && opts.tools.length > 0 ? { tools: opts.tools, tool_choice: opts.toolChoice ?? "auto" } : {}),
           temperature: opts.temperature ?? 0.35,
           max_tokens: opts.maxTokens ?? 2400,
-          ...(isReasoningModel && opts.reasoningEffort ? { reasoning_effort: opts.reasoningEffort } : {}),
+          ...(isReasoningModel ? { reasoning_effort: effort } : {}),
         });
       },
     });
+
+    if (typeof result.choices[0]?.message?.content === "string") {
+      result.choices[0].message.content = stripThinkingTags(result.choices[0].message.content);
+    }
 
     return { completion: result, model };
   } catch (err) {

@@ -21,6 +21,23 @@ export function isCompactGemmaModel(modelId: string): boolean {
   return /(?:^|[/:])gemma-/i.test(modelId);
 }
 
+export function isThinkingCapableModel(modelId: string): boolean {
+  if (isCompactGemmaModel(modelId)) return false;
+  return /(?:^|[/:])(?:gemini-(?:2\.5|3|4)|gpt-oss|qwen3|o[134](?:-|$)|deepseek-r)/i.test(modelId);
+}
+
+/**
+ * Removes closed, orphaned-prefix, or truncated thinking/reasoning tags
+ * (`<think>`, `<thought>`, `<reasoning>`, `<scratchpad>`, `<internal_thought>`).
+ */
+export function stripThinkingTags(text: string): string {
+  return text
+    .replace(/<(think|thought|reasoning|scratchpad|internal_thought)>[\s\S]*?<\/\1>/gi, "")
+    .replace(/^[\s\S]*?<\/(?:think|thought|reasoning|scratchpad|internal_thought)>/gi, "")
+    .replace(/<(?:think|thought|reasoning|scratchpad|internal_thought)>[\s\S]*$/gi, "")
+    .trim();
+}
+
 export function modelSupportsTools(modelId: string): boolean {
   // Gemma instruct weights are weaker / rate-capped on multi-turn OpenAI tool-call loops compared to Gemini Flash/4
   return !isCompactGemmaModel(modelId);
