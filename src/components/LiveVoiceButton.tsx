@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AudioLines, Loader2, Mic, Square, X } from "lucide-react";
+import { AudioLines, Loader2, Mic, ShieldAlert, Square, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
 
@@ -10,6 +10,10 @@ interface LiveVoiceButtonProps {
   onAppendText: (text: string) => void;
   onSendLiveNotes?: (text: string) => void;
 }
+
+type MicCheckResult =
+  | { ok: true; stream: MediaStream }
+  | { ok: false; kind: "denied" | "insecure" | "missing_device" | "unsupported"; message: string };
 
 function float32To16kPcmBase64(input: Float32Array, inputSampleRate: number): string {
   const ratio = inputSampleRate / 16000;
@@ -43,6 +47,62 @@ function base64Pcm24kToFloat32(b64: string): Float32Array {
   return out;
 }
 
+async function requestMicrophoneStream(): Promise<MicCheckResult> {
+  if (typeof window === "undefined") {
+    return { ok: false, kind: "unsupported", message: "Microphone requires a browser environment." };
+  }
+  if (!window.isSecureContext) {
+    return {
+      ok: false,
+      kind: "insecure",
+      message: "Mobile & desktop browsers require HTTPS (or localhost) for microphone access.",
+    };
+  }
+  if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function") {
+    return {
+      ok: false,
+      kind: "unsupported",
+      message: "This browser does not support live microphone recording.",
+    };
+  }
+
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true,
+      },
+    });
+    return { ok: true, stream };
+  } catch (err) {
+    const name = err instanceof DOMException ? err.name : "";
+    if (name === "NotFoundError" || name === "DevicesNotFoundError") {
+      return {
+        ok: false,
+        kind: "missing_device",
+        message: "No microphone device was detected on this device.",
+      };
+    }
+    if (name === "NotAllowedError" || name === "PermissionDeniedError" || name === "SecurityError") {
+      return {
+        ok: false,
+        kind: "denied",
+        message:
+          "Microphone permission is blocked or dismissed. Tap the lock/settings icon in your browser bar → Allow Microphone, then tap Allow Microphone & Reconnect.",
+      };
+    }
+    return {
+      ok: false,
+      kind: "denied",
+      message:
+        err instanceof Error && err.message
+          ? err.message
+          : "Could not access microphone. Please allow microphone permission in browser settings.",
+    };
+  }
+}
+
 export function LiveVoiceButton({ disabled, onAppendText, onSendLiveNotes }: LiveVoiceButtonProps) {
   const [dictating, setDictating] = useState(false);
   const [dictatingFallback, setDictatingFallback] = useState(false);
@@ -51,6 +111,7 @@ export function LiveVoiceButton({ disabled, onAppendText, onSendLiveNotes }: Liv
   const [liveModalOpen, setLiveModalOpen] = useState(false);
   const [liveActive, setLiveActive] = useState(false);
   const [liveStatus, setLiveStatus] = useState("Ready");
+  const [permissionHelp, setPermissionHelp] = useState<string | null>(null);
   const [liveUserNotes, setLiveUserNotes] = useState<string[]>([]);
   const [liveAiReplies, setLiveAiReplies] = useState<string[]>([]);
 
@@ -107,6 +168,19 @@ export function LiveVoiceButton({ disabled, onAppendText, onSendLiveNotes }: Liv
     };
   }, []);
 
+  function unlockPlaybackContext() {
+    try {
+      const ctx =
+        playbackCtxRef.current ??
+        (playbackCtxRef.current = new AudioContext({ sampleRate: 24000 }));
+      if (ctx.state === "suspended") {
+        void ctx.resume().catch(() => {});
+      }
+    } catch {
+      // Ignore AudioContext init constraints
+    }
+  }
+
   function schedulePcm24kAudio(base64Pcm: string) {
     try {
       const ctx =
@@ -130,15 +204,24 @@ export function LiveVoiceButton({ disabled, onAppendText, onSendLiveNotes }: Liv
     }
   }
 
-  async function startBatchFallbackDictation() {
+  async function startBatchFallbackDictation(existingStream?: MediaStream) {
     if (dictatingFallback) {
       if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
         mediaRecorderRef.current.stop();
       }
       return;
     }
+    let stream = existingStream;
+    if (!stream) {
+      const mic = await requestMicrophoneStream();
+      if (!mic.ok) {
+        toast.error(mic.message);
+        return;
+      }
+      stream = mic.stream;
+    }
+
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       streamRef.current = stream;
       recordedChunksRef.current = [];
       const rec = new MediaRecorder(stream);
@@ -170,7 +253,8 @@ export function LiveVoiceButton({ disabled, onAppendText, onSendLiveNotes }: Liv
       rec.start();
       setDictatingFallback(true);
     } catch {
-      toast.error("Microphone permission is required for voice dictation.");
+      stopHardwareAudio();
+      toast.error("Could not start audio recorder on this browser.");
     }
   }
 
@@ -187,7 +271,20 @@ export function LiveVoiceButton({ disabled, onAppendText, onSendLiveNotes }: Liv
     if (connecting || disabled) return;
 
     setConnecting(true);
+    let capturedStream: MediaStream | null = null;
     try {
+      // Request microphone FIRST directly inside user tap gesture (critical for iOS Safari & Android Chrome)
+      const mic = await requestMicrophoneStream();
+      if (!mic.ok) {
+        toast.error(mic.message);
+        setLiveModalOpen(true);
+        setLiveStatus("Microphone permission needed");
+        setPermissionHelp(mic.message);
+        return;
+      }
+      capturedStream = mic.stream;
+      streamRef.current = capturedStream;
+
       const tokRes = await fetch("/api/ai/live-token", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -201,20 +298,15 @@ export function LiveVoiceButton({ disabled, onAppendText, onSendLiveNotes }: Liv
       };
 
       if (!tokRes.ok || !tokJson.token || !tokJson.model) {
-        if (tokJson.code === "no_gemini_key") {
-          toast.info("Using recorded transcription fallback (add Gemini key in Admin for unlimited live stream).");
-          setConnecting(false);
-          await startBatchFallbackDictation();
-          return;
-        }
-        toast.info("Switching to recorded audio transcription.");
+        toast.info(
+          tokJson.code === "no_gemini_key"
+            ? "Using recorded transcription fallback (add Gemini key in Admin for unlimited live stream)."
+            : "Switching to recorded audio transcription.",
+        );
         setConnecting(false);
-        await startBatchFallbackDictation();
+        await startBatchFallbackDictation(capturedStream);
         return;
       }
-
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      streamRef.current = stream;
 
       const { GoogleGenAI, Modality } = await import("@google/genai");
       const ai = new GoogleGenAI({
@@ -252,8 +344,9 @@ export function LiveVoiceButton({ disabled, onAppendText, onSendLiveNotes }: Liv
       sessionRef.current = session as unknown as typeof sessionRef.current;
 
       const ctx = new AudioContext({ sampleRate: 16000 });
+      if (ctx.state === "suspended") await ctx.resume().catch(() => {});
       audioCtxRef.current = ctx;
-      const source = ctx.createMediaStreamSource(stream);
+      const source = ctx.createMediaStreamSource(capturedStream);
       const processor = ctx.createScriptProcessor(4096, 1, 1);
       processorRef.current = processor;
 
@@ -271,9 +364,12 @@ export function LiveVoiceButton({ disabled, onAppendText, onSendLiveNotes }: Liv
       setDictating(true);
       toast.success("Live dictation active (unlimited RPD) — speak naturally!");
     } catch {
-      stopHardwareAudio();
-      toast.info("Falling back to recorded audio transcription.");
-      await startBatchFallbackDictation();
+      if (capturedStream) {
+        toast.info("Falling back to recorded audio transcription.");
+        await startBatchFallbackDictation(capturedStream);
+      } else {
+        stopHardwareAudio();
+      }
     } finally {
       setConnecting(false);
     }
@@ -288,9 +384,23 @@ export function LiveVoiceButton({ disabled, onAppendText, onSendLiveNotes }: Liv
     }
 
     setLiveModalOpen(true);
-    setLiveStatus("Connecting to Gemini Live (Unlimited)...");
+    setPermissionHelp(null);
+    setLiveStatus("Requesting microphone permission...");
     setLiveUserNotes([]);
     setLiveAiReplies([]);
+
+    // Request microphone & unlock speaker audio synchronously inside tap gesture for mobile Safari/Chrome
+    unlockPlaybackContext();
+    const mic = await requestMicrophoneStream();
+    if (!mic.ok) {
+      setLiveStatus("Microphone permission needed");
+      setPermissionHelp(mic.message);
+      return;
+    }
+    const stream = mic.stream;
+    streamRef.current = stream;
+
+    setLiveStatus("Connecting to Gemini Live (Unlimited)...");
 
     try {
       const tokRes = await fetch("/api/ai/live-token", {
@@ -304,12 +414,10 @@ export function LiveVoiceButton({ disabled, onAppendText, onSendLiveNotes }: Liv
         error?: string;
       };
       if (!tokRes.ok || !tokJson.token || !tokJson.model) {
+        stopHardwareAudio();
         setLiveStatus(tokJson.error ?? "Could not start Live Voice session.");
         return;
       }
-
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      streamRef.current = stream;
 
       const { GoogleGenAI, Modality } = await import("@google/genai");
       const ai = new GoogleGenAI({
@@ -327,6 +435,7 @@ export function LiveVoiceButton({ disabled, onAppendText, onSendLiveNotes }: Liv
         callbacks: {
           onopen: () => {
             setLiveActive(true);
+            setPermissionHelp(null);
             setLiveStatus(`Live (${tokJson.model}) — speak anytime`);
           },
           onmessage: (msg) => {
@@ -367,6 +476,7 @@ export function LiveVoiceButton({ disabled, onAppendText, onSendLiveNotes }: Liv
       sessionRef.current = session as unknown as typeof sessionRef.current;
 
       const ctx = new AudioContext({ sampleRate: 16000 });
+      if (ctx.state === "suspended") await ctx.resume().catch(() => {});
       audioCtxRef.current = ctx;
       const source = ctx.createMediaStreamSource(stream);
       const processor = ctx.createScriptProcessor(4096, 1, 1);
@@ -437,11 +547,11 @@ export function LiveVoiceButton({ disabled, onAppendText, onSendLiveNotes }: Liv
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-xs">
           <div className="w-full max-w-md rounded-2xl border border-[#E6DFD3] bg-white p-5 shadow-xl space-y-4">
             <div className="flex items-center justify-between gap-2 border-b border-[#E6DFD3] pb-3">
-              <div className="flex items-center gap-2">
-                <AudioLines className={`size-5 text-[#1D4ED8] ${liveActive ? "animate-pulse" : ""}`} />
-                <div>
+              <div className="flex items-center gap-2 min-w-0">
+                <AudioLines className={`size-5 shrink-0 text-[#1D4ED8] ${liveActive ? "animate-pulse" : ""}`} />
+                <div className="min-w-0">
                   <h3 className="text-sm font-medium text-[#1F1B16]">Gemini Live Voice (Unlimited)</h3>
-                  <p className="text-xs text-[#5E554A]">{liveStatus}</p>
+                  <p className="text-xs text-[#5E554A] truncate">{liveStatus}</p>
                 </div>
               </div>
               <Button
@@ -458,6 +568,19 @@ export function LiveVoiceButton({ disabled, onAppendText, onSendLiveNotes }: Liv
                 <X className="size-4" />
               </Button>
             </div>
+
+            {permissionHelp && (
+              <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 space-y-2">
+                <div className="flex items-start gap-2 font-medium">
+                  <ShieldAlert className="size-4 shrink-0 mt-0.5 text-amber-700" />
+                  <span>{permissionHelp}</span>
+                </div>
+                <ul className="list-disc pl-5 space-y-0.5 text-[11px] text-amber-800">
+                  <li><strong>Android Chrome:</strong> Tap the tune/lock icon left of the URL → Permissions → Microphone → Allow.</li>
+                  <li><strong>iPhone / iPad Safari:</strong> Tap <span className="font-mono">AA</span> or Settings icon in the URL bar → Website Settings → Microphone → Allow.</li>
+                </ul>
+              </div>
+            )}
 
             <div className="max-h-56 overflow-y-auto rounded-xl border border-[#E6DFD3] bg-[#F7F4EE] p-3 space-y-2 text-xs">
               {liveUserNotes.length === 0 && liveAiReplies.length === 0 ? (
@@ -486,7 +609,7 @@ export function LiveVoiceButton({ disabled, onAppendText, onSendLiveNotes }: Liv
               <Button
                 type="button"
                 size="sm"
-                variant={liveActive ? "destructive" : "outline"}
+                variant={liveActive ? "destructive" : "accent"}
                 onClick={() => {
                   if (liveActive) {
                     setLiveActive(false);
@@ -497,7 +620,11 @@ export function LiveVoiceButton({ disabled, onAppendText, onSendLiveNotes }: Liv
                   }
                 }}
               >
-                {liveActive ? "Stop Mic" : "Reconnect"}
+                {liveActive
+                  ? "Stop Mic"
+                  : permissionHelp
+                    ? "Allow Microphone & Reconnect"
+                    : "Reconnect"}
               </Button>
 
               <div className="flex items-center gap-2">
