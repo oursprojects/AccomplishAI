@@ -40,6 +40,7 @@ function linkTimeoutAndSignal(timeoutMs: number, external?: AbortSignal): { sign
 export interface UnifiedMessage {
   role: "system" | "user" | "assistant" | "tool";
   content: string;
+  images?: Array<{ dataUrl: string; mimeType: string; name?: string }>;
   tool_call_id?: string;
   tool_calls?: Array<{
     id: string;
@@ -120,6 +121,7 @@ interface InvokeProviderOpts {
   temperature: number;
   maxTokens: number;
   jsonMode?: boolean;
+  reasoningEffort?: "low" | "medium" | "high";
   signal?: AbortSignal;
 }
 
@@ -152,6 +154,18 @@ async function fetchOpenAiResponse(opts: InvokeProviderOpts, stream: boolean): P
     if (m.role === "assistant" && m.tool_calls?.length) {
       return { role: "assistant", content: m.content || null, tool_calls: m.tool_calls };
     }
+    if (m.role === "user" && m.images && m.images.length > 0) {
+      return {
+        role: "user",
+        content: [
+          ...(m.content ? [{ type: "text", text: m.content }] : []),
+          ...m.images.map((img) => ({
+            type: "image_url",
+            image_url: { url: img.dataUrl },
+          })),
+        ],
+      };
+    }
     return { role: m.role, content: m.content };
   });
 
@@ -167,7 +181,7 @@ async function fetchOpenAiResponse(opts: InvokeProviderOpts, stream: boolean): P
     };
 
     if (allowReasoningEffort) {
-      payload.reasoning_effort = "low";
+      payload.reasoning_effort = opts.reasoningEffort ?? "low";
     }
 
     if (opts.tools && opts.tools.length > 0) {
@@ -421,6 +435,21 @@ async function fetchAnthropicResponse(
       } else {
         anthropicMessages.push({ role: "user", content: [toolResultBlock] });
       }
+      continue;
+    }
+    if (m.role === "user" && m.images && m.images.length > 0) {
+      const blocks: unknown[] = [
+        ...m.images.map((img) => ({
+          type: "image",
+          source: {
+            type: "base64",
+            media_type: img.mimeType || "image/webp",
+            data: img.dataUrl.replace(/^data:[^;]+;base64,/, ""),
+          },
+        })),
+        { type: "text", text: m.content || "Analyze the attached image." },
+      ];
+      anthropicMessages.push({ role: "user", content: blocks });
       continue;
     }
     anthropicMessages.push({ role: "user", content: m.content || " " });

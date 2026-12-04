@@ -1,11 +1,15 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  Brain,
   ExternalLink,
+  Globe,
   History,
+  Image as ImageIcon,
   Loader2,
   Maximize2,
   Minimize2,
@@ -15,6 +19,7 @@ import {
   Square,
   Trash2,
   X,
+  Zap,
 } from "lucide-react";
 import type { QuotaStatus } from "@/lib/admin";
 import { consumeChatSseStream } from "@/lib/ai/chat-stream";
@@ -31,6 +36,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ChatMarkdown } from "./ChatMarkdown";
 import { ChatThinkingBlock } from "./ChatThinkingBlock";
+import { ChatListenButton } from "./ChatListenButton";
 
 interface StreamDraftState {
   status: string;
@@ -42,6 +48,13 @@ interface StreamDraftState {
 interface ChatAttachmentMeta {
   name: string;
   sizeBytes: number;
+  kind?: "text" | "image";
+  previewDataUrl?: string;
+}
+
+interface WebSource {
+  title: string;
+  url: string;
 }
 
 interface GlobalChatTurn {
@@ -49,6 +62,7 @@ interface GlobalChatTurn {
   role: "user" | "assistant";
   content: string;
   thinking?: string;
+  sources?: WebSource[];
   attachments?: ChatAttachmentMeta[];
   toolActions?: string[];
   mcpToolsUsed?: string[];
@@ -128,6 +142,13 @@ const SLASH_COMMANDS: ReadonlyArray<{
       template: "Search across all my saved weekly reports for ",
       iconName: "search",
     },
+    {
+      cmd: "/web",
+      label: "Web Search",
+      desc: "Search the live web with source citations",
+      template: "Search the web for: ",
+      iconName: "search",
+    },
   ];
 
 const INITIAL_WELCOME: GlobalChatTurn = {
@@ -172,6 +193,8 @@ export function GlobalAssistantDrawer({
   const [attachments, setAttachments] = useState<AttachedChatFile[]>([]);
   const [draggingFile, setDraggingFile] = useState(false);
   const [sending, setSending] = useState(false);
+  const [reasoningMode, setReasoningMode] = useState<"fast" | "think">("fast");
+  const [webSearch, setWebSearch] = useState(false);
   const [wideMode, setWideMode] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [streamDraft, setStreamDraft] = useState<StreamDraftState | null>(null);
@@ -311,14 +334,31 @@ export function GlobalAssistantDrawer({
     };
 
     try {
+      const textAttachments = attachedFiles
+        .filter((a) => a.kind !== "image" && a.textContent)
+        .map((a) => ({ name: a.name, textContent: a.textContent! }));
+      const imageAttachments = attachedFiles
+        .filter((a) => a.kind === "image" && a.imageDataUrl)
+        .map((a) => ({
+          name: a.name,
+          dataUrl: a.imageDataUrl!,
+          mimeType: a.mimeType || "image/webp",
+        }));
+      const useWeb =
+        webSearch ||
+        /^search the web for:/i.test(historyToSend[historyToSend.length - 1]?.content ?? "");
+
       const res = await fetch("/api/chat-global", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         signal: controller.signal,
         body: JSON.stringify({
           currentPath: pathname,
+          reasoningMode,
+          webSearch: useWeb,
           messages: historyToSend.slice(-60).map((m) => ({ role: m.role, content: m.content })),
-          attachments: attachedFiles.map((a) => ({ name: a.name, textContent: a.textContent })),
+          attachments: textAttachments,
+          images: imageAttachments,
         }),
       });
 
@@ -327,6 +367,7 @@ export function GlobalAssistantDrawer({
         const json = await parseJsonResponse<{
           reply?: string;
           thinking?: string;
+          sources?: WebSource[];
           toolActions?: string[];
           mcpToolsUsed?: string[];
           createdReportId?: string;
@@ -354,6 +395,7 @@ export function GlobalAssistantDrawer({
           role: "assistant",
           content: json.reply,
           ...(json.thinking ? { thinking: json.thinking } : {}),
+          ...(json.sources?.length ? { sources: json.sources } : {}),
           toolActions: json.toolActions,
           mcpToolsUsed: json.mcpToolsUsed,
           createdReportId: json.createdReportId,
@@ -373,6 +415,7 @@ export function GlobalAssistantDrawer({
       type GlobalDonePayload = {
         reply?: string;
         thinking?: string;
+        sources?: WebSource[];
         toolActions?: string[];
         mcpToolsUsed?: string[];
         createdReportId?: string;
@@ -410,6 +453,7 @@ export function GlobalAssistantDrawer({
         role: "assistant",
         content: finalReply,
         ...(finalThinking ? { thinking: finalThinking } : {}),
+        ...(donePayload?.sources?.length ? { sources: donePayload.sources } : {}),
         toolActions: donePayload?.toolActions ?? latestDraftRef.current?.toolActions,
         mcpToolsUsed: donePayload?.mcpToolsUsed,
         createdReportId: donePayload?.createdReportId,
@@ -459,14 +503,25 @@ export function GlobalAssistantDrawer({
     const trimmed = promptText.trim();
     if ((!trimmed && attachments.length === 0) || sending) return;
 
-    const finalText = trimmed || `Please analyze the attached file${attachments.length > 1 ? "s" : ""}.`;
+    const finalText =
+      trimmed ||
+      (attachments.some((a) => a.kind === "image")
+        ? "Analyze the attached image(s)."
+        : `Please analyze the attached file${attachments.length > 1 ? "s" : ""}.`);
     const attachedNow = [...attachments];
     const userTurn: GlobalChatTurn = {
       id: `u-${crypto.randomUUID()}`,
       role: "user",
       content: finalText,
       ...(attachedNow.length > 0
-        ? { attachments: attachedNow.map((a) => ({ name: a.name, sizeBytes: a.sizeBytes })) }
+        ? {
+            attachments: attachedNow.map((a) => ({
+              name: a.name,
+              sizeBytes: a.sizeBytes,
+              kind: a.kind,
+              ...(a.imageDataUrl ? { previewDataUrl: a.imageDataUrl } : {}),
+            })),
+          }
         : {}),
     };
 
@@ -799,17 +854,30 @@ export function GlobalAssistantDrawer({
                   ) : (
                     <>
                       {m.attachments && m.attachments.length > 0 && (
-                        <div className="mb-1.5 flex flex-wrap gap-1">
-                          {m.attachments.map((att, aIdx) => (
-                            <span
-                              key={aIdx}
-                              className="inline-flex items-center gap-1 rounded bg-white/15 px-2 py-0.5 text-[11px] font-medium text-[#F7F4EE]"
-                            >
-                              <Paperclip className="size-3" />
-                              <span>{att.name}</span>
-                              <span className="opacity-70">({formatFileSize(att.sizeBytes)})</span>
-                            </span>
-                          ))}
+                        <div className="mb-1.5 flex flex-wrap gap-1.5">
+                          {m.attachments.map((att, aIdx) =>
+                            att.kind === "image" && att.previewDataUrl ? (
+                              <div key={aIdx} className="overflow-hidden rounded-lg border border-white/20 bg-black/20">
+                                <Image
+                                  src={att.previewDataUrl}
+                                  alt={att.name}
+                                  width={140}
+                                  height={96}
+                                  unoptimized
+                                  className="h-24 w-auto max-w-[160px] object-cover"
+                                />
+                              </div>
+                            ) : (
+                              <span
+                                key={aIdx}
+                                className="inline-flex items-center gap-1 rounded bg-white/15 px-2 py-0.5 text-[11px] font-medium text-[#F7F4EE]"
+                              >
+                                <Paperclip className="size-3" />
+                                <span>{att.name}</span>
+                                <span className="opacity-70">({formatFileSize(att.sizeBytes)})</span>
+                              </span>
+                            ),
+                          )}
                         </div>
                       )}
                       <div>{m.content}</div>
@@ -833,51 +901,73 @@ export function GlobalAssistantDrawer({
               )}
 
               {m.role === "assistant" && (
-                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                  {Array.from(new Set(m.toolActions ?? [])).map((act, idx) => (
-                    <Badge key={idx} variant="success" className="font-medium">
-                      <Icons8Icon name="check" className="size-3.5" />
-                      {act}
-                    </Badge>
-                  ))}
-                  {m.createdReportId && (
-                    <Link
-                      href={`/reports/${m.createdReportId}`}
-                      onClick={() => onOpenChange(false)}
-                      className="inline-flex items-center gap-1 rounded-md bg-[#1D4ED8] px-2.5 py-0.5 text-[11px] font-medium text-white hover:bg-[#1E40AF] transition-colors duration-150"
-                    >
-                      <span>Open Report</span>
-                      <ExternalLink className="size-3" />
-                    </Link>
+                <div className="mt-1.5 space-y-1.5">
+                  {m.sources && m.sources.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[10px] font-medium uppercase tracking-wide text-[#7B7266]">
+                        Sources:
+                      </span>
+                      {m.sources.map((src, sIdx) => (
+                        <a
+                          key={sIdx}
+                          href={src.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 rounded-md border border-[#C7D7FE] bg-[#EFF4FF] px-2 py-0.5 text-[11px] font-medium text-[#1E40AF] hover:bg-[#DBEAFE] max-w-48 truncate"
+                        >
+                          <Globe className="size-3 shrink-0" />
+                          <span className="truncate">{src.title}</span>
+                        </a>
+                      ))}
+                    </div>
                   )}
-                  {m.id !== "global-welcome" && (
-                    <>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {Array.from(new Set(m.toolActions ?? [])).map((act, idx) => (
+                      <Badge key={idx} variant="success" className="font-medium">
+                        <Icons8Icon name="check" className="size-3.5" />
+                        {act}
+                      </Badge>
+                    ))}
+                    {m.createdReportId && (
+                      <Link
+                        href={`/reports/${m.createdReportId}`}
+                        onClick={() => onOpenChange(false)}
+                        className="inline-flex items-center gap-1 rounded-md bg-[#1D4ED8] px-2.5 py-0.5 text-[11px] font-medium text-white hover:bg-[#1E40AF] transition-colors duration-150"
+                      >
+                        <span>Open Report</span>
+                        <ExternalLink className="size-3" />
+                      </Link>
+                    )}
+                    {m.id !== "global-welcome" && (
+                      <>
+                        <ChatListenButton text={m.content} />
+                        <button
+                          type="button"
+                          onClick={() => void handleCopy(m.id, m.content)}
+                          className="inline-flex items-center gap-1 rounded-md border border-[#D9D2C5] bg-white px-2 py-0.5 text-[11px] font-medium text-[#5E554A] hover:bg-[#EFE9DF] cursor-pointer"
+                        >
+                          {copiedId === m.id ? (
+                            <Icons8Icon name="check" className="size-3.5" />
+                          ) : (
+                            <Icons8Icon name="copy" className="size-3.5" />
+                          )}
+                          <span>{copiedId === m.id ? "Copied" : "Copy"}</span>
+                        </button>
+                      </>
+                    )}
+                    {mIdx === lastAssistantIdx && !sending && (
                       <button
                         type="button"
-                        onClick={() => void handleCopy(m.id, m.content)}
-                        className="inline-flex items-center gap-1 rounded-md border border-[#D9D2C5] bg-white px-2 py-0.5 text-[11px] font-medium text-[#5E554A] hover:bg-[#EFE9DF] cursor-pointer"
+                        disabled={blocked}
+                        onClick={() => void handleRegenerate()}
+                        className="inline-flex items-center gap-1 rounded-md border border-[#D9D2C5] bg-white px-2 py-0.5 text-[11px] font-medium text-[#5E554A] hover:bg-[#EFE9DF] cursor-pointer disabled:opacity-50"
                       >
-                        {copiedId === m.id ? (
-                          <Icons8Icon name="check" className="size-3.5" />
-                        ) : (
-                          <Icons8Icon name="copy" className="size-3.5" />
-                        )}
-                        <span>{copiedId === m.id ? "Copied" : "Copy"}</span>
+                        <Icons8Icon name="refresh" className="size-3.5" />
+                        <span>Regenerate</span>
                       </button>
-                    </>
-                  )}
-                  {mIdx === lastAssistantIdx && !sending && (
-                    <button
-                      type="button"
-                      disabled={blocked}
-                      onClick={() => void handleRegenerate()}
-                      className="inline-flex items-center gap-1 rounded-md border border-[#D9D2C5] bg-white px-2 py-0.5 text-[11px] font-medium text-[#5E554A] hover:bg-[#EFE9DF] cursor-pointer disabled:opacity-50"
-                    >
-                      <Icons8Icon name="refresh" className="size-3.5" />
-                      <span>Regenerate</span>
-                    </button>
-                  )}
-                  {m.model && <span className="text-[11px] font-mono text-[#7B7266] px-1">{m.model}</span>}
+                    )}
+                    {m.model && <span className="text-[11px] font-mono text-[#7B7266] px-1">{m.model}</span>}
+                  </div>
                 </div>
               )}
             </div>
@@ -976,16 +1066,70 @@ export function GlobalAssistantDrawer({
             </div>
           )}
 
+          {/* Capability toggles: Fast / Think & Web Search */}
+          <div className="flex flex-wrap items-center justify-between gap-1.5 px-0.5">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={sending || blocked}
+                onClick={() => setReasoningMode((m) => (m === "fast" ? "think" : "fast"))}
+                title={
+                  reasoningMode === "think"
+                    ? "Deep Think mode enabled — model shows reasoning trace"
+                    : "Fast mode — direct concise answers with low token usage"
+                }
+                className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-50 ${
+                  reasoningMode === "think"
+                    ? "border-[#1D4ED8] bg-[#EFF4FF] text-[#1E40AF]"
+                    : "border-[#D9D2C5] bg-[#F7F4EE] text-[#5E554A] hover:bg-[#EFE9DF]"
+                }`}
+              >
+                {reasoningMode === "think" ? <Brain className="size-3" /> : <Zap className="size-3" />}
+                <span>{reasoningMode === "think" ? "Think" : "Fast"}</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={sending || blocked}
+                onClick={() => setWebSearch((v) => !v)}
+                title="Ground answers with live Google Web Search & clickable citations"
+                className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-50 ${
+                  webSearch
+                    ? "border-[#1D4ED8] bg-[#EFF4FF] text-[#1E40AF]"
+                    : "border-[#D9D2C5] bg-[#F7F4EE] text-[#5E554A] hover:bg-[#EFE9DF]"
+                }`}
+              >
+                <Globe className="size-3" />
+                <span>Web</span>
+              </button>
+            </div>
+
+            <span className="hidden sm:inline text-[11px] text-[#7B7266]">
+              Paste screenshots (<kbd className="font-mono">Ctrl+V</kbd>) or drop files
+            </span>
+          </div>
+
           {/* Staged Attachments */}
           {attachments.length > 0 && (
             <div className="flex flex-wrap gap-1.5">
               {attachments.map((att) => (
                 <span
                   key={att.id}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-[#D9D2C5] bg-[#F7F4EE] px-2.5 py-1 text-[11px] font-medium text-[#1F1B16]"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-[#D9D2C5] bg-[#F7F4EE] px-2 py-1 text-[11px] font-medium text-[#1F1B16]"
                 >
-                  <Icons8Icon name="attach" className="size-3.5" />
-                  <span className="max-w-36 truncate">{att.name}</span>
+                  {att.kind === "image" && att.imageDataUrl ? (
+                    <Image
+                      src={att.imageDataUrl}
+                      alt={att.name}
+                      width={24}
+                      height={24}
+                      unoptimized
+                      className="size-5 rounded object-cover shrink-0"
+                    />
+                  ) : (
+                    <Icons8Icon name="attach" className="size-3.5" />
+                  )}
+                  <span className="max-w-32 truncate">{att.name}</span>
                   <span className="text-[10px] text-[#7B7266] tabular-nums">{formatFileSize(att.sizeBytes)}</span>
                   <button
                     type="button"
@@ -1031,11 +1175,24 @@ export function GlobalAssistantDrawer({
                   void submitPrompt(input);
                 }
               }}
+              onPaste={(e) => {
+                const items = Array.from(e.clipboardData?.items ?? []);
+                const imageFiles = items
+                  .filter((item) => item.kind === "file" && item.type.startsWith("image/"))
+                  .map((item) => item.getAsFile())
+                  .filter((f): f is File => Boolean(f));
+                if (imageFiles.length > 0) {
+                  e.preventDefault();
+                  const dt = new DataTransfer();
+                  imageFiles.forEach((f) => dt.items.add(f));
+                  void handleFilesSelected(dt.files);
+                }
+              }}
               disabled={sending || blocked}
               placeholder={
                 blocked
                   ? "Daily prompt limit reached"
-                  : "Ask anything, type / for commands, or drop files"
+                  : "Ask anything, paste screenshots, or type /"
               }
               className="flex-1 bg-transparent py-1.5 text-base sm:text-sm leading-snug text-[#1F1B16] placeholder:text-[#7B7266] outline-none resize-none overflow-hidden max-h-36 disabled:opacity-60"
             />
@@ -1051,11 +1208,11 @@ export function GlobalAssistantDrawer({
                 type="button"
                 disabled={sending || blocked || attachments.length >= 3}
                 onClick={() => fileInputRef.current?.click()}
-                title="Attach .docx, .csv, .json, .txt, or code file"
-                aria-label="Attach file"
+                title="Attach images, screenshots, .docx, .csv, .json, .txt, or code"
+                aria-label="Attach image or file"
                 className="inline-flex size-9 sm:size-8 items-center justify-center rounded-md border border-[#D9D2C5] bg-white text-[#5E554A] hover:bg-[#EFE9DF] hover:text-[#1F1B16] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 transition-colors cursor-pointer disabled:opacity-50"
               >
-                <Icons8Icon name="attach" className="size-4" />
+                <ImageIcon className="size-3.5" />
               </button>
               <button
                 type="button"

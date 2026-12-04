@@ -9,8 +9,9 @@ import {
   parseHoursNumber,
 } from "@/lib/internship-calendar";
 import { groqErrorResponse, stripThinkingTags } from "@/lib/ai/groq";
-import { groqChatWithToolsStream, type GroqMessage } from "@/lib/ai/chat-tools";
+import { groqChatWithToolsStream, type GroqMessage, type GroqTool } from "@/lib/ai/chat-tools";
 import { encodeSseEvent, friendlyToolStatus, sseResponseHeaders } from "@/lib/ai/chat-stream";
+import { runGeminiWebSearch, type WebSearchSource } from "@/lib/ai/web-search";
 import { compactJsonString, needsWorkspaceTools } from "@/lib/ai/token-saver";
 import { emptyReport, reportDataSchema, type ReportData } from "@/lib/report-schema";
 import { computeReportStatus } from "@/lib/mcp/accomplish-mcp-server";
@@ -22,8 +23,26 @@ function looksLikeUnappliedGlobalMutation(reply: string): boolean {
   );
 }
 
+const WEB_SEARCH_TOOL: GroqTool = {
+  type: "function",
+  function: {
+    name: "search_web",
+    description:
+      "Search Google for up-to-date facts, news, official documentation, releases, or prices.",
+    parameters: {
+      type: "object",
+      properties: {
+        query: { type: "string", description: "Clear search query" },
+      },
+      required: ["query"],
+    },
+  },
+};
+
 const requestSchema = z.object({
   currentPath: z.string().max(120).optional().default("/"),
+  reasoningMode: z.enum(["fast", "think"]).optional().default("fast"),
+  webSearch: z.boolean().optional().default(false),
   messages: z
     .array(
       z.object({
@@ -38,6 +57,21 @@ const requestSchema = z.object({
       z.object({
         name: z.string().trim().min(1).max(120),
         textContent: z.string().trim().min(1).max(12000),
+      }),
+    )
+    .max(3)
+    .optional()
+    .default([]),
+  images: z
+    .array(
+      z.object({
+        name: z.string().trim().min(1).max(120),
+        dataUrl: z
+          .string()
+          .trim()
+          .refine((v) => v.startsWith("data:image/"), "Invalid image data URL.")
+          .pipe(z.string().max(650_000)),
+        mimeType: z.string().trim().max(60),
       }),
     )
     .max(3)
@@ -223,8 +257,16 @@ Rules:
     const recentMessages = body.data.messages.slice(-Math.min(10, contextWindowSize));
     const attachWorkspaceTools = needsWorkspaceTools(recentMessages, body.data.currentPath);
     const lastUserText = recentMessages[recentMessages.length - 1]?.content ?? "";
+    const mightNeedWeb =
+      body.data.webSearch ||
+      /\b(?:latest|today|current|recent|news|weather|price|release|version|search web|look up|google)\b/i.test(
+        lastUserText,
+      );
     const wantsDetailedOutput =
       body.data.attachments.length > 0 ||
+      body.data.images.length > 0 ||
+      body.data.webSearch ||
+      body.data.reasoningMode === "think" ||
       /\b(?:chart|mermaid|flowchart|diagram|pdf|docx|xlsx|excel|export|code|script|example|table|essay|letter|explain|how|why|compare|analyze|detail|breakdown)\b/i.test(
         lastUserText,
       );
@@ -245,13 +287,23 @@ Rules:
 
     const loopMessages: GroqMessage[] = [
       { role: "system", content: systemPrompt },
-      ...recentMessages.map((m, idx) => ({
-        role: m.role,
-        content:
-          idx === recentMessages.length - 1 && m.role === "user" && attachmentContext
-            ? `${m.content}${attachmentContext}`
-            : m.content,
-      })),
+      ...recentMessages.map((m, idx) => {
+        const isLastUser = idx === recentMessages.length - 1 && m.role === "user";
+        const text = isLastUser && attachmentContext ? `${m.content}${attachmentContext}` : m.content;
+        if (isLastUser && body.data.images.length > 0) {
+          return {
+            role: "user" as const,
+            content: [
+              { type: "text" as const, text },
+              ...body.data.images.map((img) => ({
+                type: "image_url" as const,
+                image_url: { url: img.dataUrl },
+              })),
+            ],
+          };
+        }
+        return { role: m.role, content: text };
+      }),
     ];
 
     const toolActions: string[] = [];
@@ -292,9 +344,39 @@ Rules:
         };
 
         try {
-          sendEvent({ type: "status", status: "Responding…" });
+          const webSources: WebSearchSource[] = [];
+          const appendSources = (items: WebSearchSource[]) => {
+            for (const item of items) {
+              if (!webSources.some((s) => s.url === item.url)) webSources.push(item);
+            }
+          };
+
+          if (body.data.webSearch && lastUserText.trim()) {
+            sendEvent({ type: "status", status: "Searching the web…" });
+            const grounded = await runGeminiWebSearch(lastUserText, request.signal);
+            if (grounded) {
+              appendSources(grounded.sources);
+              toolActions.push("Searched the web");
+              sendEvent({ type: "tool_action", action: "Searched the web" });
+              loopMessages.push({
+                role: "system",
+                content: `[LIVE WEB SEARCH RESULTS]\n${grounded.summary}\nSources:\n${grounded.sources
+                  .map((s) => `- ${s.title}: ${s.url}`)
+                  .join("\n")}\nUse these verified facts concisely in your direct answer.`,
+              });
+            }
+          }
+
+          sendEvent({ type: "status", status: body.data.reasoningMode === "think" ? "Thinking…" : "Responding…" });
 
           let thinkingTrace = "";
+          const activeTools: GroqTool[] | undefined =
+            attachWorkspaceTools || mightNeedWeb
+              ? [
+                  ...(attachWorkspaceTools ? mcpSession!.groqTools : []),
+                  ...(mightNeedWeb ? [WEB_SEARCH_TOOL] : []),
+                ]
+              : undefined;
 
           for (let step = 0; step < 5; step++) {
             if (request.signal.aborted) return;
@@ -302,12 +384,12 @@ Rules:
 
             const { completion, model } = await groqChatWithToolsStream({
               messages: loopMessages,
-              tools: attachWorkspaceTools ? mcpSession!.groqTools : undefined,
-              toolChoice: attachWorkspaceTools ? nextToolChoice : undefined,
+              tools: activeTools,
+              toolChoice: activeTools ? nextToolChoice : undefined,
               temperature: 0.3,
               maxTokens: maxReplyTokens,
               preferredModel: usedModel || aiSettings.activeTextModel,
-              reasoningEffort: "low",
+              reasoningEffort: body.data.reasoningMode === "think" ? "medium" : "low",
               signal: request.signal,
               onStatus: (status) => sendEvent({ type: "status", status }),
               onThinkingDelta: (delta) => {
@@ -360,6 +442,7 @@ Rules:
                 payload: {
                   reply,
                   ...(thinkingTrace.trim() ? { thinking: thinkingTrace.trim() } : {}),
+                  ...(webSources.length > 0 ? { sources: webSources } : {}),
                   toolActions: Array.from(new Set(toolActions)),
                   mcpToolsUsed: Array.from(new Set(mcpSession!.mcpToolsUsed)),
                   createdReportId,
@@ -391,6 +474,29 @@ Rules:
               } catch {
                 args = {};
               }
+              if (tc.function.name === "search_web") {
+                const q = typeof args.query === "string" ? args.query : lastUserText;
+                const res = await runGeminiWebSearch(q, request.signal);
+                if (res) {
+                  appendSources(res.sources);
+                  if (!toolActions.includes("Searched the web")) {
+                    toolActions.push("Searched the web");
+                    sendEvent({ type: "tool_action", action: "Searched the web" });
+                  }
+                  loopMessages.push({
+                    role: "tool",
+                    tool_call_id: tc.id,
+                    content: JSON.stringify({ summary: res.summary, sources: res.sources }),
+                  });
+                } else {
+                  loopMessages.push({
+                    role: "tool",
+                    tool_call_id: tc.id,
+                    content: JSON.stringify({ error: "Live web search requires a connected Gemini API key." }),
+                  });
+                }
+                continue;
+              }
               const beforeLen = toolActions.length;
               const toolContent = await mcpSession!.callTool(tc.function.name, args);
               for (const action of toolActions.slice(beforeLen)) {
@@ -421,6 +527,7 @@ Rules:
             payload: {
               reply: fallbackReply,
               ...(thinkingTrace.trim() ? { thinking: thinkingTrace.trim() } : {}),
+              ...(webSources.length > 0 ? { sources: webSources } : {}),
               toolActions: Array.from(new Set(toolActions)),
               mcpToolsUsed: Array.from(new Set(mcpSession!.mcpToolsUsed)),
               createdReportId,

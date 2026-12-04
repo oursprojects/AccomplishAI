@@ -19,6 +19,7 @@ export { stripThinkingTags };
 
 export const GROQ_TEXT_MODEL = "openai/gpt-oss-120b";
 export const GROQ_TEXT_FALLBACK_MODELS = ["openai/gpt-oss-20b", "qwen/qwen3.8-27b"] as const;
+export const GROQ_VISION_MODEL = "meta-llama/llama-4-scout-17b-16e-instruct";
 export const GROQ_STT_MODEL = "whisper-large-v3-turbo";
 export const GROQ_STT_FALLBACK_MODEL = "whisper-large-v3";
 
@@ -64,17 +65,33 @@ function parseJsonFromContent<T>(raw: string): T {
 function toUnifiedMessages(messages: GroqMessage[]): UnifiedMessage[] {
   return messages.map((m) => {
     const rec = m as unknown as Record<string, unknown>;
-    const content =
-      typeof rec.content === "string"
-        ? rec.content
-        : Array.isArray(rec.content)
-          ? rec.content
-              .map((p) => (p && typeof p === "object" && "text" in p ? String((p as { text?: unknown }).text ?? "") : ""))
-              .join("\n")
-          : "";
+    let content = "";
+    const images: Array<{ dataUrl: string; mimeType: string }> = [];
+
+    if (typeof rec.content === "string") {
+      content = rec.content;
+    } else if (Array.isArray(rec.content)) {
+      const textParts: string[] = [];
+      for (const p of rec.content) {
+        if (!p || typeof p !== "object") continue;
+        const part = p as Record<string, unknown>;
+        if (part.type === "text" && typeof part.text === "string") {
+          textParts.push(part.text);
+        } else if (part.type === "image_url" && part.image_url && typeof part.image_url === "object") {
+          const url = String((part.image_url as { url?: unknown }).url ?? "");
+          if (url.startsWith("data:image/")) {
+            const mimeMatch = url.match(/^data:(image\/[a-z0-9.+-]+);base64,/i);
+            images.push({ dataUrl: url, mimeType: mimeMatch?.[1] ?? "image/webp" });
+          }
+        }
+      }
+      content = textParts.join("\n");
+    }
+
     return {
       role: (rec.role as UnifiedMessage["role"]) || "user",
       content,
+      ...(images.length > 0 ? { images } : {}),
       ...(typeof rec.tool_call_id === "string" ? { tool_call_id: rec.tool_call_id } : {}),
       ...(Array.isArray(rec.tool_calls)
         ? { tool_calls: rec.tool_calls as UnifiedMessage["tool_calls"] }
@@ -196,6 +213,7 @@ async function tryExternalProvidersChatStream(
     toolChoice?: "auto" | "required" | "none";
     temperature?: number;
     maxTokens?: number;
+    reasoningEffort?: ReasoningEffort;
     onResetDraft?: () => void;
     onStatus?: (status: string) => void;
   } & StreamCallbacks,
@@ -222,6 +240,7 @@ async function tryExternalProvidersChatStream(
           toolChoice: opts.toolChoice,
           temperature: opts.temperature ?? 0.35,
           maxTokens: opts.maxTokens ?? 1800,
+          reasoningEffort: opts.reasoningEffort,
           signal: opts.signal,
           onThinkingDelta: (delta) => {
             emittedAnything = true;
@@ -460,8 +479,14 @@ export async function groqChatWithToolsStream(opts: {
     if (ext) return ext;
   }
 
-  const all = [GROQ_TEXT_MODEL, ...GROQ_TEXT_FALLBACK_MODELS];
-  const models = opts.preferredModel ? [opts.preferredModel, ...all.filter((m) => m !== opts.preferredModel)] : all;
+  const hasImages = opts.messages.some((m) => Array.isArray(m.content));
+  const all = hasImages
+    ? [GROQ_VISION_MODEL, GROQ_TEXT_MODEL, ...GROQ_TEXT_FALLBACK_MODELS]
+    : [GROQ_TEXT_MODEL, ...GROQ_TEXT_FALLBACK_MODELS];
+  const models =
+    !hasImages && opts.preferredModel
+      ? [opts.preferredModel, ...all.filter((m) => m !== opts.preferredModel)]
+      : all;
   const trimmedMessages = trimMessagesToBudget(opts.messages);
 
   try {

@@ -1,15 +1,25 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import {
+  Brain,
   Eraser,
+  Image as ImageIcon,
   Loader2,
   Send,
   Square,
+  X,
+  Zap,
 } from "lucide-react";
 import { Icons8Icon } from "@/components/icons/Icons8Icon";
 import type { QuotaStatus } from "@/lib/admin";
 import { consumeChatSseStream } from "@/lib/ai/chat-stream";
+import {
+  formatFileSize,
+  readChatAttachment,
+  type AttachedChatFile,
+} from "@/lib/chat-file-reader";
 import { parseJsonResponse } from "@/lib/client-json";
 import { DAYS, type ReportData, type ReportKey } from "@/lib/report-schema";
 import { AnimatedCheckIcon } from "@/components/icons/AnimatedIcons";
@@ -18,6 +28,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ChatMarkdown } from "./ChatMarkdown";
 import { ChatThinkingBlock } from "./ChatThinkingBlock";
+import { ChatListenButton } from "./ChatListenButton";
 import { LiveVoiceButton } from "./LiveVoiceButton";
 
 export interface ChatTurn {
@@ -25,6 +36,7 @@ export interface ChatTurn {
   role: "user" | "assistant";
   content: string;
   thinking?: string;
+  imagePreviews?: Array<{ name: string; dataUrl: string }>;
   toolActions?: string[];
   mcpToolsUsed?: string[];
   updatedKeys?: ReportKey[];
@@ -78,6 +90,8 @@ export function ReportChat({
 }: ReportChatProps) {
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
+  const [reasoningMode, setReasoningMode] = useState<"fast" | "think">("fast");
+  const [attachedImages, setAttachedImages] = useState<AttachedChatFile[]>([]);
   const [streamDraft, setStreamDraft] = useState<ReportStreamDraft | null>(null);
   const [queueNotice, setQueueNotice] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -85,6 +99,7 @@ export function ReportChat({
   const [failedRetryPayload, setFailedRetryPayload] = useState<ChatTurn[] | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
+  const imageInputRef = useRef<HTMLInputElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const latestDraftRef = useRef<ReportStreamDraft | null>(null);
 
@@ -146,7 +161,39 @@ export function ReportChat({
     abortRef.current?.abort();
   }
 
-  async function submitHistory(nextHistory: ChatTurn[], attempt = 0): Promise<void> {
+  async function handleImagesSelected(files: FileList | null) {
+    if (!files || files.length === 0) return;
+    setError(null);
+    const slots = Math.max(0, 3 - attachedImages.length);
+    if (slots === 0) {
+      setError("Maximum 3 image attachments per message.");
+      return;
+    }
+    const added: AttachedChatFile[] = [];
+    for (const file of Array.from(files).slice(0, slots)) {
+      if (!file.type.startsWith("image/") && !/\.(?:png|jpe?g|webp|gif)$/i.test(file.name)) {
+        setError(`Only images/screenshots (.png, .jpg, .webp) are supported here.`);
+        continue;
+      }
+      try {
+        const read = await readChatAttachment(file);
+        if (read.kind === "image" && read.imageDataUrl) {
+          added.push(read);
+        }
+      } catch (err) {
+        setError(err instanceof Error ? err.message : `Could not attach ${file.name}.`);
+      }
+    }
+    if (added.length > 0) {
+      setAttachedImages((prev) => [...prev, ...added].slice(0, 3));
+    }
+  }
+
+  async function submitHistory(
+    nextHistory: ChatTurn[],
+    imagesToSend: AttachedChatFile[] = [],
+    attempt = 0,
+  ): Promise<void> {
     const controller = new AbortController();
     abortRef.current = controller;
     const initialDraft: ReportStreamDraft = {
@@ -173,7 +220,15 @@ export function ReportChat({
         signal: controller.signal,
         body: JSON.stringify({
           reportId,
+          reasoningMode,
           messages: nextHistory.map((m) => ({ role: m.role, content: m.content })),
+          images: imagesToSend
+            .filter((img) => Boolean(img.imageDataUrl))
+            .map((img) => ({
+              name: img.name,
+              dataUrl: img.imageDataUrl!,
+              mimeType: img.mimeType || "image/webp",
+            })),
           currentData: data,
         }),
       });
@@ -198,7 +253,7 @@ export function ReportChat({
           setQueueNotice(`High concurrent traffic — retrying automatically in ${waitSecs}s…`);
           await new Promise((r) => setTimeout(r, waitSecs * 1000));
           setQueueNotice(null);
-          return submitHistory(nextHistory, attempt + 1);
+          return submitHistory(nextHistory, imagesToSend, attempt + 1);
         }
 
         if (!res.ok || !json?.reply) {
@@ -316,16 +371,30 @@ export function ReportChat({
 
   async function sendMessage(overrideText?: string) {
     const text = (overrideText ?? input).trim();
-    if (!text || composerDisabled) return;
+    if ((!text && attachedImages.length === 0) || composerDisabled) return;
 
     setError(null);
     setQueueNotice(null);
     setFailedRetryPayload(null);
-    const userTurn: ChatTurn = { id: `u-${crypto.randomUUID()}`, role: "user", content: text };
+    const imagesNow = overrideText ? [] : [...attachedImages];
+    const finalText = text || "Extract my work accomplishments and details from the attached image(s) into this report.";
+    const userTurn: ChatTurn = {
+      id: `u-${crypto.randomUUID()}`,
+      role: "user",
+      content: finalText,
+      ...(imagesNow.length > 0
+        ? {
+            imagePreviews: imagesNow
+              .filter((img) => Boolean(img.imageDataUrl))
+              .map((img) => ({ name: img.name, dataUrl: img.imageDataUrl! })),
+          }
+        : {}),
+    };
     const nextHistory = [...messages, userTurn];
     onMessagesChange(nextHistory);
     if (!overrideText) {
       setInput("");
+      setAttachedImages([]);
       if (inputRef.current) {
         inputRef.current.style.height = "auto";
         inputRef.current.style.overflowY = "hidden";
@@ -333,7 +402,22 @@ export function ReportChat({
     }
     setSending(true);
     try {
-      await submitHistory(nextHistory, 0);
+      await submitHistory(nextHistory, imagesNow, 0);
+    } finally {
+      setSending(false);
+    }
+  }
+
+  async function handleRegenerate() {
+    if (sending || messages.length < 2) return;
+    const lastIdx = messages.length - 1;
+    const baseHistory = messages[lastIdx]?.role === "assistant" ? messages.slice(0, lastIdx) : messages;
+    if (!baseHistory.some((m) => m.role === "user")) return;
+    onMessagesChange(baseHistory);
+    setError(null);
+    setSending(true);
+    try {
+      await submitHistory(baseHistory, [], 0);
     } finally {
       setSending(false);
     }
@@ -345,11 +429,19 @@ export function ReportChat({
     setQueueNotice(null);
     setSending(true);
     try {
-      await submitHistory(failedRetryPayload, 0);
+      await submitHistory(failedRetryPayload, [], 0);
     } finally {
       setSending(false);
     }
   }
+
+  const lastAssistantIdx = messages.reduce(
+    (acc, m, idx) =>
+      m.role === "assistant" && m.id !== "welcome" && m.id !== "welcome-existing" && m.id !== "cleared-chat"
+        ? idx
+        : acc,
+    -1,
+  );
 
   return (
     <Card className="overflow-hidden flex flex-col">
@@ -413,7 +505,7 @@ export function ReportChat({
         aria-label="Accomplish AI conversation"
         className="flex-1 h-[54dvh] min-h-[280px] sm:h-[58dvh] xl:h-[calc(100dvh-19.5rem)] xl:max-h-[660px] overflow-y-auto px-4 py-3.5 space-y-3 bg-[#F7F4EE]"
       >
-        {messages.map((m) => (
+        {messages.map((m, mIdx) => (
           <div key={m.id} className={`flex flex-col ${m.role === "user" ? "items-end" : "items-start"}`}>
             <div
               className={`max-w-[92%] rounded-xl px-3.5 py-2.5 text-sm leading-relaxed ${
@@ -428,7 +520,25 @@ export function ReportChat({
                   <ChatMarkdown content={m.content} />
                 </>
               ) : (
-                m.content
+                <>
+                  {m.imagePreviews && m.imagePreviews.length > 0 && (
+                    <div className="mb-1.5 flex flex-wrap gap-1.5">
+                      {m.imagePreviews.map((img, iIdx) => (
+                        <div key={iIdx} className="overflow-hidden rounded-lg border border-white/20 bg-black/20">
+                          <Image
+                            src={img.dataUrl}
+                            alt={img.name}
+                            width={140}
+                            height={96}
+                            unoptimized
+                            className="h-24 w-auto max-w-[160px] object-cover"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  <div>{m.content}</div>
+                </>
               )}
             </div>
             {m.role === "assistant" && (
@@ -440,14 +550,28 @@ export function ReportChat({
                   </Badge>
                 ))}
                 {m.id !== "welcome" && m.id !== "welcome-existing" && m.id !== "cleared-chat" && (
+                  <>
+                    <ChatListenButton text={m.content} />
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyReply(m.id, m.content)}
+                      className="inline-flex items-center gap-1 rounded-md border border-[#D9D2C5] bg-white px-2 py-0.5 text-xs font-medium text-[#5E554A] hover:bg-[#EFE9DF] hover:text-[#1F1B16] transition-colors cursor-pointer"
+                      title="Copy reply"
+                    >
+                      {copiedId === m.id ? <Icons8Icon name="check" className="size-3.5" /> : <Icons8Icon name="copy" className="size-3.5" />}
+                      <span>{copiedId === m.id ? "Copied" : "Copy"}</span>
+                    </button>
+                  </>
+                )}
+                {mIdx === lastAssistantIdx && !sending && (
                   <button
                     type="button"
-                    onClick={() => void handleCopyReply(m.id, m.content)}
-                    className="inline-flex items-center gap-1 rounded-md border border-[#D9D2C5] bg-white px-2 py-0.5 text-xs font-medium text-[#5E554A] hover:bg-[#EFE9DF] hover:text-[#1F1B16] transition-colors cursor-pointer"
-                    title="Copy reply"
+                    disabled={quotaBlocked}
+                    onClick={() => void handleRegenerate()}
+                    className="inline-flex items-center gap-1 rounded-md border border-[#D9D2C5] bg-white px-2 py-0.5 text-xs font-medium text-[#5E554A] hover:bg-[#EFE9DF] hover:text-[#1F1B16] transition-colors cursor-pointer disabled:opacity-50"
                   >
-                    {copiedId === m.id ? <Icons8Icon name="check" className="size-3.5" /> : <Icons8Icon name="copy" className="size-3.5" />}
-                    <span>{copiedId === m.id ? "Copied" : "Copy"}</span>
+                    <Icons8Icon name="refresh" className="size-3.5" />
+                    <span>Regenerate</span>
                   </button>
                 )}
                 {m.toolActions && m.toolActions.length > 0 && (
@@ -520,21 +644,87 @@ export function ReportChat({
         }}
         className="border-t border-[#E6DFD3] bg-white p-2.5 space-y-2"
       >
-        {quickPrompts.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-1.5">
+          {quickPrompts.length > 0 ? (
+            <div className="flex flex-wrap gap-1.5">
+              {quickPrompts.slice(0, 3).map((item) => (
+                <button
+                  key={item.label}
+                  type="button"
+                  disabled={composerDisabled}
+                  onClick={() => void sendMessage(item.prompt)}
+                  className="rounded-md border border-[#D9D2C5] bg-[#F7F4EE] px-2.5 py-1 text-xs font-medium text-[#1F1B16] hover:border-[#C7D7FE] hover:bg-[#EEF4FF] hover:text-[#1E40AF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <span />
+          )}
+          <button
+            type="button"
+            disabled={composerDisabled}
+            onClick={() => setReasoningMode((m) => (m === "fast" ? "think" : "fast"))}
+            title={
+              reasoningMode === "think"
+                ? "Deep Think mode enabled — model shows reasoning trace"
+                : "Fast mode — direct concise edits with low token usage"
+            }
+            className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-50 ${
+              reasoningMode === "think"
+                ? "border-[#1D4ED8] bg-[#EFF4FF] text-[#1E40AF]"
+                : "border-[#D9D2C5] bg-[#F7F4EE] text-[#5E554A] hover:bg-[#EFE9DF]"
+            }`}
+          >
+            {reasoningMode === "think" ? <Brain className="size-3" /> : <Zap className="size-3" />}
+            <span>{reasoningMode === "think" ? "Think" : "Fast"}</span>
+          </button>
+        </div>
+
+        {attachedImages.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
-            {quickPrompts.slice(0, 3).map((item) => (
-              <button
-                key={item.label}
-                type="button"
-                disabled={composerDisabled}
-                onClick={() => void sendMessage(item.prompt)}
-                className="rounded-md border border-[#D9D2C5] bg-[#F7F4EE] px-2.5 py-1 text-xs font-medium text-[#1F1B16] hover:border-[#C7D7FE] hover:bg-[#EEF4FF] hover:text-[#1E40AF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 transition-colors cursor-pointer disabled:opacity-50"
+            {attachedImages.map((img) => (
+              <span
+                key={img.id}
+                className="inline-flex items-center gap-1.5 rounded-md border border-[#D9D2C5] bg-[#F7F4EE] px-2 py-1 text-[11px] font-medium text-[#1F1B16]"
               >
-                {item.label}
-              </button>
+                {img.imageDataUrl && (
+                  <Image
+                    src={img.imageDataUrl}
+                    alt={img.name}
+                    width={24}
+                    height={24}
+                    unoptimized
+                    className="size-5 rounded object-cover shrink-0"
+                  />
+                )}
+                <span className="max-w-28 truncate">{img.name}</span>
+                <span className="text-[10px] text-[#7B7266] tabular-nums">{formatFileSize(img.sizeBytes)}</span>
+                <button
+                  type="button"
+                  onClick={() => setAttachedImages((prev) => prev.filter((a) => a.id !== img.id))}
+                  aria-label={`Remove ${img.name}`}
+                  className="rounded p-0.5 text-[#7B7266] hover:bg-[#EFE9DF] hover:text-[#1F1B16] cursor-pointer"
+                >
+                  <X className="size-3" />
+                </button>
+              </span>
             ))}
           </div>
         )}
+
+        <input
+          ref={imageInputRef}
+          type="file"
+          multiple
+          accept="image/*"
+          className="hidden"
+          onChange={(e) => {
+            void handleImagesSelected(e.target.files);
+            e.target.value = "";
+          }}
+        />
 
         <div className="flex items-end gap-2 rounded-lg border border-[#D9D2C5] bg-[#F7F4EE] px-2.5 py-1.5 focus-within:border-[#1D4ED8] focus-within:bg-white transition-colors duration-150">
           <textarea
@@ -555,8 +745,21 @@ export function ReportChat({
                 void sendMessage();
               }
             }}
+            onPaste={(e) => {
+              const items = Array.from(e.clipboardData?.items ?? []);
+              const imgs = items
+                .filter((item) => item.kind === "file" && item.type.startsWith("image/"))
+                .map((item) => item.getAsFile())
+                .filter((f): f is File => Boolean(f));
+              if (imgs.length > 0) {
+                e.preventDefault();
+                const dt = new DataTransfer();
+                imgs.forEach((f) => dt.items.add(f));
+                void handleImagesSelected(dt.files);
+              }
+            }}
             disabled={composerDisabled}
-            placeholder="Ask AI or paste weekly notes"
+            placeholder="Ask AI, paste notes, or paste screenshots"
             className="flex-1 bg-transparent py-1.5 text-base sm:text-sm leading-snug text-[#1F1B16] placeholder:text-[#7B7266] outline-none resize-none overflow-hidden max-h-[120px] disabled:opacity-60"
           />
 
@@ -568,6 +771,16 @@ export function ReportChat({
               }
               onSendLiveNotes={(spoken) => void sendMessage(spoken)}
             />
+            <button
+              type="button"
+              disabled={composerDisabled || attachedImages.length >= 3}
+              onClick={() => imageInputRef.current?.click()}
+              title="Attach notes photo or screenshot"
+              aria-label="Attach image"
+              className="inline-flex size-9 sm:size-8 items-center justify-center rounded-md border border-[#D9D2C5] bg-white text-[#5E554A] hover:bg-[#EFE9DF] hover:text-[#1F1B16] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 transition-colors cursor-pointer disabled:opacity-50"
+            >
+              <ImageIcon className="size-3.5" />
+            </button>
             <Button
               type="button"
               size="sm"
@@ -589,7 +802,7 @@ export function ReportChat({
                 type="submit"
                 size="sm"
                 variant="accent"
-                disabled={composerDisabled || !input.trim()}
+                disabled={composerDisabled || (!input.trim() && attachedImages.length === 0)}
                 className="h-9 sm:h-8 px-3"
               >
                 <Send className="size-3.5" />

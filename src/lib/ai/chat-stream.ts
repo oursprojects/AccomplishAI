@@ -136,6 +136,8 @@ export function friendlyToolStatus(toolName: string): string {
       return "Updating profile defaults…";
     case "manage_holiday_weeks":
       return "Updating holiday weeks…";
+    case "search_web":
+      return "Searching the web…";
     default:
       return "Running workspace action…";
   }

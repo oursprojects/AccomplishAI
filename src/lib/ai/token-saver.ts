@@ -9,6 +9,7 @@
 export interface CompactableMessage {
   role: "system" | "user" | "assistant" | "tool";
   content: string;
+  images?: Array<{ dataUrl: string; mimeType: string; name?: string }>;
   tool_call_id?: string;
   tool_calls?: Array<{
     id: string;

@@ -20,6 +20,7 @@ import { reportDataStrictSchema, type ReportData, type ReportKey } from "@/lib/r
 
 const requestSchema = z.object({
   reportId: z.string().uuid().nullable().optional(),
+  reasoningMode: z.enum(["fast", "think"]).optional().default("fast"),
   messages: z
     .array(
       z.object({
@@ -29,6 +30,21 @@ const requestSchema = z.object({
     )
     .min(1)
     .max(1000),
+  images: z
+    .array(
+      z.object({
+        name: z.string().trim().min(1).max(120),
+        dataUrl: z
+          .string()
+          .trim()
+          .refine((v) => v.startsWith("data:image/"), "Invalid image data URL.")
+          .pipe(z.string().max(650_000)),
+        mimeType: z.string().trim().max(60),
+      }),
+    )
+    .max(3)
+    .optional()
+    .default([]),
   currentData: reportDataStrictSchema,
 });
 
@@ -214,7 +230,22 @@ RULES:
     const recentMessages = body.data.messages.slice(-Math.min(10, contextWindowSize));
     const loopMessages: GroqMessage[] = [
       { role: "system", content: systemPrompt },
-      ...recentMessages.map((m) => ({ role: m.role, content: m.content })),
+      ...recentMessages.map((m, idx) => {
+        const isLastUser = idx === recentMessages.length - 1 && m.role === "user";
+        if (isLastUser && body.data.images.length > 0) {
+          return {
+            role: "user" as const,
+            content: [
+              { type: "text" as const, text: m.content },
+              ...body.data.images.map((img) => ({
+                type: "image_url" as const,
+                image_url: { url: img.dataUrl },
+              })),
+            ],
+          };
+        }
+        return { role: m.role, content: m.content };
+      }),
     ];
 
     const updatedKeys = new Set<ReportKey>();
@@ -259,7 +290,7 @@ RULES:
         };
 
         try {
-          sendEvent({ type: "status", status: "Responding…" });
+          sendEvent({ type: "status", status: body.data.reasoningMode === "think" ? "Thinking…" : "Responding…" });
 
           let thinkingTrace = "";
 
@@ -272,9 +303,9 @@ RULES:
               tools: reportTools,
               toolChoice: nextToolChoice,
               temperature: 0.2,
-              maxTokens: 900,
+              maxTokens: body.data.images.length > 0 || body.data.reasoningMode === "think" ? 1300 : 900,
               preferredModel: usedModel || aiSettings.activeTextModel,
-              reasoningEffort: "low",
+              reasoningEffort: body.data.reasoningMode === "think" ? "medium" : "low",
               signal: request.signal,
               onStatus: (status) => sendEvent({ type: "status", status }),
               onThinkingDelta: (delta) => {
