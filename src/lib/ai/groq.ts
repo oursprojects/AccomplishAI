@@ -28,7 +28,8 @@ export function getGroq(): Groq {
   if (_groq) return _groq;
   const apiKey = process.env.GROQ_API_KEY;
   if (!apiKey) throw new MissingGroqKeyError();
-  _groq = new Groq({ apiKey });
+  // Disable internal SDK backoff retries so multi-model failover switches instantaneously
+  _groq = new Groq({ apiKey, maxRetries: 0, timeout: 12_000 });
   return _groq;
 }
 
@@ -267,7 +268,6 @@ async function tryExternalProvidersChatStream(
         if (emittedAnything) {
           opts.onResetDraft?.();
         }
-        opts.onStatus?.("Switching to fallback model…");
         console.warn(`[ai-router] ${provider.label} (${candidateModel}) stream failed:`, err);
       }
     }

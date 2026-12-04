@@ -1,4 +1,5 @@
 import "server-only";
+import { FunctionCallingConfigMode, GoogleGenAI, ThinkingLevel } from "@google/genai";
 import type { AiProviderConnection } from "@/lib/ai-providers-shared";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
 import { getAiProvidersConfig } from "@/lib/ai-providers-server";
@@ -17,6 +18,25 @@ export interface StreamCallbacks {
   signal?: AbortSignal;
 }
 
+const unsupportedOpenAiReasoning = new Set<string>();
+const unsupportedOpenAiFormat = new Set<string>();
+const unsupportedGeminiThinking = new Set<string>();
+const geminiClientByKey = new Map<string, GoogleGenAI>();
+const thoughtSignatureByCallId = new Map<string, string>();
+
+function getGeminiClient(apiKey: string): GoogleGenAI {
+  let client = geminiClientByKey.get(apiKey);
+  if (!client) {
+    client = new GoogleGenAI({ apiKey });
+    geminiClientByKey.set(apiKey, client);
+  }
+  return client;
+}
+
+function isGoogleGeminiHost(endpointUrl: string): boolean {
+  return /generativelanguage\.googleapis\.com/i.test(endpointUrl);
+}
+
 function linkTimeoutAndSignal(timeoutMs: number, external?: AbortSignal): { signal: AbortSignal; cleanup: () => void } {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(new Error("AI request timed out.")), timeoutMs);
@@ -32,6 +52,44 @@ function linkTimeoutAndSignal(timeoutMs: number, external?: AbortSignal): { sign
     signal: controller.signal,
     cleanup: () => {
       clearTimeout(timer);
+      external?.removeEventListener("abort", onExternalAbort);
+    },
+  };
+}
+
+function linkStreamTimeouts(
+  ttfbMs: number,
+  totalMs: number,
+  external?: AbortSignal,
+): { signal: AbortSignal; markFirstByte: () => void; cleanup: () => void } {
+  const controller = new AbortController();
+  let gotFirstByte = false;
+  let ttfbTimer: ReturnType<typeof setTimeout> | null = setTimeout(
+    () => controller.abort(new Error("AI model stalled before first token.")),
+    ttfbMs,
+  );
+  const totalTimer = setTimeout(() => controller.abort(new Error("AI stream timed out.")), totalMs);
+  const onExternalAbort = () => controller.abort(external?.reason);
+  if (external) {
+    if (external.aborted) {
+      controller.abort(external.reason);
+    } else {
+      external.addEventListener("abort", onExternalAbort, { once: true });
+    }
+  }
+  return {
+    signal: controller.signal,
+    markFirstByte: () => {
+      if (gotFirstByte) return;
+      gotFirstByte = true;
+      if (ttfbTimer) {
+        clearTimeout(ttfbTimer);
+        ttfbTimer = null;
+      }
+    },
+    cleanup: () => {
+      if (ttfbTimer) clearTimeout(ttfbTimer);
+      clearTimeout(totalTimer);
       external?.removeEventListener("abort", onExternalAbort);
     },
   };
@@ -169,7 +227,10 @@ async function fetchOpenAiResponse(opts: InvokeProviderOpts, stream: boolean): P
     return { role: m.role, content: m.content };
   });
 
-  const supportsReasoningEffort = isThinkingCapableModel(opts.model);
+  const modelCacheKey = `${opts.provider.id}:${opts.model}`;
+  const supportsReasoningEffort =
+    isThinkingCapableModel(opts.model) && !unsupportedOpenAiReasoning.has(modelCacheKey);
+  const supportsJsonFormat = !unsupportedOpenAiFormat.has(modelCacheKey);
 
   const buildPayload = (allowResponseFormat: boolean, allowReasoningEffort: boolean) => {
     const payload: Record<string, unknown> = {
@@ -193,8 +254,8 @@ async function fetchOpenAiResponse(opts: InvokeProviderOpts, stream: boolean): P
     return payload;
   };
 
-  const timeoutMs = Math.max(8000, (opts.provider.timeoutSeconds ?? 35) * 1000);
-  const linked = linkTimeoutAndSignal(timeoutMs, opts.signal);
+  const timeoutMs = Math.max(10_000, (opts.provider.timeoutSeconds ?? 30) * 1000);
+  const linked = linkStreamTimeouts(stream ? 7500 : timeoutMs, timeoutMs, opts.signal);
 
   const fetchPayload = (allowResponseFormat: boolean, allowReasoningEffort: boolean) =>
     fetch(url, {
@@ -206,13 +267,15 @@ async function fetchOpenAiResponse(opts: InvokeProviderOpts, stream: boolean): P
 
   let res: Response;
   try {
-    res = await fetchPayload(true, supportsReasoningEffort);
+    res = await fetchPayload(supportsJsonFormat, supportsReasoningEffort);
 
-    // Some providers/models reject `reasoning_effort` or strict `response_format=json_object` with HTTP 400; retry without them
+    // Some providers/models reject `reasoning_effort` or strict `response_format=json_object` with HTTP 400; remember & retry
     if (res.status === 400 && supportsReasoningEffort) {
-      res = await fetchPayload(true, false);
+      unsupportedOpenAiReasoning.add(modelCacheKey);
+      res = await fetchPayload(supportsJsonFormat, false);
     }
-    if (res.status === 400 && opts.jsonMode && !(opts.tools && opts.tools.length > 0)) {
+    if (res.status === 400 && supportsJsonFormat && opts.jsonMode && !(opts.tools && opts.tools.length > 0)) {
+      unsupportedOpenAiFormat.add(modelCacheKey);
       res = await fetchPayload(false, false);
     }
 
@@ -228,7 +291,11 @@ async function fetchOpenAiResponse(opts: InvokeProviderOpts, stream: boolean): P
         `${opts.provider.label} (${opts.model}) HTTP ${res.status}: ${errText.slice(0, 240)}`,
       );
     }
+    linked.markFirstByte();
   } catch (err) {
+    if (err instanceof Error && /stalled/i.test(err.message)) {
+      markExternalModelCooldown(opts.provider.id, opts.model, 25_000);
+    }
     linked.cleanup();
     throw err;
   }
@@ -679,6 +746,265 @@ async function callAnthropicMessagesStream(
   }
 }
 
+async function callGeminiNativeStream(
+  opts: InvokeProviderOpts & StreamCallbacks,
+): Promise<{ completion: UnifiedChatCompletion; thinking: string }> {
+  const apiKey = opts.provider.apiKey?.trim();
+  if (!apiKey) throw new ProviderHttpError(401, `Provider "${opts.provider.label}" has no API key configured.`);
+
+  const tokenSaverOn = opts.provider.tokenSaver !== false;
+  const budgetedMessages = applyTokenSaverToMessages(opts.messages, opts.model, tokenSaverOn);
+  const cappedMaxTokens = isCompactGemmaModel(opts.model)
+    ? Math.min(opts.maxTokens, 1400)
+    : tokenSaverOn
+      ? Math.min(opts.maxTokens, 2000)
+      : opts.maxTokens;
+
+  const systemParts: string[] = [];
+  const callIdToName = new Map<string, string>();
+  const contents: Array<{ role: "user" | "model"; parts: Array<Record<string, unknown>> }> = [];
+
+  const pushTurn = (role: "user" | "model", parts: Array<Record<string, unknown>>) => {
+    if (parts.length === 0) return;
+    const prev = contents[contents.length - 1];
+    if (prev && prev.role === role) {
+      prev.parts.push(...parts);
+    } else {
+      contents.push({ role, parts });
+    }
+  };
+
+  for (const m of budgetedMessages) {
+    if (m.role === "system") {
+      if (m.content.trim()) systemParts.push(m.content.trim());
+      continue;
+    }
+    if (m.role === "assistant") {
+      const parts: Array<Record<string, unknown>> = [];
+      if (m.content?.trim()) parts.push({ text: m.content });
+      if (m.tool_calls?.length) {
+        for (const tc of m.tool_calls) {
+          callIdToName.set(tc.id, tc.function.name);
+          let parsedArgs: Record<string, unknown> = {};
+          try {
+            parsedArgs = JSON.parse(tc.function.arguments || "{}") as Record<string, unknown>;
+          } catch {
+            parsedArgs = {};
+          }
+          const sig = thoughtSignatureByCallId.get(tc.id);
+          parts.push({
+            functionCall: { id: tc.id, name: tc.function.name, args: parsedArgs },
+            ...(sig ? { thoughtSignature: sig } : {}),
+          });
+        }
+      }
+      pushTurn("model", parts);
+      continue;
+    }
+    if (m.role === "tool") {
+      const name = callIdToName.get(m.tool_call_id ?? "") ?? "tool";
+      let output: unknown = m.content;
+      try {
+        output = JSON.parse(m.content);
+      } catch {
+        output = m.content;
+      }
+      const responseObj =
+        output && typeof output === "object" && !Array.isArray(output)
+          ? (output as Record<string, unknown>)
+          : { output };
+      pushTurn("user", [
+        {
+          functionResponse: {
+            id: m.tool_call_id,
+            name,
+            response: responseObj,
+          },
+        },
+      ]);
+      continue;
+    }
+
+    const userParts: Array<Record<string, unknown>> = [];
+    if (m.content) userParts.push({ text: m.content });
+    if (m.images?.length) {
+      for (const img of m.images) {
+        userParts.push({
+          inlineData: {
+            data: img.dataUrl.replace(/^data:[^;]+;base64,/, ""),
+            mimeType: img.mimeType || "image/webp",
+          },
+        });
+      }
+    }
+    pushTurn("user", userParts);
+  }
+
+  const ai = getGeminiClient(apiKey);
+  const timeoutMs = Math.max(10_000, (opts.provider.timeoutSeconds ?? 30) * 1000);
+  const linked = linkStreamTimeouts(7500, timeoutMs, opts.signal);
+  const modelCacheKey = `${opts.provider.id}:${opts.model}`;
+  const isThinkMode = opts.reasoningEffort === "medium" || opts.reasoningEffort === "high";
+
+  const buildConfig = (allowThinkingConfig: boolean) => {
+    const cfg: Record<string, unknown> = {
+      maxOutputTokens: cappedMaxTokens,
+      temperature: opts.provider.temperature ?? opts.temperature,
+      abortSignal: linked.signal,
+    };
+    if (systemParts.length > 0) {
+      cfg.systemInstruction = systemParts.join("\n\n");
+    }
+    if (opts.tools && opts.tools.length > 0) {
+      cfg.tools = [
+        {
+          functionDeclarations: opts.tools.map((t) => ({
+            name: t.function.name,
+            description: t.function.description ?? "",
+            parametersJsonSchema: t.function.parameters ?? { type: "object", properties: {} },
+          })),
+        },
+      ];
+      cfg.toolConfig = {
+        functionCallingConfig: {
+          mode:
+            opts.toolChoice === "required"
+              ? FunctionCallingConfigMode.ANY
+              : opts.toolChoice === "none"
+                ? FunctionCallingConfigMode.NONE
+                : FunctionCallingConfigMode.AUTO,
+        },
+      };
+    }
+    if (
+      allowThinkingConfig &&
+      !isCompactGemmaModel(opts.model) &&
+      !unsupportedGeminiThinking.has(modelCacheKey)
+    ) {
+      if (/^gemini-2\.5/i.test(opts.model)) {
+        cfg.thinkingConfig = {
+          thinkingBudget: isThinkMode ? 1024 : 0,
+          includeThoughts: isThinkMode,
+        };
+      } else {
+        cfg.thinkingConfig = {
+          thinkingLevel: isThinkMode ? ThinkingLevel.MEDIUM : ThinkingLevel.MINIMAL,
+          includeThoughts: isThinkMode,
+        };
+      }
+    }
+    return cfg;
+  };
+
+  try {
+    let stream;
+    try {
+      stream = await ai.models.generateContentStream({
+        model: opts.model,
+        contents: contents as never,
+        config: buildConfig(true) as never,
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      const status = (err as { status?: number })?.status;
+      if ((status === 400 || /\b400\b|thinking/i.test(msg)) && !unsupportedGeminiThinking.has(modelCacheKey)) {
+        unsupportedGeminiThinking.add(modelCacheKey);
+        stream = await ai.models.generateContentStream({
+          model: opts.model,
+          contents: contents as never,
+          config: buildConfig(false) as never,
+        });
+      } else {
+        throw err;
+      }
+    }
+
+    let contentBuf = "";
+    let thinkingBuf = "";
+    const toolCalls: NonNullable<UnifiedChatCompletion["choices"][0]["message"]["tool_calls"]> = [];
+    let usage: UnifiedChatCompletion["usage"];
+
+    const splitter = new ThinkingStreamSplitter({
+      onContent: (delta) => {
+        contentBuf += delta;
+        opts.onContentDelta?.(delta);
+      },
+      onThinking: (delta) => {
+        thinkingBuf += delta;
+        opts.onThinkingDelta?.(delta);
+      },
+    });
+
+    for await (const chunk of stream) {
+      linked.markFirstByte();
+      if (opts.signal?.aborted) break;
+
+      if (chunk.usageMetadata) {
+        usage = {
+          prompt_tokens: chunk.usageMetadata.promptTokenCount ?? 0,
+          completion_tokens: chunk.usageMetadata.candidatesTokenCount ?? 0,
+          total_tokens: chunk.usageMetadata.totalTokenCount ?? 0,
+        };
+      }
+
+      const parts = chunk.candidates?.[0]?.content?.parts ?? [];
+      for (const part of parts) {
+        if (part.thought && typeof part.text === "string" && part.text.length > 0) {
+          thinkingBuf += part.text;
+          opts.onThinkingDelta?.(part.text);
+        } else if (typeof part.text === "string" && part.text.length > 0) {
+          splitter.push(part.text);
+        }
+        if (part.functionCall?.name) {
+          const callId = part.functionCall.id || `call_${toolCalls.length}_${Date.now()}`;
+          if (part.thoughtSignature) {
+            thoughtSignatureByCallId.set(callId, part.thoughtSignature);
+          }
+          toolCalls.push({
+            id: callId,
+            type: "function",
+            function: {
+              name: part.functionCall.name,
+              arguments: JSON.stringify(part.functionCall.args ?? {}),
+            },
+          });
+        }
+      }
+    }
+    splitter.flush();
+
+    return {
+      thinking: thinkingBuf.trim(),
+      completion: {
+        choices: [
+          {
+            message: {
+              role: "assistant",
+              content: contentBuf.trim(),
+              ...(toolCalls.length > 0 ? { tool_calls: toolCalls } : {}),
+            },
+          },
+        ],
+        ...(usage ? { usage } : {}),
+      },
+    };
+  } catch (err) {
+    const status = (err as { status?: number })?.status;
+    const msg = err instanceof Error ? err.message : String(err);
+    if (
+      status === 429 ||
+      status === 503 ||
+      status === 413 ||
+      /\b(?:429|503|413|RESOURCE_EXHAUSTED|stalled)\b/i.test(msg)
+    ) {
+      markExternalModelCooldown(opts.provider.id, opts.model, 25_000);
+    }
+    throw err;
+  } finally {
+    linked.cleanup();
+  }
+}
+
 export async function invokeExternalProvider(opts: InvokeProviderOpts): Promise<UnifiedChatCompletion> {
   if (opts.provider.apiFormat === "anthropic_messages" || opts.provider.kind === "claude") {
     return callAnthropicMessages(opts);
@@ -691,6 +1017,9 @@ export async function streamExternalProvider(
 ): Promise<{ completion: UnifiedChatCompletion; thinking: string }> {
   if (opts.provider.apiFormat === "anthropic_messages" || opts.provider.kind === "claude") {
     return callAnthropicMessagesStream(opts);
+  }
+  if (opts.provider.kind === "gemini" && isGoogleGeminiHost(opts.provider.endpointUrl)) {
+    return callGeminiNativeStream(opts);
   }
   return callOpenAiCompatibleStream(opts);
 }

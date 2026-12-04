@@ -10,7 +10,6 @@ import {
   Globe,
   History,
   Image as ImageIcon,
-  Loader2,
   Maximize2,
   Minimize2,
   Paperclip,
@@ -37,6 +36,7 @@ import { Button } from "@/components/ui/button";
 import { ChatMarkdown } from "./ChatMarkdown";
 import { ChatThinkingBlock } from "./ChatThinkingBlock";
 import { ChatListenButton } from "./ChatListenButton";
+import { StreamingAssistantBubble } from "./StreamingAssistantBubble";
 
 interface StreamDraftState {
   status: string;
@@ -445,6 +445,10 @@ export function GlobalAssistantDrawer({
       const finalReply = donePayload?.reply || latestDraftRef.current?.content.trim();
       if (!finalReply) {
         throw new Error("Could not reach Overall AI.");
+      }
+
+      if (latestDraftRef.current?.content) {
+        await new Promise((r) => setTimeout(r, 140));
       }
 
       const finalThinking = donePayload?.thinking ?? (latestDraftRef.current?.thinking.trim() || undefined);
@@ -974,40 +978,14 @@ export function GlobalAssistantDrawer({
           ))}
 
           {sending && streamDraft && (
-            <div className="flex flex-col items-start">
-              <div className="w-full max-w-[96%] rounded-xl rounded-bl-xs border border-[#E6DFD3] bg-white px-3.5 py-2.5 text-sm leading-relaxed text-[#1F1B16]">
-                <ChatThinkingBlock
-                  thinking={streamDraft.thinking}
-                  isActiveThinking={Boolean(streamDraft.thinking.trim()) && !streamDraft.content}
-                />
-                {streamDraft.content ? (
-                  <div>
-                    <ChatMarkdown content={streamDraft.content} streaming />
-                    <span
-                      aria-hidden="true"
-                      className="inline-block ml-0.5 h-3.5 w-1.5 align-middle rounded-xs bg-[#1D4ED8] animate-pulse"
-                    />
-                  </div>
-                ) : (
-                  <div className="inline-flex items-center gap-2 text-xs text-[#5E554A]">
-                    <Loader2 className="size-3.5 animate-spin text-[#1D4ED8]" />
-                    <span className="font-medium">
-                      {queueNotice ?? streamDraft.status}
-                    </span>
-                  </div>
-                )}
-              </div>
-              {streamDraft.toolActions.length > 0 && (
-                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                  {streamDraft.toolActions.map((act, idx) => (
-                    <Badge key={idx} variant="success" className="font-medium">
-                      <Icons8Icon name="check" className="size-3.5" />
-                      {act}
-                    </Badge>
-                  ))}
-                </div>
-              )}
-            </div>
+            <StreamingAssistantBubble
+              status={streamDraft.status}
+              thinking={streamDraft.thinking}
+              content={streamDraft.content}
+              toolActions={streamDraft.toolActions}
+              queueNotice={queueNotice}
+              maxWidthClass="max-w-[96%]"
+            />
           )}
         </div>
 

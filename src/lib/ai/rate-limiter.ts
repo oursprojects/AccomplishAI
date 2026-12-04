@@ -179,7 +179,6 @@ export async function runWithGroqLoadBalancer<T>(opts: {
         if (isRateLimitError(err)) {
           const cooldownMs = extractRetryAfterMs(err);
           state.cooldownUntil.set(model, Date.now() + cooldownMs);
-          await sleep(180 + Math.floor(Math.random() * 250));
           continue;
         }
         if (isPayloadTooLargeError(err)) {

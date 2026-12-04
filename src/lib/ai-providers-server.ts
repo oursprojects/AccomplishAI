@@ -18,7 +18,7 @@ interface CachedConfig {
   config: AiProvidersRuntimeConfig;
 }
 
-const CACHE_TTL_MS = 5000;
+const CACHE_TTL_MS = 30_000;
 const globalCache = globalThis as unknown as { __accomplishAiProvidersCache?: CachedConfig };
 
 export function invalidateAiProvidersCache(): void {
