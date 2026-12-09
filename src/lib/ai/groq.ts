@@ -14,6 +14,8 @@ import {
 import type { AiProviderConnection } from "@/lib/ai-providers-shared";
 import { stripThinkingTags } from "./token-saver";
 import { ThinkingStreamSplitter } from "./thinking-stream";
+import { LocalChatGptError } from "./local-chatgpt-auth";
+import { runLocalChatGpt } from "./local-chatgpt-responses";
 
 export { stripThinkingTags };
 
@@ -283,11 +285,24 @@ export async function groqJson<T = unknown>(opts: {
   maxTokens?: number;
   preferredModel?: string;
   reasoningEffort?: ReasoningEffort;
+  localChatGptUserId?: string;
+  signal?: AbortSignal;
 }): Promise<{ data: T; usage: Groq.Completions.CompletionUsage | null; model: string }> {
   const resolvedMessages: { role: "system" | "user" | "assistant"; content: string }[] = opts.messages ?? [
     ...(opts.system ? [{ role: "system" as const, content: opts.system }] : []),
     ...(opts.user ? [{ role: "user" as const, content: opts.user }] : []),
   ];
+
+  if (opts.localChatGptUserId) {
+    const { completion, model } = await runLocalChatGpt({
+      userId: opts.localChatGptUserId, messages: resolvedMessages, signal: opts.signal,
+    });
+    try {
+      return { data: parseJsonFromContent<T>(completion.choices[0]?.message.content ?? ""), usage: null, model };
+    } catch {
+      throw new LocalChatGptError("ChatGPT returned an incomplete report draft. Try again with shorter notes.", 502);
+    }
+  }
 
   const plan = await getActiveExternalProvidersPlan();
   const primaryExternal =
@@ -463,7 +478,20 @@ export async function groqChatWithToolsStream(opts: {
   onResetDraft?: () => void;
   onStatus?: (status: string) => void;
   signal?: AbortSignal;
+  localChatGptUserId?: string;
 }): Promise<{ completion: Groq.Chat.Completions.ChatCompletion; model: string; thinking: string }> {
+  if (opts.localChatGptUserId) {
+    opts.onStatus?.("Responding with ChatGPT…");
+    const { completion, model } = await runLocalChatGpt({
+      userId: opts.localChatGptUserId,
+      messages: toUnifiedMessages(trimMessagesToBudget(opts.messages)),
+      tools: toUnifiedTools(opts.tools),
+      toolChoice: opts.toolChoice,
+      onContentDelta: opts.onContentDelta,
+      signal: opts.signal,
+    });
+    return { completion: completion as unknown as Groq.Chat.Completions.ChatCompletion, model, thinking: "" };
+  }
   const plan = await getActiveExternalProvidersPlan();
   const primaryExternal =
     plan.routingMode === "auto"
@@ -631,6 +659,7 @@ export async function groqChatWithToolsStream(opts: {
 }
 
 export function groqErrorResponse(err: unknown): { status: number; message: string; retryAfterSeconds?: number } {
+  if (err instanceof LocalChatGptError) return { status: err.status, message: err.message };
   if (err instanceof MissingGroqKeyError) return { status: 500, message: err.message };
   if (err instanceof ProviderHttpError) {
     return { status: err.status >= 400 && err.status < 600 ? err.status : 502, message: err.message };

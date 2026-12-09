@@ -12,6 +12,10 @@ Accomplish AI is a Next.js internship workspace for weekly reports and on-the-jo
 
 The default Groq path reads `GROQ_API_KEY` from the server environment. Set the server-only `SUPABASE_SERVICE_ROLE_KEY` to let the application use connections saved in Admin for all workspace members. Migration `0021` moves previous connections into a restricted table. Rotate any provider keys that were stored under the old access policy.
 
+## Use a ChatGPT plan on localhost
+
+Set `ACCOMPLISH_LOCAL_CHATGPT=1` in `.env.local`, run `npm run dev -- --hostname localhost`, and visit **Profile → ChatGPT plan**. Use **Continue with ChatGPT** and allow plan usage on an eligible Plus or Pro account. Once connected, the assistant, report chat, and **Paste Notes** use that plan. Local credentials stay in the ignored `.accomplish-local/` directory and are protected by Windows DPAPI on Windows. Sign out from the same panel or manage grants in ChatGPT settings. Keep the server bound to localhost.
+
 ## Using the calendar
 
 Open **My Reports → Internship Calendar** or **Profile → Calendar**. Choose **Holidays & events**, then select the date. A holiday marks that day off. An event leaves it on the work schedule. Use **Mark Mon–Fri off** for a full break. A week remains available for a report while it has at least one working weekday.

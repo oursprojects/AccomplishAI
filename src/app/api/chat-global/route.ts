@@ -9,6 +9,7 @@ import {
   parseHoursNumber,
 } from "@/lib/internship-calendar";
 import { groqErrorResponse, stripThinkingTags } from "@/lib/ai/groq";
+import { localChatGptUser } from "@/lib/ai/local-chatgpt-auth";
 import { groqChatWithToolsStream, type GroqMessage, type GroqTool } from "@/lib/ai/chat-tools";
 import { encodeSseEvent, friendlyToolStatus, sseResponseHeaders } from "@/lib/ai/chat-stream";
 import { runGeminiWebSearch, type WebSearchSource } from "@/lib/ai/web-search";
@@ -123,6 +124,7 @@ export async function POST(request: Request) {
       );
     }
 
+    const localChatGptUserId = await localChatGptUser(request, user.id);
     const [{ data: profile }, { data: tpl }, { data: reportRows }] = await Promise.all([
       supabase
         .from("profiles")
@@ -391,6 +393,7 @@ Rules:
               preferredModel: usedModel || aiSettings.activeTextModel,
               reasoningEffort: body.data.reasoningMode === "think" ? "medium" : "low",
               signal: request.signal,
+              localChatGptUserId,
               onStatus: (status) => sendEvent({ type: "status", status }),
               onThinkingDelta: (delta) => {
                 thinkingTrace += delta;

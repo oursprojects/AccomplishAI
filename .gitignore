@@ -36,6 +36,7 @@ yarn-error.log*
 
 # local scratch outputs (scripts/test-template.ts)
 /tmp
+/.accomplish-local/
 
 # vercel
 .vercel

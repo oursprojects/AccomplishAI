@@ -10,6 +10,7 @@ import {
   resolveWeekNumber,
 } from "@/lib/internship-calendar";
 import { groqErrorResponse, stripThinkingTags } from "@/lib/ai/groq";
+import { localChatGptUser } from "@/lib/ai/local-chatgpt-auth";
 import { groqChatWithToolsStream, type GroqMessage } from "@/lib/ai/chat-tools";
 import { encodeSseEvent, friendlyToolStatus, sseResponseHeaders } from "@/lib/ai/chat-stream";
 import { compactJsonString } from "@/lib/ai/token-saver";
@@ -152,6 +153,7 @@ export async function POST(request: Request) {
         .limit(12),
     ]);
 
+    const localChatGptUserId = await localChatGptUser(request, user.id);
     const workingData: ReportData = { ...body.data.currentData };
     if (!workingData.intern_name_last_first && profile?.name_last_first) {
       workingData.intern_name_last_first = profile.name_last_first.toUpperCase();
@@ -308,6 +310,7 @@ RULES:
               preferredModel: usedModel || aiSettings.activeTextModel,
               reasoningEffort: body.data.reasoningMode === "think" ? "medium" : "low",
               signal: request.signal,
+              localChatGptUserId,
               onStatus: (status) => sendEvent({ type: "status", status }),
               onThinkingDelta: (delta) => {
                 thinkingTrace += delta;

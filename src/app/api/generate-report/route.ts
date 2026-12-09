@@ -5,6 +5,7 @@ import { checkBurstRateLimit, getManilaTodayIso, getQuotaAndAiSettings, getUserQ
 import { normalizeDateToLongFormat } from "@/lib/internship-calendar";
 import { sanitizeAccomplishmentLines } from "@/lib/report-task-format";
 import { groqErrorResponse, groqJson } from "@/lib/ai/groq";
+import { localChatGptUser } from "@/lib/ai/local-chatgpt-auth";
 import { compactJsonValue } from "@/lib/ai/token-saver";
 import { DAYS, REPORT_FIELD_META, REPORT_KEYS, reportDataSchema, type ReportData } from "@/lib/report-schema";
 
@@ -109,6 +110,8 @@ STRICT ACCOMPLISHED-TASK, PAST-TENSE & TABLE-FIT RULES (the entire report MUST f
       temperature: 0.2,
       maxTokens: 2048,
       preferredModel: aiSettings.activeTextModel,
+      localChatGptUserId: await localChatGptUser(request, user.id),
+      signal: request.signal,
     });
 
     const parsed = reportDataSchema.parse(data ?? {}) as ReportData;

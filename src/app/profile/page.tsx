@@ -7,6 +7,7 @@ import { normalizeHolidayMondays } from "@/lib/internship-calendar";
 import { AppShell } from "@/components/AppShell";
 import { currentUser } from "@clerk/nextjs/server";
 import { ProfileForm } from "@/components/ProfileForm";
+import { LocalChatGptPanel } from "@/components/LocalChatGptPanel";
 import { AccountSecurityPanel, type ConnectedGoogleInfo } from "@/components/AccountSecurityPanel";
 import SubpageLoading from "./loading";
 
@@ -59,6 +60,7 @@ async function ProfileContent() {
   return (
     <AppShell userEmail={user.email ?? ""} quota={quota}>
       <div className="workspace-page">
+        <LocalChatGptPanel />
         <ProfileForm initial={initial} />
         <AccountSecurityPanel
           connectedGoogle={connectedGoogle}

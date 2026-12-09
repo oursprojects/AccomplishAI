@@ -1144,7 +1144,8 @@ export function GlobalAssistantDrawer({
                   ? "Daily prompt limit reached"
                   : "Ask anything, paste a screenshot, or type /"
               }
-              className="w-full bg-transparent py-1 text-base sm:text-sm leading-snug text-foreground placeholder:text-muted-ink outline-none resize-none overflow-hidden max-h-36 disabled:opacity-60"
+              aria-label="Assistant message"
+              className="chat-prompt w-full bg-transparent py-1 text-base sm:text-sm leading-snug text-foreground placeholder:text-muted-ink resize-none overflow-hidden max-h-36 disabled:opacity-60"
             />
 
             <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-line/80 pt-1.5">
