@@ -1,22 +1,23 @@
 /* eslint-disable @next/next/no-img-element */
 import {
-  Archive, Bot, Cable, Calculator, CalendarDays, ChartColumn, ChartNoAxesCombined,
+  Archive, Bot, Cable, Calculator, ChartColumn, ChartNoAxesCombined,
   ChartPie, Check, CircleCheck, ClipboardPaste, Clock, ContactRound, Copy, Database,
-  Download, Eye, EyeOff, FilePenLine, FilePlus2, FileSpreadsheet, FileText, Folder, Globe,
+  Download, Eye, EyeOff, FilePenLine, FilePlus2, FileSpreadsheet, Folder, Globe,
   History, KeyRound, Lock, LogIn, LogOut, Mail, MessageCircle, Paperclip, Pencil,
   Plus, RefreshCw, Save, Search, Send, Settings, ShieldCheck, SlidersHorizontal,
   Target, Trash2, TriangleAlert, Undo2, UserRound, UserRoundMinus, UsersRound,
   Workflow, X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { PdfReportIcon, TemplateFieldsIcon, WeeklyLedgerIcon, WordReportIcon, WorkdayIcon } from "./AccomplishIcons";
 
 const icons = {
-  document: FileText,
+  document: WeeklyLedgerIcon,
   analytics: ChartNoAxesCombined,
   chart: ChartColumn,
   "pie-chart": ChartPie,
   flowchart: Workflow,
-  template: FileSpreadsheet,
+  template: TemplateFieldsIcon,
   user: UserRound,
   profile: ContactRound,
   shield: ShieldCheck,
@@ -28,13 +29,14 @@ const icons = {
   eye: Eye,
   "eye-off": EyeOff,
   preview: Eye,
-  pdf: FileText,
+  pdf: PdfReportIcon,
+  word: WordReportIcon,
   excel: FileSpreadsheet,
   "add-file": FilePlus2,
   search: Search,
   archive: Archive,
   folder: Folder,
-  calendar: CalendarDays,
+  calendar: WorkdayIcon,
   edit: FilePenLine,
   pencil: Pencil,
   sign: LogIn,

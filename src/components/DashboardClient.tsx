@@ -27,7 +27,7 @@ import {
 } from "@/lib/internship-calendar";
 import { DAYS, type ReportData } from "@/lib/report-schema";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+
 import { toast } from "@/components/ui/toast";
 
 export interface DashboardReportSummary {
@@ -222,6 +222,7 @@ export function DashboardClient({
 
   const displayName = profile.name_first_last?.trim() || "Intern";
   const needsProfileSetup = !profile.name_last_first?.trim() || !profile.name_first_last?.trim();
+  const latestDraft = reports.find((report) => !isReady(report.structured_data));
 
   return (
     <div className="workspace-page">
@@ -233,6 +234,11 @@ export function DashboardClient({
           profile.internship_start_date ? `Week 1 began ${normalizeDateToLongFormat(profile.internship_start_date)}` : null,
         ].filter(Boolean).join(" · ")}
         actions={<>
+          {latestDraft && (
+            <Button asChild variant="ghost">
+              <Link href={`/reports/${latestDraft.id}`}><AppIcon name="edit" className="size-4" /> Continue draft</Link>
+            </Button>
+          )}
           <Button
             asChild
             variant="outline"
@@ -327,10 +333,10 @@ export function DashboardClient({
         </div>
       )}
 
-      <Card className="overflow-hidden">
+      <section className="workspace-section">
         <h2 className="sr-only">Internship summary</h2>
-        <dl className="grid grid-cols-1 gap-px bg-line min-[380px]:grid-cols-2 xl:grid-cols-4">
-          <div className="min-w-0 bg-surface p-4 sm:p-5">
+        <dl className="grid gap-x-6 gap-y-4 min-[360px]:grid-cols-2 xl:grid-cols-4">
+          <div className="workspace-record">
             <dt className="text-sm font-semibold text-secondary-ink">Hours logged</dt>
             <dd className="mt-2 flex items-baseline gap-1.5 font-heading text-2xl font-semibold tabular-nums sm:text-3xl">
               {stats.completedHours}
@@ -341,21 +347,21 @@ export function DashboardClient({
               <span>{stats.remainingHours === 0 ? "Target reached" : `${stats.remainingHours} hrs left · about ${stats.estWeeksLeft} wk`}</span>
             </dd>
           </div>
-          <div className="min-w-0 bg-surface p-4 sm:p-5">
+          <div className="workspace-record">
             <dt className="text-sm font-semibold text-secondary-ink">Saved reports</dt>
             <dd className="mt-2 font-heading text-2xl font-semibold tabular-nums sm:text-3xl">
               {reports.length}{quota.maxReports !== null && <span className="ml-1 font-sans text-sm text-secondary-ink">/ {quota.maxReports}</span>}
             </dd>
             <dd className="mt-2 text-xs text-secondary-ink">{stats.readyCount} ready · {stats.draftCount} draft</dd>
           </div>
-          <div className="min-w-0 bg-surface p-4 sm:p-5">
+          <div className="workspace-record">
             <dt className="text-sm font-semibold text-secondary-ink">AI prompts left today</dt>
             <dd className="mt-2 font-heading text-2xl font-semibold tabular-nums sm:text-3xl">
               {quota.isBlocked ? "Paused" : quota.isAdmin ? "Unlimited" : quota.remaining}
             </dd>
             {!quota.isAdmin && !quota.isBlocked && <dd className="mt-2 text-xs text-secondary-ink">{quota.usedToday} used · {quota.dailyLimit} daily limit</dd>}
           </div>
-          <div className="min-w-0 bg-surface p-4 sm:p-5">
+          <div className="workspace-record">
             <dt className="text-sm font-semibold text-secondary-ink">Next report</dt>
             {nextWeekPreview ? (
               <>
@@ -367,14 +373,14 @@ export function DashboardClient({
             )}
           </div>
         </dl>
-      </Card>
+      </section>
 
       {/* Main data section: two-thirds Weekly Hours chart + one-third Week Tracker list */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
-        <Card className="xl:col-span-8 p-5 flex flex-col justify-between space-y-4">
+        <section className="workspace-section xl:col-span-8 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-lg font-semibold text-foreground">Weekly hours</h2>
+              <h2 className="workspace-section-heading"><AppIcon name="clock" /> Weekly hours</h2>
               <p className="text-xs text-secondary-ink">Click a week column to open its report</p>
             </div>
             <span className="inline-flex items-center gap-1.5 font-mono text-xs text-secondary-ink tabular-nums">
@@ -384,7 +390,7 @@ export function DashboardClient({
           </div>
 
           {weeklyChartItems.length === 0 ? (
-            <div className="h-56 rounded-xl border border-dashed border-control bg-canvas flex flex-col items-center justify-center text-center p-5">
+            <div className="workspace-record">
               <p className="text-sm font-medium text-foreground">No weekly hours logged yet</p>
               <p className="mt-1 text-xs text-secondary-ink">
                 Create a Weekly Accomplishment Report to see weekly hours charted here
@@ -427,12 +433,12 @@ export function DashboardClient({
               })}
             </div>
           )}
-        </Card>
+        </section>
 
-        <Card className="xl:col-span-4 p-5 space-y-3">
+        <section className="workspace-section xl:col-span-4 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <h2 className="text-lg font-semibold text-foreground">Week tracker</h2>
+              <h2 className="workspace-section-heading"><AppIcon name="calendar" /> Week tracker</h2>
               <p className="text-xs text-secondary-ink">One sheet per Monday–Friday week</p>
             </div>
             <Link href="/" className="text-xs font-medium text-brand-strong hover:underline shrink-0">
@@ -441,7 +447,7 @@ export function DashboardClient({
           </div>
 
           {scheduleWeeks.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-control bg-canvas p-4 space-y-2">
+            <div className="workspace-record space-y-2">
               <p className="text-xs font-medium text-foreground">Set internship start date</p>
               <p className="text-xs text-secondary-ink">
                 Pick Week 1 Monday in Profile so weekly ranges calculate automatically
@@ -464,7 +470,7 @@ export function DashboardClient({
                   <Link
                     key={wk.weekNumber}
                     href={`/reports/${existing.id}`}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-line bg-canvas px-3 py-2 text-xs hover:bg-white hover:border-control transition-colors"
+                    className="workspace-record flex items-center justify-between gap-2 text-xs hover:text-brand-strong transition-colors"
                   >
                     <div className="min-w-0 flex items-center gap-2">
                       <span className="size-1.5 rounded-full bg-positive shrink-0" />
@@ -481,7 +487,7 @@ export function DashboardClient({
                 ) : (
                   <div
                     key={wk.weekNumber}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-inset bg-canvas px-3 py-2 text-xs"
+                    className="workspace-record flex items-center justify-between gap-2 text-xs"
                   >
                     <div className="min-w-0 flex items-center gap-2">
                       <span className="size-1.5 rounded-full bg-brand/60 shrink-0" />
@@ -511,15 +517,15 @@ export function DashboardClient({
               })}
             </div>
           )}
-        </Card>
+        </section>
       </div>
 
       {/* Recent Reports */}
-      <Card className="overflow-hidden">
-        <div className="border-b border-line px-5 py-3.5 flex items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold text-foreground">Recent reports</h2>
+      <section className="workspace-section">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="workspace-section-heading"><AppIcon name="document" /> Recent reports</h2>
           <Link href="/" className="text-xs font-medium text-brand-strong hover:underline">
-            View all ({reports.length}) →
+            View all ({reports.length})
           </Link>
         </div>
 
@@ -529,7 +535,7 @@ export function DashboardClient({
             <p className="text-xs text-secondary-ink">Click New Week 1 above to start your first report</p>
           </div>
         ) : (
-          <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="divide-y divide-line">
             {reports.slice(0, 4).map((r) => {
               const d = r.structured_data;
               const cat = resolveWeekCategory({
@@ -546,7 +552,7 @@ export function DashboardClient({
               return (
                 <div
                   key={r.id}
-                  className="rounded-xl border border-line bg-canvas/60 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 hover:border-control hover:bg-white transition-colors duration-150"
+                  className="workspace-record flex flex-wrap items-center justify-between gap-x-4 gap-y-2"
                 >
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
@@ -568,7 +574,7 @@ export function DashboardClient({
                     )}
                   </div>
 
-                  <Button asChild size="sm" variant="default" className="self-start sm:self-center shrink-0">
+                  <Button asChild size="sm" variant="ghost">
                     <Link href={`/reports/${r.id}`}>
                       <OpenLinkButtonLabel />
                     </Link>
@@ -578,7 +584,7 @@ export function DashboardClient({
             })}
           </div>
         )}
-      </Card>
+      </section>
     </div>
   );
 }

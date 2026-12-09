@@ -1,9 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition, type CSSProperties } from "react";
 import Link, { useLinkStatus } from "next/link";
 import { useRouter } from "next/navigation";
-import PizZip from "pizzip";
 import { saveAs } from "file-saver";
 import {
   Check,
@@ -16,8 +15,8 @@ import {
 } from "lucide-react";
 import { AppIcon } from "@/components/icons/AppIcon";
 import { fetchCachedTemplateBytes, prefetchTemplatePreview } from "@/lib/docx/client-cache";
-import { exportReportToSinglePagePdf } from "@/lib/docx/export-pdf";
 import { defaultReportFileName, DOCX_MIME, fillTemplate } from "@/lib/docx/fill";
+import type { ReportArchiveFormat } from "@/lib/docx/report-archive";
 import { resolveTemplateTexts, type DetectedField } from "@/lib/docx/types";
 import {
   addDays,
@@ -64,6 +63,20 @@ export interface ReportSummary {
 type SortMode = "newest" | "oldest" | "week_asc";
 type StatusFilter = "all" | "ready" | "draft";
 
+async function fetchAllReportsForArchive(signal: AbortSignal) {
+  type ExportReport = Pick<ReportSummary, "title" | "structured_data">;
+  const reports: ExportReport[] = [];
+  const params = new URLSearchParams({ view: "archive" });
+  for (;;) {
+    const response = await fetch(`/api/reports?${params}`, { cache: "no-store", signal });
+    const result = await response.json() as { reports?: ExportReport[]; next?: string | null; error?: string };
+    if (!response.ok || !result.reports) throw new Error(result.error ?? "Could not load all saved reports.");
+    reports.push(...result.reports);
+    if (!result.next) return reports;
+    params.set("after", result.next);
+  }
+}
+
 function OpenReportIcon() {
   const { pending } = useLinkStatus();
   return pending
@@ -80,6 +93,7 @@ function isReportReady(d: Partial<ReportData>): boolean {
 
 export function HistoryClient({
   initialReports,
+  archiveNeedsMoreReports = false,
   canCreateReport,
   initialStartDate = null,
   initialHolidayMondays = [],
@@ -89,6 +103,7 @@ export function HistoryClient({
   profileSnapshot,
 }: {
   initialReports: ReportSummary[];
+  archiveNeedsMoreReports?: boolean;
   maxReports?: number | null;
   canCreateReport: boolean;
   initialStartDate?: string | null;
@@ -124,7 +139,9 @@ export function HistoryClient({
   const [sortMode, setSortMode] = useState<SortMode>("newest");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [weekFilter, setWeekFilter] = useState<string>("all");
-  const [exportingAll, setExportingAll] = useState(false);
+  const [archiveOpen, setArchiveOpen] = useState(false);
+  const [archiveProgress, setArchiveProgress] = useState<{ format: ReportArchiveFormat; completed: number; total: number } | null>(null);
+  const archiveController = useRef<AbortController | null>(null);
 
   const [creating, setCreating] = useState(false);
   const [duplicatingId, setDuplicatingId] = useState<string | null>(null);
@@ -142,7 +159,7 @@ export function HistoryClient({
   const isCreatingReport = creating || Boolean(duplicatingId) || isNavPending;
   const isBusy =
     isCreatingReport ||
-    exportingAll ||
+    archiveProgress !== null ||
     Boolean(deletingId) ||
     Boolean(downloadingId) ||
     Boolean(downloadingPdfId) ||
@@ -201,6 +218,8 @@ export function HistoryClient({
       prefetchTemplatePreview(exportTemplate.templateId, exportTemplate.templateVersion);
     }
   }, [exportTemplate]);
+
+  useEffect(() => () => archiveController.current?.abort(), []);
 
   // Compute OJT cumulative hours progress cleanly across reports
   const ojtStats = useMemo(() => {
@@ -369,6 +388,7 @@ export function HistoryClient({
       const bytes = await loadTemplateBytes();
       const customTexts = resolveTemplateTexts(exportTemplate.fields);
       const filled = fillTemplate(bytes, report.structured_data, exportTemplate.fields, customTexts);
+      const { exportReportToSinglePagePdf } = await import("@/lib/docx/export-pdf");
       const savedName = await exportReportToSinglePagePdf({
         filledBytes: filled,
         customTexts,
@@ -383,39 +403,48 @@ export function HistoryClient({
     }
   }
 
-  async function handleExportAllZip() {
-    if (!exportTemplate || reports.length === 0 || exportingAll) return;
-    setExportingAll(true);
+  async function handleExportAllZip(format: ReportArchiveFormat) {
+    if (!exportTemplate || reports.length === 0 || isBusy || archiveController.current) return;
+    const controller = new AbortController();
+    archiveController.current = controller;
+    setArchiveProgress({ format, completed: 0, total: 0 });
     try {
-      const templateBytes = await loadTemplateBytes();
+      const [templateBytes, { buildReportArchive }, pdf, archiveReports] = await Promise.all([
+        loadTemplateBytes(),
+        import("@/lib/docx/report-archive"),
+        format === "pdf" ? import("@/lib/docx/export-pdf") : null,
+        archiveNeedsMoreReports ? fetchAllReportsForArchive(controller.signal) : reports,
+      ]);
+      controller.signal.throwIfAborted();
+      const total = archiveReports.length;
+      if (!total) throw new Error("There are no saved reports to download.");
+      setArchiveProgress({ format, completed: 0, total });
       const customTexts = resolveTemplateTexts(exportTemplate.fields);
-
-      const zip = new PizZip();
-      const usedNames = new Map<string, number>();
-
-      for (const r of reports) {
-        const d = r.structured_data;
-        const rawLabel = (r.title.trim() || [d.date_from, d.date_to].filter(Boolean).join("_to_") || r.id.slice(0, 8))
-          .replace(/[^a-zA-Z0-9 _-]+/g, "")
-          .replace(/\s+/g, "-");
-        const count = (usedNames.get(rawLabel) ?? 0) + 1;
-        usedNames.set(rawLabel, count);
-        const fileName = `${count > 1 ? `${rawLabel}-${count}` : rawLabel}.docx`;
-        const filled = fillTemplate(templateBytes, d, exportTemplate.fields, customTexts);
-        zip.file(fileName, filled);
-      }
-
-      const blob = zip.generate({ type: "blob", mimeType: "application/zip" });
-      if (!(blob instanceof Blob)) {
-        saveAs(new Blob([blob as ArrayBuffer], { type: "application/zip" }), "AccomplishAI-Weekly-Reports.zip");
-      } else {
-        saveAs(blob, "AccomplishAI-Weekly-Reports.zip");
-      }
-      toast.success(`Exported ${reports.length} report${reports.length === 1 ? "" : "s"} to .zip`);
+      const zip = await buildReportArchive({
+        reports: archiveReports,
+        format,
+        signal: controller.signal,
+        onProgress: (completed) => setArchiveProgress({ format, completed, total }),
+        render: async (report) => {
+          // Give the progress display and cancel button a turn before each document render.
+          await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
+          controller.signal.throwIfAborted();
+          const data = report.structured_data;
+          const filledBytes = fillTemplate(templateBytes, data, exportTemplate.fields, customTexts);
+          return pdf
+            ? pdf.renderSinglePageReportPdf({ filledBytes, customTexts, data, reportTitle: report.title.trim() || undefined })
+            : filledBytes;
+        },
+      });
+      controller.signal.throwIfAborted();
+      saveAs(zip, `AccomplishAI-Weekly-Reports-${format.toUpperCase()}.zip`);
+      setArchiveOpen(false);
+      toast.success(`Downloaded ${total} ${format === "pdf" ? "PDF" : "Word"} report${total === 1 ? "" : "s"} in one ZIP.`);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : `Failed to export .zip (${DOCX_MIME}).`);
+      if (!controller.signal.aborted) toast.error(err instanceof Error ? err.message : "Could not prepare the ZIP.");
     } finally {
-      setExportingAll(false);
+      archiveController.current = null;
+      setArchiveProgress(null);
     }
   }
 
@@ -556,16 +585,26 @@ export function HistoryClient({
             <h2 id="report-hours" className="text-base font-semibold">Internship hours</h2>
             <Link href="/profile" className="report-text-link">Edit target</Link>
           </div>
-          <p className="reports-hours-count">
-            <strong>{ojtStats.completed}</strong>
-            <span> / {targetOjtHours} hours</span>
-          </p>
-          <Progress aria-label="Hours toward your internship target" value={ojtStats.pct} className="h-1.5 rounded-none bg-brand-line" />
-          <p className="text-sm text-secondary-ink">
-            {ojtStats.remaining === 0
-              ? "Target reached"
-              : `${ojtStats.remaining} hours left · About ${ojtStats.estWeeksLeft} more week${ojtStats.estWeeksLeft === 1 ? "" : "s"}`}
-          </p>
+          <div className="reports-hours-layout">
+            <div
+              className="reports-hours-ring"
+              style={{ "--hours-progress": `${ojtStats.pct}%` } as CSSProperties}
+              role="progressbar"
+              aria-label="Hours toward your internship target"
+              aria-valuenow={ojtStats.pct}
+              aria-valuetext={`${ojtStats.completed} of ${targetOjtHours} hours`}
+            >
+              <span>{ojtStats.pct}%</span>
+            </div>
+            <div className="space-y-1">
+              <p className="reports-hours-count"><strong>{ojtStats.completed}</strong><span> / {targetOjtHours} hours</span></p>
+              <p className="text-sm text-secondary-ink">
+                {ojtStats.remaining === 0
+                  ? "Target reached"
+                  : `${ojtStats.remaining} hours left · About ${ojtStats.estWeeksLeft} more week${ojtStats.estWeeksLeft === 1 ? "" : "s"}`}
+              </p>
+            </div>
+          </div>
         </section>
       </div>
 
@@ -601,7 +640,7 @@ export function HistoryClient({
                   value={startDate ?? ""}
                   disabled={isBusy}
                   onChange={(e) => void saveAnchorDate(e.target.value)}
-                  className="bg-canvas focus:bg-white"
+                  className="field-compact"
                 />
                 {savingAnchor && <RequestProgress label="Saving calendar…" slowLabel="Waiting for your calendar to sync." />}
                 <p className="text-xs text-secondary-ink leading-relaxed">
@@ -655,16 +694,16 @@ export function HistoryClient({
             )}
           </div>
           {exportTemplate && reports.length > 0 && (
-            <Button type="button" variant="ghost" disabled={isBusy} onClick={() => void handleExportAllZip()}>
-              {exportingAll ? <Loader2 className="size-4 animate-spin" /> : <AppIcon name="archive" className="size-4" />}
-              {exportingAll ? "Preparing ZIP…" : "Export all as ZIP"}
+            <Button type="button" variant="outline" aria-haspopup="dialog" disabled={isBusy} onClick={() => setArchiveOpen(true)}>
+              <AppIcon name="archive" className="size-4" />
+              Download ZIP
             </Button>
           )}
         </header>
 
         {reports.length > 0 && (
           <div className="reports-tools">
-            <div className="relative min-w-0">
+            <div className="reports-search relative min-w-0">
               <AppIcon name="search" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-secondary-ink" />
               <Input
                 type="search"
@@ -868,7 +907,7 @@ export function HistoryClient({
                                       {downloadingId === report.id ? (
                                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
                                       ) : (
-                                        <AppIcon name="download" className="size-4" />
+                                      <AppIcon name="word" className="size-4" />
                                       )}
                                       <span>{downloadingId === report.id ? "Saving…" : "Word"}</span>
                                     </Button>
@@ -947,6 +986,48 @@ export function HistoryClient({
           </div>
         )}
       </section>
+
+      <Dialog open={archiveOpen} onOpenChange={(open) => { if (!archiveProgress) setArchiveOpen(open); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Download all reports</DialogTitle>
+            <DialogDescription>
+              Includes every saved report, regardless of filters.
+            </DialogDescription>
+          </DialogHeader>
+          {archiveProgress ? (
+            <div className="space-y-3 px-5 pb-4" role="status">
+              <p className="text-sm text-secondary-ink">
+                {archiveProgress.total === 0
+                  ? "Loading reports and template…"
+                  : archiveProgress.completed === archiveProgress.total
+                    ? "Preparing ZIP…"
+                    : `Preparing ${archiveProgress.format === "pdf" ? "PDFs" : "Word files"} · ${archiveProgress.completed} of ${archiveProgress.total}`}
+              </p>
+              {archiveProgress.total > 0 && <Progress aria-label="Reports prepared" value={archiveProgress.completed} max={archiveProgress.total} />}
+            </div>
+          ) : (
+            <div className="divide-y divide-line px-5">
+              <button type="button" className="archive-choice" onClick={() => void handleExportAllZip("docx")}>
+                <AppIcon name="word" className="size-6" />
+                <span><strong>All Word files</strong><small>Editable .docx reports</small></span>
+                <AppIcon name="download" className="size-4" />
+              </button>
+              <button type="button" className="archive-choice" onClick={() => void handleExportAllZip("pdf")}>
+                <AppIcon name="pdf" className="size-6" />
+                <span><strong>All PDFs</strong><small>Print-ready .pdf reports</small></span>
+                <AppIcon name="download" className="size-4" />
+              </button>
+            </div>
+          )}
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={() => {
+              if (archiveController.current) archiveController.current.abort();
+              else setArchiveOpen(false);
+            }}>{archiveProgress ? "Cancel export" : "Close"}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Quick Document Preview Modal directly from My Reports */}
       {exportTemplate && previewReport && (

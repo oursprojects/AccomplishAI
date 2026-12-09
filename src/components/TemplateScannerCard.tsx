@@ -209,7 +209,7 @@ export function TemplateScannerCard({ initialReview, onConfirmed }: TemplateScan
       />
 
       {!review && (
-        <div className="workspace-surface flex items-start gap-3 p-5">
+        <div className="workspace-section flex items-start gap-3">
           <AppIcon name="template" className="mt-0.5 text-brand" />
           <div>
             <h2 className="text-base font-semibold">Start with the official weekly report</h2>
@@ -229,8 +229,8 @@ export function TemplateScannerCard({ initialReview, onConfirmed }: TemplateScan
       {review && (
         <div className="space-y-6">
           {/* Editable Static Texts across the entire DOCX */}
-          <section className="rounded-2xl border border-line bg-white shadow-[0_1px_2px_rgba(31,27,22,0.04)] overflow-hidden">
-            <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 bg-inset border-b border-line">
+          <section className="workspace-section">
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-line">
               <button
                 type="button"
                 onClick={() => setTextsExpanded((v) => !v)}
@@ -240,7 +240,7 @@ export function TemplateScannerCard({ initialReview, onConfirmed }: TemplateScan
               >
                 <AppIcon name="edit" className="size-4.5" />
                 <div>
-                  <h2 className="text-sm font-semibold text-foreground">Printed labels and text</h2>
+                  <span className="block font-heading text-lg font-semibold text-foreground">Printed labels and text</span>
                   <p className="text-xs text-secondary-ink">
                     Update headers, school banner, column labels, signatory names, or footer text
                   </p>
@@ -256,7 +256,7 @@ export function TemplateScannerCard({ initialReview, onConfirmed }: TemplateScan
                 type="button"
                 onClick={() => setCustomTexts({ ...DEFAULT_TEMPLATE_TEXTS })}
                 disabled={isBusy}
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-control bg-white px-2.5 text-xs font-medium text-foreground hover:bg-inset cursor-pointer disabled:opacity-50"
+                className="report-link-button disabled:opacity-50"
               >
                 <AppIcon name="refresh" className="size-4" />
                 <span>Restore default text</span>
@@ -264,11 +264,11 @@ export function TemplateScannerCard({ initialReview, onConfirmed }: TemplateScan
             </div>
 
             {textsExpanded && (
-              <div id="personal-template-texts" className="p-4 space-y-5">
+              <div id="personal-template-texts" className="space-y-6 pt-4">
                 {TEXT_GROUPS.map((group) => (
-                  <div key={group.title} className="space-y-2.5">
+                  <div key={group.title} className="workspace-record space-y-3">
                     <div>
-                      <h4 className="text-xs font-medium text-foreground">{group.title}</h4>
+                      <h3 className="text-sm font-semibold text-foreground">{group.title}</h3>
                       <p className="text-xs text-secondary-ink">{group.description}</p>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
@@ -304,10 +304,10 @@ export function TemplateScannerCard({ initialReview, onConfirmed }: TemplateScan
           </section>
 
           {/* Dynamic Field Mappings Card */}
-          <section className="rounded-2xl border border-line bg-white p-5 sm:p-6 shadow-[0_1px_2px_rgba(31,27,22,0.04)] space-y-4">
+          <section className="workspace-section space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="text-sm font-medium text-foreground">
+                <h2 className="workspace-section-heading">
                   Detected Dynamic Fields ({rows.filter((r) => r.key).length} mapped)
                 </h2>
                 <p className="text-xs text-secondary-ink">
@@ -325,11 +325,11 @@ export function TemplateScannerCard({ initialReview, onConfirmed }: TemplateScan
               </span>
             </div>
 
-            <div className="divide-y divide-line rounded-xl border border-line overflow-hidden">
+            <div className="divide-y divide-line border-y border-line">
               {rows.map((row, idx) => (
                 <div
                   key={row.candidateId}
-                  className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 p-3 bg-white hover:bg-canvas/70 transition-colors"
+                  className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 py-3"
                 >
                   <div className="sm:col-span-4 min-w-0">
                     <p className="text-xs font-medium text-foreground truncate">{row.context || row.candidateId}</p>
@@ -388,7 +388,7 @@ export function TemplateScannerCard({ initialReview, onConfirmed }: TemplateScan
                 type="button"
                 onClick={handleConfirm}
                 disabled={confirmDisabled}
-                className="w-full sm:w-auto rounded-lg bg-foreground px-5 py-2.5 text-sm font-medium text-canvas hover:bg-ink-hover disabled:pointer-events-none disabled:opacity-50 transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer"
+                className="ui-button rounded-ui bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-strong disabled:opacity-50 cursor-pointer"
               >
                 {saving
                   ? "Saving…"

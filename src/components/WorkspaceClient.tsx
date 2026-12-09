@@ -156,8 +156,8 @@ export function WorkspaceClient({
     return () => window.removeEventListener("accomplish:report-updated", onGlobalReportUpdated);
   }, [initialReport.id, title, data]);
 
-  const [tab, setTab] = useState<WorkspaceTab>("preview");
-  const [desktopLeftMode, setDesktopLeftMode] = useState<"chat" | "edit">("chat");
+  const [tab, setTab] = useState<WorkspaceTab>("edit");
+  const [desktopLeftMode, setDesktopLeftMode] = useState<"chat" | "edit">("edit");
 
   const online = useOnline();
   const [saving, setSaving] = useState(false);
@@ -448,13 +448,6 @@ export function WorkspaceClient({
   if (!review) {
     return (
       <div className="mx-auto max-w-3xl space-y-4">
-        <div className="rounded-2xl border border-brand/25 bg-brand-soft p-4 text-sm text-foreground">
-          <p className="font-medium">Template Setup</p>
-          <p className="mt-1 text-xs sm:text-sm text-secondary-ink">
-            Click <strong className="font-medium text-foreground">Auto-Scan 2026 Template</strong> to initialize your personal{" "}
-            <code className="font-mono text-xs">2026-Weekly-Accomplishment-Report.docx</code>
-          </p>
-        </div>
         <TemplateScannerCard initialReview={null} onConfirmed={(confirmed) => setReview(confirmed)} />
       </div>
     );
@@ -468,11 +461,13 @@ export function WorkspaceClient({
   return (
     <div className="space-y-4 pb-8">
       {/* Top report bar showing exact report being edited + Undo / Cancel / Save */}
-      <div className="workspace-surface flex flex-col gap-3 p-3.5 lg:flex-row lg:items-center lg:justify-between lg:p-4">
+      <header className="report-workspace-toolbar flex flex-col gap-3 pb-3 lg:flex-row lg:items-center lg:justify-between">
+        <h1 className="sr-only">Weekly report editor</h1>
         <div className="flex items-center gap-2 min-w-0 flex-1">
           <Link
             href="/"
-            className="inline-flex h-8 items-center gap-1 rounded-lg border border-control bg-canvas px-2.5 text-xs font-medium text-secondary-ink hover:bg-inset focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/45 transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] shrink-0"
+            aria-label="Back to My Reports"
+            className="inline-flex min-h-11 items-center gap-1.5 px-1 text-sm font-medium text-brand-strong hover:underline shrink-0"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">Reports</span>
@@ -487,7 +482,7 @@ export function WorkspaceClient({
               onChange={(e) => handleTitleChange(e.target.value)}
               placeholder={fallbackTitle}
               aria-label="Report title"
-              className="w-full max-w-md bg-transparent text-base sm:text-sm font-medium text-foreground placeholder:text-muted-ink border-b border-transparent focus:border-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/25 rounded-xs py-0.5 transition-colors duration-150"
+              className="report-workspace-title w-full max-w-sm border-b border-transparent bg-transparent py-1 text-lg text-foreground placeholder:text-muted-ink focus:border-brand"
             />
           </div>
 
@@ -496,7 +491,7 @@ export function WorkspaceClient({
               className={`size-1.5 rounded-full ${hasChanges ? "bg-amber-600" : "bg-emerald-600"}`}
               aria-hidden="true"
             />
-            <span className="hidden sm:inline">{saving ? "Syncing…" : hasChanges ? draftStored ? "Local draft" : "Unsaved edits" : "Synced"}</span>
+            <span aria-live="polite">{saving ? "Syncing…" : hasChanges ? draftStored ? "Local draft" : "Unsaved" : "Synced"}</span>
           </span>
         </div>
 
@@ -529,7 +524,7 @@ export function WorkspaceClient({
             <span>{saving ? "Saving..." : !hasChanges ? "Saved" : "Save"}</span>
           </Button>
         </div>
-      </div>
+      </header>
 
       {sessionExpired && (
         <Alert variant="warning" role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl p-4">
@@ -592,18 +587,18 @@ export function WorkspaceClient({
         onValueChange={(value) => setTab(value as WorkspaceTab)}
         className="xl:hidden sticky top-16 lg:top-14 z-20"
       >
-        <TabsList className="grid w-full grid-cols-3 gap-1 rounded-panel bg-surface p-1 h-auto">
-          <TabsTrigger value="preview" className="min-h-[40px] rounded-lg py-2 font-medium">
-            <AppIcon name="eye" className="size-3.5" />
-            <span>Document</span>
-          </TabsTrigger>
-          <TabsTrigger value="chat" className="min-h-[40px] rounded-lg py-2 font-medium">
-            <AppIcon name="chat" className="size-3.5" />
-            <span>AI Chat</span>
-          </TabsTrigger>
-          <TabsTrigger value="edit" className="min-h-[40px] rounded-lg py-2 font-medium">
+        <TabsList aria-label="Report workspace" className="w-full">
+          <TabsTrigger value="edit">
             <AppIcon name="edit" className="size-3.5" />
-            <span>Edit Fields</span>
+            <span>Edit</span>
+          </TabsTrigger>
+          <TabsTrigger value="preview">
+            <AppIcon name="eye" className="size-3.5" />
+            <span>Preview</span>
+          </TabsTrigger>
+          <TabsTrigger value="chat">
+            <AppIcon name="chat" className="size-3.5" />
+            <span>Assistant</span>
           </TabsTrigger>
         </TabsList>
       </Tabs>
@@ -630,14 +625,14 @@ export function WorkspaceClient({
             onValueChange={(value) => setDesktopLeftMode(value as "chat" | "edit")}
             className="hidden xl:block"
           >
-            <TabsList className="grid w-full grid-cols-2 rounded-xl bg-white p-1 h-auto">
-              <TabsTrigger value="chat" className="gap-2 rounded-lg py-2 font-medium">
-                <AppIcon name="chat" className="size-3.5" />
-                <span>AI Assistant</span>
-              </TabsTrigger>
-              <TabsTrigger value="edit" className="gap-2 rounded-lg py-2 font-medium">
+            <TabsList aria-label="Report workspace" className="w-full">
+              <TabsTrigger value="edit">
                 <AppIcon name="edit" className="size-3.5" />
-                <span>Manual Edit</span>
+                <span>Edit report</span>
+              </TabsTrigger>
+              <TabsTrigger value="chat">
+                <AppIcon name="chat" className="size-3.5" />
+                <span>Assistant</span>
               </TabsTrigger>
             </TabsList>
           </Tabs>

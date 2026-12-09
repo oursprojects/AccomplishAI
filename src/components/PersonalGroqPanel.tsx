@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { parseJsonResponse } from "@/lib/client-json";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { AppIcon } from "@/components/icons/AppIcon";
 import { Input } from "@/components/ui/input";
 
 type Usage = { available: boolean; keySuffix: string | null; today: number; total: number };
@@ -78,14 +78,14 @@ export function PersonalGroqPanel() {
   }
 
   return (
-    <Card className="min-w-0">
-      <CardHeader>
-        <CardTitle>Personal Groq</CardTitle>
-        <CardDescription>
+    <section className="workspace-section space-y-3">
+      <header>
+        <h2 className="workspace-section-heading"><AppIcon name="key" /> Personal Groq</h2>
+        <p className="mt-1 text-sm text-secondary-ink">
           Use your own Groq API key for chat and report drafts. Your Groq organization’s limits apply.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
+        </p>
+      </header>
+      <div className="space-y-4">
         {loading && <p role="status" className="text-sm text-secondary-ink">Loading your Groq usage…</p>}
         {error && <p role="alert" className="text-sm text-danger">{error}</p>}
         {notice && <p role="status" className="text-sm text-positive">{notice}</p>}
@@ -101,12 +101,12 @@ export function PersonalGroqPanel() {
             {(usage.keySuffix || usage.total > 0) && (
               <div className="space-y-2">
                 <p className="text-sm text-secondary-ink">Completed prompts in AccomplishAI</p>
-                <dl className="grid grid-cols-2 gap-2">
-                  <div className="rounded-ui border border-line bg-inset p-3">
+                <dl className="flex flex-wrap gap-x-8 gap-y-2">
+                  <div className="workspace-record">
                     <dt className="text-xs text-secondary-ink">Today (Manila)</dt>
                     <dd className="text-xl font-semibold tabular-nums">{usage.today}</dd>
                   </div>
-                  <div className="rounded-ui border border-line bg-inset p-3">
+                  <div className="workspace-record">
                     <dt className="text-xs text-secondary-ink">All time</dt>
                     <dd className="text-xl font-semibold tabular-nums">{usage.total}</dd>
                   </div>
@@ -143,6 +143,7 @@ export function PersonalGroqPanel() {
                   value={keyInput}
                   onChange={(event) => setKeyInput(event.target.value)}
                   placeholder="gsk_…"
+                  className="field-name"
                 />
                 <div className="flex flex-wrap gap-2">
                   <Button type="submit" disabled={!keyInput.trim() || busy !== null}>
@@ -163,7 +164,7 @@ export function PersonalGroqPanel() {
             </a>
           </>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </section>
   );
 }

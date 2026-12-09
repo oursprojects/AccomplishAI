@@ -3,17 +3,17 @@
 import type { CalendarDay } from "@/lib/internship-calendar";
 import { useState } from "react";
 import {
-  CalendarDays,
   Check,
   RotateCcw,
   Save,
   X,
 } from "lucide-react";
 import { AppIcon } from "@/components/icons/AppIcon";
-import { normalizeDateToLongFormat, parseHoursNumber } from "@/lib/internship-calendar";
+import {
+  addDays, getReportWeekMondayIso, normalizeDateToLongFormat, parseHoursNumber, parseIsoDate, toIsoDate,
+} from "@/lib/internship-calendar";
 import { DAYS, type ReportData, type ReportKey } from "@/lib/report-schema";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -28,11 +28,12 @@ import { InternshipCalendar } from "./InternshipCalendar";
 
 const DAY_LABELS: Record<(typeof DAYS)[number], { short: string; full: string }> = {
   mon: { short: "M", full: "Monday" },
-  tue: { short: "T", full: "Tuesday" },
+  tue: { short: "Tu", full: "Tuesday" },
   wed: { short: "W", full: "Wednesday" },
-  thu: { short: "T", full: "Thursday" },
+  thu: { short: "Th", full: "Thursday" },
   fri: { short: "F", full: "Friday" },
 };
+const workdayDateFormat = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
 
 function formatLongDate(d: Date): string {
   return d.toLocaleDateString("en-US", {
@@ -149,14 +150,18 @@ export function ReportEditor({
   }
 
   const workedDaysCount = DAYS.filter((d) => data[`${d}_accomplishments`].trim().length > 0).length;
-  const completedSections = [
-    Boolean(data.intern_name_last_first.trim() && data.intern_name_first_last.trim()),
-    Boolean(data.office.trim()),
-    Boolean(data.date_from.trim() && data.date_to.trim()),
-    workedDaysCount > 0,
-    Boolean(data.hours_this_week.trim()),
-    Boolean(data.total_hours_worked.trim()),
-  ].filter(Boolean).length;
+  const mondayIso = getReportWeekMondayIso(data.date_from, data.date_to);
+  const monday = mondayIso ? parseIsoDate(mondayIso) : null;
+  const weekOff = mondayIso ? holidayMondays.includes(mondayIso) : false;
+  const reviewItems = [
+    { label: "Intern name", field: "editor-intern-name", done: Boolean(data.intern_name_last_first.trim()) },
+    { label: "Office", field: "editor-office", done: Boolean(data.office.trim()) },
+    { label: "Reporting dates", field: "editor-period-start", done: Boolean(data.date_from.trim() && data.date_to.trim()) },
+    { label: "Accomplishments", field: "editor-mon-notes", done: workedDaysCount > 0 },
+    { label: "Weekly and total hours", field: "editor-week-hours", done: Boolean(data.hours_this_week.trim() && data.total_hours_worked.trim()) },
+    { label: "Prepared by", field: "editor-prepared-by", done: Boolean(data.intern_name_first_last.trim()) },
+  ];
+  const completedSections = reviewItems.filter((item) => item.done).length;
 
   const canFillVerifier = Boolean(
     defaultVerifier.trim() || DAYS.some((d) => data[`${d}_verified_by`].trim().length > 0),
@@ -165,20 +170,17 @@ export function ReportEditor({
   return (
     <div className="space-y-4">
       {/* Header metadata */}
-      <Card className="p-4 space-y-3">
+      <section className="workspace-section space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-sm font-medium text-foreground flex items-center gap-1.5">
-              <AppIcon name="edit" className="size-4" />
-              <span>Header &amp; Period</span>
-            </h3>
+            <h2 className="workspace-section-heading"><AppIcon name="document" /> Report details</h2>
             <span className="font-mono text-xs text-muted-ink tabular-nums">
               · {completedSections}/6 sections · {workedDaysCount}d
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
-            <Button type="button" size="sm" variant="accent" onClick={() => setCalendarOpen(true)}>
-              <CalendarDays className="size-3.5" />
+            <Button type="button" size="sm" variant="outline" onClick={() => setCalendarOpen(true)}>
+              <AppIcon name="calendar" className="size-4" />
               <span>Calendar</span>
             </Button>
             <Button type="button" size="sm" variant="secondary" onClick={() => applyWeek(0)}>
@@ -191,22 +193,25 @@ export function ReportEditor({
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-secondary-ink mb-1">Report name</label>
+          <label htmlFor="editor-report-name" className="block text-sm font-medium text-secondary-ink mb-1">Report name</label>
           <Input
+            id="editor-report-name"
             type="text"
             maxLength={120}
             value={title}
             onChange={(e) => onTitleChange(e.target.value)}
-            placeholder="e.g. Week 1 — DNX Landing Page (or leave blank to use dates)"
+            placeholder="Week 1"
+            className="field-name"
           />
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block text-xs font-medium text-secondary-ink mb-1">
+            <label htmlFor="editor-intern-name" className="block text-sm font-medium text-secondary-ink mb-1">
               Student intern (LASTNAME, FIRSTNAME MI.)
             </label>
             <Input
+              id="editor-intern-name"
               type="text"
               value={data.intern_name_last_first}
               onChange={(e) => setField("intern_name_last_first", e.target.value)}
@@ -214,17 +219,20 @@ export function ReportEditor({
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-secondary-ink mb-1">Office</label>
+            <label htmlFor="editor-office" className="block text-sm font-medium text-secondary-ink mb-1">Office</label>
             <Input
+              id="editor-office"
               type="text"
               value={data.office}
               onChange={(e) => setField("office", e.target.value)}
               placeholder="DNX"
+              className="field-compact"
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-secondary-ink mb-1">Period from</label>
+            <label htmlFor="editor-period-start" className="block text-sm font-medium text-secondary-ink mb-1">Period from</label>
             <Input
+              id="editor-period-start"
               type="text"
               value={data.date_from}
               onChange={(e) => setField("date_from", e.target.value)}
@@ -233,11 +241,13 @@ export function ReportEditor({
                 if (norm !== data.date_from) setField("date_from", norm);
               }}
               placeholder="November 9, 2026"
+              className="field-compact"
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-secondary-ink mb-1">Period to</label>
+            <label htmlFor="editor-period-end" className="block text-sm font-medium text-secondary-ink mb-1">Period to</label>
             <Input
+              id="editor-period-end"
               type="text"
               value={data.date_to}
               onChange={(e) => setField("date_to", e.target.value)}
@@ -246,16 +256,17 @@ export function ReportEditor({
                 if (norm !== data.date_to) setField("date_to", norm);
               }}
               placeholder="November 13, 2026"
+              className="field-compact"
             />
           </div>
         </div>
-      </Card>
+      </section>
 
       {/* Daily M-F accomplishments */}
-      <Card className="p-4 space-y-3">
+      <section className="workspace-section space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="text-sm font-medium text-foreground">Daily Accomplishments (M – F)</h3>
+            <h2 className="workspace-section-heading"><AppIcon name="calendar" /> Daily accomplishments</h2>
             <p className="text-xs text-secondary-ink mt-0.5">
               One accomplished task per line — each line renders as a Word bullet
             </p>
@@ -268,45 +279,57 @@ export function ReportEditor({
           )}
         </div>
 
-        <div className="space-y-3">
-          {DAYS.map((day) => {
+        <div className="day-ledger">
+          {DAYS.map((day, index) => {
             const accKey = `${day}_accomplishments` as ReportKey;
             const verKey = `${day}_verified_by` as ReportKey;
+            const date = monday ? addDays(monday, index) : null;
+            const entry = date ? calendarDays.find((day) => day.date === toIsoDate(date)) : undefined;
+            const status = entry?.kind ?? (weekOff ? "holiday" : null);
+            const dayName = DAY_LABELS[day].full;
+            const hasTasks = Boolean(data[accKey].trim());
             return (
-              <div key={day} className="rounded-xl border border-line bg-canvas p-3 space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-foreground text-xs font-medium text-canvas">
-                      {DAY_LABELS[day].short}
-                    </span>
-                    <span className="text-xs font-medium text-foreground">{DAY_LABELS[day].full}</span>
-                  </div>
-                  <Input
-                    type="text"
-                    value={data[verKey]}
-                    onChange={(e) => setField(verKey, e.target.value)}
-                    placeholder="Verified by (optional)"
-                    className="h-8 w-40 sm:w-48 bg-white text-xs"
-                  />
+              <article key={day} className="day-ledger-entry space-y-2">
+                <span className="day-ledger-marker" data-complete={hasTasks} aria-hidden="true">
+                  {hasTasks ? <AppIcon name="check" className="size-4" /> : DAY_LABELS[day].short}
+                </span>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <label htmlFor={`editor-${day}-notes`} className="text-sm font-semibold">{dayName}</label>
+                  {date && <time dateTime={toIsoDate(date)} className="text-xs text-secondary-ink">{workdayDateFormat.format(date)}</time>}
+                  {status && <span className={status === "holiday" ? "text-xs font-semibold text-warning" : "text-xs font-semibold text-brand-strong"}>
+                    {status === "holiday" ? "Holiday" : "Event"}{entry?.label && ` · ${entry.label}`}
+                  </span>}
                 </div>
                 <Textarea
+                  id={`editor-${day}-notes`}
                   rows={2}
                   value={data[accKey]}
                   onChange={(e) => setField(accKey, e.target.value)}
-                  placeholder={`Tasks accomplished on ${DAY_LABELS[day].full}...`}
-                  className="bg-white resize-y"
+                  placeholder="Add one task per line"
+                  className="resize-y"
                 />
-              </div>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <label htmlFor={`editor-${day}-verifier`} className="text-xs font-medium text-secondary-ink">Verified by</label>
+                  <Input
+                    id={`editor-${day}-verifier`}
+                    type="text"
+                    value={data[verKey]}
+                    onChange={(e) => setField(verKey, e.target.value)}
+                    placeholder="Optional"
+                    className="field-compact"
+                  />
+                </div>
+              </article>
             );
           })}
         </div>
-      </Card>
+      </section>
 
       {/* Hours & reflections */}
-      <Card className="p-4 space-y-3">
+      <section className="workspace-section space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="text-sm font-medium text-foreground">Hours, Reflections &amp; Signature</h3>
+            <h2 className="workspace-section-heading"><AppIcon name="clock" /> Hours, reflections &amp; signature</h2>
             {previousTotalHours && (
               <p className="text-xs text-secondary-ink">
                 Previous cumulative total: <strong className="font-medium text-foreground">{previousTotalHours} hrs</strong> (automatically added to this week)
@@ -335,23 +358,25 @@ export function ReportEditor({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block text-xs font-medium text-secondary-ink mb-1">Hours worked this week</label>
+            <label htmlFor="editor-week-hours" className="block text-sm font-medium text-secondary-ink mb-1">Hours this week</label>
             <Input
+              id="editor-week-hours"
               type="text"
               value={data.hours_this_week}
               onChange={(e) => setField("hours_this_week", e.target.value)}
               placeholder="40"
+              className="field-number"
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-secondary-ink mb-1">
-              Total hours worked (prev + this week)
-            </label>
+            <label htmlFor="editor-total-hours" className="block text-sm font-medium text-secondary-ink mb-1">Total hours</label>
             <Input
+              id="editor-total-hours"
               type="text"
               value={data.total_hours_worked}
               onChange={(e) => setField("total_hours_worked", e.target.value)}
               placeholder={previousTotalHours ? `${previousTotalHours} + week` : "40"}
+              className="field-number"
             />
           </div>
         </div>
@@ -390,19 +415,35 @@ export function ReportEditor({
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-secondary-ink mb-1">
+          <label htmlFor="editor-prepared-by" className="block text-sm font-medium text-secondary-ink mb-1">
             Prepared by (FIRSTNAME MI. LASTNAME)
           </label>
           <Input
+            id="editor-prepared-by"
             type="text"
             value={data.intern_name_first_last}
             onChange={(e) => setField("intern_name_first_last", e.target.value)}
             placeholder="JUAN A. DELA CRUZ"
+            className="field-name"
           />
           <p className="mt-1 text-xs text-muted-ink">
             Noted by (NIÑO R. GUILLERMO) and the wet-ink Date line remain untouched on the official form
           </p>
         </div>
+
+        <details className="workspace-section">
+          <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold text-brand-strong">
+            Report checklist <span className="ml-1 text-xs text-secondary-ink">{completedSections}/{reviewItems.length} complete</span>
+          </summary>
+          <ul className="divide-y divide-line">
+            {reviewItems.map(({ label, field, done }) => (
+              <li key={field} className="flex min-w-0 flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                <a className="report-text-link py-1" href={`#${field}`}>{label}</a>
+                <span className={done ? "text-positive" : "text-warning"}>{done ? "Complete" : "Missing"}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
 
         <div className="pt-2 flex flex-wrap items-center justify-end gap-2">
           {hasChanges && (
@@ -416,7 +457,7 @@ export function ReportEditor({
             <span>{saving ? "Saving..." : !hasChanges ? "Saved" : "Save"}</span>
           </Button>
         </div>
-      </Card>
+      </section>
 
       {/* Week / Custom Range Calendar Picker Modal */}
       <Dialog open={calendarOpen} onOpenChange={setCalendarOpen}>

@@ -10,7 +10,6 @@ import { AppIcon } from "@/components/icons/AppIcon";
 import { RequestProgress, useOnline } from "@/components/ConnectionStatus";
 import { Button } from "@/components/ui/button";
 import { PageHeading } from "@/components/ui/page-heading";
-import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toast";
 import { InternshipCalendar } from "./InternshipCalendar";
@@ -110,10 +109,10 @@ export function ProfileForm({ initial }: { initial: EditableProfile }) {
         </div>
       )}
 
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-        <Card className="xl:col-span-5 p-5 sm:p-6 space-y-4">
-          <div className="border-b border-line pb-3">
-            <h2 className="text-sm font-medium text-foreground">Intern Identity &amp; Signatories</h2>
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-7 items-start">
+        <section className="workspace-section xl:col-span-5 space-y-4">
+          <div>
+            <h2 className="workspace-section-heading"><AppIcon name="profile" /> Identity &amp; signatories</h2>
             <p className="text-xs text-secondary-ink">Prefills report headers and verified-by fields on new weeks</p>
           </div>
 
@@ -127,12 +126,12 @@ export function ProfileForm({ initial }: { initial: EditableProfile }) {
               value={form.name_last_first}
               onChange={(e) => setForm({ ...form, name_last_first: e.target.value.toUpperCase() })}
               placeholder="DELA CRUZ, JUAN A."
-              className="uppercase"
+              className="field-name uppercase"
             />
           </div>
 
           <div>
-            <div className="flex items-center justify-between gap-2 mb-1">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mb-1">
               <label htmlFor="profile-name-first-last" className="block text-xs font-medium text-secondary-ink">
                 Signature name (<span className="font-mono text-muted-ink">FIRSTNAME MI. LASTNAME</span>)
               </label>
@@ -140,7 +139,7 @@ export function ProfileForm({ initial }: { initial: EditableProfile }) {
                 <Button
                   type="button"
                   size="sm"
-                  variant="secondary"
+                  variant="ghost"
                   onClick={() => {
                     const formatted = deriveSignatureName(form.name_last_first).toUpperCase();
                     if (formatted) setForm({ ...form, name_first_last: formatted });
@@ -158,7 +157,7 @@ export function ProfileForm({ initial }: { initial: EditableProfile }) {
               value={form.name_first_last}
               onChange={(e) => setForm({ ...form, name_first_last: e.target.value.toUpperCase() })}
               placeholder="JUAN A. DELA CRUZ"
-              className="uppercase"
+              className="field-name uppercase"
             />
           </div>
 
@@ -173,6 +172,7 @@ export function ProfileForm({ initial }: { initial: EditableProfile }) {
                 value={form.office}
                 onChange={(e) => setForm({ ...form, office: e.target.value })}
                 placeholder="DNX"
+                className="field-compact"
               />
             </div>
 
@@ -188,7 +188,7 @@ export function ProfileForm({ initial }: { initial: EditableProfile }) {
                 max="24"
                 value={form.default_daily_hours}
                 onChange={(e) => setForm({ ...form, default_daily_hours: Number(e.target.value) })}
-                className="tabular-nums"
+                className="field-number"
               />
             </div>
           </div>
@@ -203,12 +203,12 @@ export function ProfileForm({ initial }: { initial: EditableProfile }) {
               value={form.default_verifier}
               onChange={(e) => setForm({ ...form, default_verifier: e.target.value.toUpperCase() })}
               placeholder="Optional — leave blank for wet-ink initials"
-              className="uppercase"
+              className="field-name uppercase"
             />
           </div>
 
           <div>
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+            <div className="space-y-2 mb-2">
               <label htmlFor="profile-target-ojt-hours" className="block text-xs font-medium text-secondary-ink">
                 Required OJT hours target
               </label>
@@ -219,10 +219,11 @@ export function ProfileForm({ initial }: { initial: EditableProfile }) {
                     type="button"
                     disabled={saving}
                     onClick={() => setForm({ ...form, target_ojt_hours: hrs })}
-                    className={`rounded-md border px-2 py-0.5 font-mono text-xs font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 transition-colors disabled:pointer-events-none disabled:opacity-50 tabular-nums ${
+                    aria-pressed={form.target_ojt_hours === hrs}
+                    className={`min-h-9 border-b-2 px-2.5 text-sm font-medium cursor-pointer transition-colors disabled:pointer-events-none disabled:opacity-50 tabular-nums ${
                       form.target_ojt_hours === hrs
-                        ? "border-brand bg-brand-soft text-brand-strong"
-                        : "border-control bg-white text-secondary-ink hover:bg-inset"
+                        ? "border-brand text-brand-strong"
+                        : "border-transparent text-secondary-ink hover:text-brand-strong"
                     }`}
                   >
                     {hrs}h
@@ -237,31 +238,30 @@ export function ProfileForm({ initial }: { initial: EditableProfile }) {
               max={5000}
               value={form.target_ojt_hours}
               onChange={(e) => setForm({ ...form, target_ojt_hours: Number(e.target.value) || 486 })}
-              className="tabular-nums"
+              className="field-number"
             />
           </div>
-        </Card>
+        </section>
 
         {/* Internship Start Date Calendar */}
-        <Card className="xl:col-span-7 p-5 sm:p-6 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
+        <section className="workspace-section xl:col-span-7 space-y-4">
+          <div className="flex flex-wrap items-end gap-x-5 gap-y-3">
             <div>
-              <label htmlFor="profile-start-date" className="text-sm font-medium text-foreground flex items-center gap-2">
-                <AppIcon name="calendar" className="size-4.5" />
-                <span>Internship Start Date (Week 1) &amp; Holidays</span>
-              </label>
-              <p className="text-xs text-secondary-ink">
-                Set Week 1 Monday and click any week bar to toggle holiday breaks
-              </p>
+              <h2 className="workspace-section-heading"><AppIcon name="calendar" /> Internship schedule</h2>
+              <p className="text-xs text-secondary-ink">Set the first Monday, then open Holidays &amp; events to edit individual dates.</p>
             </div>
-            <div className="flex items-center gap-2">
+          </div>
+          <div className="flex flex-wrap items-end gap-2">
+            <div>
+              <label htmlFor="profile-start-date" className="mb-1 block text-sm font-medium text-secondary-ink">Week 1 start</label>
               <Input
                 id="profile-start-date"
                 type="date"
                 value={form.internship_start_date ?? ""}
                 onChange={(e) => setForm({ ...form, internship_start_date: e.target.value || null })}
-                className="h-9 sm:h-8 w-40 bg-canvas focus:bg-white text-sm sm:text-xs"
+                className="field-compact"
               />
+            </div>
               {form.internship_start_date && (
                 <Button
                   type="button"
@@ -273,10 +273,9 @@ export function ProfileForm({ initial }: { initial: EditableProfile }) {
                   Clear
                 </Button>
               )}
-            </div>
           </div>
 
-          <div className="rounded-xl border border-line bg-canvas p-3.5 sm:p-4">
+          <div className="border-t border-line pt-3.5">
             <InternshipCalendar
               mode="anchor"
               startDateIso={form.internship_start_date}
@@ -300,12 +299,12 @@ export function ProfileForm({ initial }: { initial: EditableProfile }) {
           </div>
 
           <div className="pt-1 flex justify-end lg:hidden">
-            <Button type="submit" variant="accent" size="lg" disabled={saving || !hasChanges || !online} className="w-full sm:w-auto">
+            <Button type="submit" variant="accent" disabled={saving || !hasChanges || !online}>
               <Save className="size-4" />
               <span>{saving ? "Saving…" : hasChanges ? "Save Profile" : "Saved"}</span>
             </Button>
           </div>
-        </Card>
+        </section>
       </div>
     </form>
   );

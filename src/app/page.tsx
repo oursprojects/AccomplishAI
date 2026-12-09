@@ -67,6 +67,7 @@ async function ReportsHomeContent({
     <AppShell userEmail={user.email ?? ""} quota={quota}>
       <HistoryClient
         initialReports={reports}
+        archiveNeedsMoreReports={quota.reportsCount > reports.length}
         maxReports={quota.maxReports}
         canCreateReport={quota.canCreateReport}
         initialStartDate={profile?.internship_start_date ?? null}

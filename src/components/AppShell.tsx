@@ -368,7 +368,7 @@ export function AppShell({
                 variant="accent"
                 disabled={isShellBusy || (quota ? !quota.canCreateReport : false)}
                 onClick={() => void handleCreateReport()}
-                className="w-full min-h-[44px]"
+                className="self-start"
               >
                 {creatingReport || isNavTransition ? (
                   <Loader2 className="size-4 animate-spin" />
@@ -387,10 +387,7 @@ export function AppShell({
                       href={item.href}
                       aria-current={active ? "page" : undefined}
                       onClick={() => setMobileOpen(false)}
-                      className={`flex min-h-[44px] items-center gap-2.5 rounded-lg px-3 text-sm font-medium transition-[color,background-color,border-color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 ${active
-                        ? "bg-brand-soft text-brand-strong border border-brand-line"
-                        : "text-secondary-ink hover:bg-hover-surface/70 hover:text-foreground"
-                        }`}
+                      className="workspace-nav-link flex min-h-11 items-center gap-2.5 px-3 text-sm font-medium"
                     >
                       <AppIcon name={item.iconName} className="size-4.5" />
                       <span className="flex-1">{item.label}</span>
@@ -402,7 +399,7 @@ export function AppShell({
             </div>
 
             <div className="border-t border-line pt-3 space-y-2.5">
-              <div className="rounded-lg bg-white border border-line px-3 py-2">
+              <div className="min-w-0 px-1 py-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-medium text-foreground truncate">{userEmail}</span>
                   {isAdmin && (
@@ -418,7 +415,7 @@ export function AppShell({
                   setMobileOpen(false);
                   setSignOutModalOpen(true);
                 }}
-                className="w-full min-h-[44px]"
+                className="self-start"
               >
                 <AppIcon name="logout" className="size-4" />
                 <span>{signingOut ? "Signing out…" : "Sign out"}</span>
@@ -485,7 +482,7 @@ export function AppShell({
             onClick={() => void handleCreateReport()}
             title="Create a new Weekly Accomplishment Report"
             aria-label={collapsed ? "New report" : undefined}
-            className={`w-full ${collapsed ? "px-0" : ""}`}
+            className={collapsed ? "size-11 px-0" : "max-w-full"}
           >
             {creatingReport || isNavTransition ? (
               <Loader2 className="size-4 animate-spin shrink-0" />
@@ -505,11 +502,7 @@ export function AppShell({
                   aria-current={active ? "page" : undefined}
                   aria-label={collapsed ? item.label : undefined}
                   title={collapsed ? item.label : undefined}
-                  className={`flex h-9 items-center ${collapsed ? "justify-center px-2" : "gap-2.5 px-3"
-                    } rounded-lg text-sm font-medium transition-[color,background-color,border-color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 ${active
-                      ? "bg-brand-soft text-brand-strong border border-brand-line"
-                      : "text-secondary-ink hover:bg-hover-surface/70 hover:text-foreground"
-                    }`}
+                  className={`workspace-nav-link flex h-9 items-center text-sm font-medium ${collapsed ? "justify-center px-2" : "gap-2.5 px-3"}`}
                 >
                   <AppIcon name={item.iconName} className="size-4.5" />
                   {!collapsed && <span className="flex-1 truncate">{item.label}</span>}
@@ -523,7 +516,7 @@ export function AppShell({
         <div className="pt-3 space-y-2">
           <Separator />
           {!collapsed && (
-            <div className="rounded-lg bg-white border border-line px-3 py-2">
+            <div className="min-w-0 px-1 py-2">
               <div className="flex items-center justify-between gap-1.5">
                 <span className="text-xs font-medium text-foreground truncate">{userEmail}</span>
                 {isAdmin && (
@@ -539,7 +532,7 @@ export function AppShell({
             disabled={isShellBusy}
             onClick={() => setSignOutModalOpen(true)}
             title="Sign out"
-            className="w-full"
+            className={collapsed ? "size-11 px-0" : undefined}
           >
             <AppIcon name="logout" className="size-4" />
             {!collapsed && <span>{signingOut ? "Signing out…" : "Sign out"}</span>}

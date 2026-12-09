@@ -31,9 +31,36 @@ const createReportSchema = z.object({
   weekEndDate: z.string().trim().max(40).optional(),
 });
 
-export async function GET() {
+export async function GET(request: Request) {
   const { supabase, user } = await getUser();
   if (!user) return jsonError(401, "Unauthorized");
+
+  const params = new URL(request.url).searchParams;
+  if (params.get("view") === "archive") {
+    const after = params.get("after");
+    if (after !== null && !z.uuid().safeParse(after).success) return jsonError(400, "Invalid archive cursor.");
+
+    const pageSize = 100;
+    const query = supabase.from("reports")
+      .select("id, title, structured_data")
+      .eq("user_id", user.id)
+      .order("id", { ascending: true })
+      .limit(pageSize + 1);
+    const { data, error } = await (after ? query.gt("id", after) : query);
+    if (error) return safeServerError("api/reports GET archive", error, "Could not load reports for the archive.");
+
+    const page = data.slice(0, pageSize);
+    return NextResponse.json({
+      reports: page.map(({ id, title, structured_data }) => ({
+        id,
+        title: title ?? "",
+        structured_data: structured_data && typeof structured_data === "object" && !Array.isArray(structured_data)
+          ? structured_data
+          : {},
+      })),
+      next: data.length > pageSize ? page.at(-1)?.id ?? null : null,
+    });
+  }
 
   const { data, error } = await supabase
     .from("reports")

@@ -1,4 +1,29 @@
 import type { SVGProps } from "react";
+import { createLucideIcon } from "lucide-react";
+
+export const WeeklyLedgerIcon = createLucideIcon("Weekly ledger", [
+  ["path", { d: "M7 3h10l3 3v13a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z", key: "paper" }],
+  ["path", { d: "M16 3v4h4M8.5 9v8M11.5 11h5M11.5 14h5M11.5 17h3", key: "ledger" }],
+]);
+
+export const TemplateFieldsIcon = createLucideIcon("Template fields", [
+  ["path", { d: "M8 3h9l3 3v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM16 3v4h4M3 8v12a2 2 0 0 0 2 2h11", key: "pages" }],
+  ["path", { d: "M10 10h6M10 13h6M10 16h3", key: "fields" }],
+]);
+
+export const WorkdayIcon = createLucideIcon("Workday calendar", [
+  ["rect", { x: 3, y: 5, width: 18, height: 16, rx: 2, key: "calendar" }],
+  ["path", { d: "M7 3v4m10-4v4M3 10h18m-13 5.5 2.5 2.5 5-5", key: "date-check" }],
+]);
+
+export const WordReportIcon = createLucideIcon("Editable Word report", [
+  ["path", { d: "M7 3h9l4 4v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm9 0v5h4M8 11l1.25 6L12 13l2.75 4L16 11", key: "word" }],
+]);
+
+export const PdfReportIcon = createLucideIcon("Printable PDF report", [
+  ["path", { d: "M7 3h9l4 4v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm9 0v5h4M9 12h7m-7 3h4m-4 3h7", key: "pdf" }],
+  ["path", { d: "M5 16H3", key: "print" }],
+]);
 
 /** Document + fountain pen nib icon matching Accomplish AI's brand mark. */
 export function ReportPenIcon({ className = "h-4 w-4", ...props }: SVGProps<SVGSVGElement>) {

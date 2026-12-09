@@ -6,7 +6,6 @@ import { Loader2, Trash2 } from "lucide-react";
 import { AppIcon } from "@/components/icons/AppIcon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -67,7 +66,7 @@ export function AccountSecurityPanel({
   return (
     <div className="space-y-5 mt-6">
       {/* Connected Google Account Information */}
-      <Card className="p-6 space-y-4">
+      <section className="workspace-section space-y-4">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <AppIcon name="google" className="size-5 shrink-0" />
@@ -118,15 +117,15 @@ export function AccountSecurityPanel({
             </span>
           </div>
         ) : (
-          <div className="rounded-xl border border-dashed border-control bg-canvas/70 px-4 py-3 text-xs text-secondary-ink">
+          <div className="workspace-record text-sm text-secondary-ink">
             Signed in as <span className="font-mono font-medium text-foreground">{userEmail}</span>. When you sign in
             with a Google account that uses this approved email, your Google identity automatically links here.
           </div>
         )}
-      </Card>
+      </section>
 
       {/* Danger Zone — Delete Account */}
-      <Card className="p-6 border-danger-line bg-danger-soft/40 space-y-3">
+      <section className="workspace-section space-y-3 border-danger-line">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex items-start gap-2.5">
             <AppIcon name="delete-user" className="size-5 shrink-0 mt-0.5" />
@@ -155,7 +154,7 @@ export function AccountSecurityPanel({
             <span>Delete account</span>
           </Button>
         </div>
-      </Card>
+      </section>
 
       <Dialog open={confirmOpen} onOpenChange={(o) => !deleting && setConfirmOpen(o)}>
         <DialogContent className="sm:max-w-[440px]">

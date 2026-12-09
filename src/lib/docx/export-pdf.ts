@@ -319,18 +319,9 @@ async function renderStructuredSinglePageFallback(
   return new Uint8Array(doc.output("arraybuffer"));
 }
 
-/**
- * Exports a single-page 8.5" x 11" Letter PDF that matches the live DOCX preview layout
- * and guarantees all content remains on Page 1.
- */
-export async function exportReportToSinglePagePdf(opts: SinglePagePdfOptions): Promise<string> {
+/** Renders the same Letter PDF for single downloads and report archives. */
+export async function renderSinglePageReportPdf(opts: SinglePagePdfOptions): Promise<ArrayBuffer> {
   const dims = PAPER_DIMENSIONS.letter;
-  const baseName = (opts.fileName ?? defaultReportFileName(opts.data, opts.reportTitle))
-    .trim()
-    .replace(/[<>:"/\\|?*]+/g, "-")
-    .replace(/\.pdf$/i, "");
-  const finalName = `${baseName || defaultReportFileName(opts.data, opts.reportTitle)}.pdf`;
-
   let cleanupEl: HTMLDivElement | null = null;
   let workingRoot: HTMLElement | null = opts.renderedContainer ?? null;
 
@@ -366,9 +357,7 @@ export async function exportReportToSinglePagePdf(opts: SinglePagePdfOptions): P
       workingRoot = cleanupEl;
     }
 
-    if (!workingRoot) {
-      throw new Error("No preview container or template bytes available.");
-    }
+    if (!workingRoot) return new Uint8Array(await renderStructuredSinglePageFallback(opts.data, opts.reportTitle)).buffer;
 
     ensureSingleLetterPage(workingRoot);
     await waitForImagesAndFonts(workingRoot);
@@ -384,18 +373,25 @@ export async function exportReportToSinglePagePdf(opts: SinglePagePdfOptions): P
 
     // Strict 1-page Letter image covering exact 612pt x 792pt bounds — cannot create page 2
     doc.addImage(pngDataUrl, "PNG", 0, 0, dims.widthPt, dims.heightPt, undefined, "FAST");
-    const pdfBlob = doc.output("blob");
-    saveAs(pdfBlob, finalName);
-    return finalName;
+    return doc.output("arraybuffer");
   } catch (err) {
     console.warn("[exportReportToSinglePagePdf] Vector capture failed, falling back:", err);
-    const bytes = await renderStructuredSinglePageFallback(opts.data, opts.reportTitle);
-    const copy = new Uint8Array(bytes);
-    saveAs(new Blob([copy], { type: "application/pdf" }), finalName);
-    return finalName;
+    return new Uint8Array(await renderStructuredSinglePageFallback(opts.data, opts.reportTitle)).buffer;
   } finally {
     if (cleanupEl && cleanupEl.parentNode) {
       cleanupEl.parentNode.removeChild(cleanupEl);
     }
   }
+}
+
+export async function exportReportToSinglePagePdf(opts: SinglePagePdfOptions): Promise<string> {
+  const defaultName = defaultReportFileName(opts.data, opts.reportTitle);
+  const baseName = (opts.fileName ?? defaultName)
+    .trim()
+    .replace(/[<>:"/\\|?*]+/g, "-")
+    .replace(/\.pdf$/i, "");
+  const finalName = `${baseName || defaultName}.pdf`;
+  const bytes = await renderSinglePageReportPdf(opts);
+  saveAs(new Blob([bytes], { type: "application/pdf" }), finalName);
+  return finalName;
 }

@@ -19,7 +19,7 @@ import { ALLOWED_TEXT_MODELS } from "@/lib/admin-models";
 import type { AdminMember, AiRuntimeSettings, AllowedTextModel, ApiUsageMonitor } from "@/lib/admin";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+
 import {
   Dialog,
   DialogContent,
@@ -413,15 +413,15 @@ export function AdminClient({
           </p>
         </div>
 
-        <Button type="button" variant="accent" onClick={openCreateModal} className="w-full sm:w-auto sm:self-center">
+        <Button type="button" variant="accent" onClick={openCreateModal} className="self-start sm:self-center">
           <UserPlus className="size-4" />
           <span>Add Intern</span>
         </Button>
       </div>
 
       {/* Summary metrics (clean figures + comparison, zero decorative progress bars) */}
-      <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 xl:grid-cols-4">
-        <Card className="space-y-1.5 p-4 sm:p-5">
+      <div className="workspace-section grid gap-x-6 gap-y-4 min-[365px]:grid-cols-2 xl:grid-cols-4">
+        <div className="workspace-record space-y-1.5">
           <div className="flex items-center justify-between text-xs font-medium text-secondary-ink">
             <span>Registered Interns</span>
             <AppIcon name="users" className="size-5" />
@@ -430,9 +430,9 @@ export function AdminClient({
             {totalInterns}
           </p>
           <p className="text-xs text-secondary-ink tabular-nums pt-0.5">{totalReports} total saved reports</p>
-        </Card>
+        </div>
 
-        <Card className="space-y-1.5 p-4 sm:p-5">
+        <div className="workspace-record space-y-1.5">
           <div className="flex items-center justify-between text-xs font-medium text-secondary-ink">
             <span>API Calls Today (Manila)</span>
             <AppIcon name="analytics" className="size-5" />
@@ -442,9 +442,9 @@ export function AdminClient({
             <span className="text-xs font-normal text-muted-ink">/ 1,000 RPD</span>
           </p>
           <p className="text-xs text-secondary-ink tabular-nums pt-0.5">{rpdPct}% of daily ceiling</p>
-        </Card>
+        </div>
 
-        <Card className="space-y-1.5 p-4 sm:p-5">
+        <div className="workspace-record space-y-1.5">
           <div className="flex items-center justify-between text-xs font-medium text-secondary-ink">
             <span>Burst Rate (Last 60s)</span>
             <AppIcon name="clock" className="size-5" />
@@ -454,20 +454,20 @@ export function AdminClient({
             <span className="text-xs font-normal text-muted-ink">/ 30 RPM</span>
           </p>
           <p className="text-xs text-secondary-ink tabular-nums pt-0.5">{rpmPct}% of per-minute capacity</p>
-        </Card>
+        </div>
 
-        <Card className="space-y-1.5 p-4 sm:p-5">
+        <div className="workspace-record space-y-1.5">
           <div className="flex items-center justify-between text-xs font-medium text-secondary-ink">
             <span>Active Groq Model</span>
             <AppIcon name="settings" className="size-5" />
           </div>
           <p className="wrap-anywhere pt-1 font-mono text-xs font-medium text-foreground">{aiSettings.activeTextModel}</p>
           <p className="text-xs text-secondary-ink tabular-nums pt-0.5">{usageMonitor.requestsLast7Days} calls last 7 days</p>
-        </Card>
+        </div>
       </div>
 
       {/* API Usage Monitor */}
-      <Card className={`${styles.panel} space-y-4 p-4 sm:p-5`}>
+      <section className={`${styles.panel} workspace-section space-y-4`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-sm font-medium text-foreground flex items-center gap-2">
@@ -488,7 +488,7 @@ export function AdminClient({
           {poolStatus.models.map((pm) => (
             <div
               key={pm.model}
-              className="rounded-xl border border-line bg-canvas px-3 py-2.5 flex items-center justify-between gap-2"
+              className="workspace-record flex items-center justify-between gap-2"
             >
               <div className="min-w-0">
                 <p className="wrap-anywhere font-mono text-xs font-medium text-foreground">{pm.model}</p>
@@ -505,7 +505,7 @@ export function AdminClient({
 
         <div className={styles.usageGrid}>
           {/* 7-day chart (wider focal chart + narrower breakdown lists) */}
-          <div className={`${styles.usageChartCard} min-w-0 space-y-2.5 rounded-xl border border-line bg-canvas p-3 sm:p-4`}>
+          <div className={`${styles.usageChartCard} workspace-section space-y-2.5`}>
             <p className="text-xs font-medium text-foreground">Last 7 Days Activity (Manila)</p>
             <div className={styles.activityChart}>
               {usageMonitor.dailySeries.map((day, idx) => {
@@ -531,7 +531,7 @@ export function AdminClient({
           </div>
 
           {/* Endpoint breakdown */}
-          <div className="min-w-0 space-y-2 rounded-xl border border-line bg-canvas p-3 sm:p-4">
+          <div className="workspace-section space-y-2">
             <p className="text-xs font-medium text-foreground">Usage by Endpoint</p>
             {usageMonitor.byEndpoint.length === 0 ? (
               <p className="text-xs text-muted-ink">No API requests recorded yet</p>
@@ -552,7 +552,7 @@ export function AdminClient({
           </div>
 
           {/* Model breakdown */}
-          <div className="min-w-0 space-y-2 rounded-xl border border-line bg-canvas p-3 sm:p-4">
+          <div className="workspace-section space-y-2">
             <p className="text-xs font-medium text-foreground">Usage by Groq Model</p>
             {usageMonitor.byModel.length === 0 ? (
               <p className="text-xs text-muted-ink">No model telemetry recorded yet</p>
@@ -570,10 +570,10 @@ export function AdminClient({
             )}
           </div>
         </div>
-      </Card>
+      </section>
 
       {/* AI Model & Output Controls */}
-      <Card className="p-4 sm:p-5">
+      <section className="workspace-section">
         <form onSubmit={handleSaveAiControls} className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div>
@@ -657,16 +657,16 @@ export function AdminClient({
           </div>
 
           <div className="flex justify-end">
-            <Button type="submit" size="sm" className="w-full max-sm:min-h-11 sm:w-auto" disabled={savingAi || !aiControlsChanged}>
+            <Button type="submit" size="sm" disabled={savingAi || !aiControlsChanged}>
               <Save className="size-3.5" />
               <span>{savingAi ? "Saving…" : aiControlsChanged ? "Save AI" : "Saved"}</span>
             </Button>
           </div>
         </form>
-      </Card>
+      </section>
 
       {/* Global Default Allowances */}
-      <Card className={`${styles.panel} p-4 sm:p-5`}>
+      <section className={`${styles.panel} workspace-section`}>
         <form onSubmit={handleSaveDefault} className="space-y-3">
           <div>
             <h2 className="text-sm font-medium text-foreground flex items-center gap-2">
@@ -687,7 +687,7 @@ export function AdminClient({
                 max={1000}
                 value={defaultLimit}
                 onChange={(e) => setDefaultLimit(Number(e.target.value))}
-                className="font-medium tabular-nums"
+                className="field-number font-medium"
               />
             </label>
             <label className={`${styles.limitField} text-xs font-medium text-secondary-ink`}>
@@ -699,7 +699,7 @@ export function AdminClient({
                 placeholder="Unlimited"
                 value={defaultMaxReports}
                 onChange={(e) => setDefaultMaxReports(e.target.value)}
-                className="font-medium tabular-nums"
+                className="field-number font-medium"
               />
             </label>
             <Button type="submit" size="sm" className={styles.saveLimits} disabled={savingDefault || !defaultsChanged}>
@@ -708,10 +708,10 @@ export function AdminClient({
             </Button>
           </div>
         </form>
-      </Card>
+      </section>
 
       {/* Member list */}
-      <Card className="overflow-hidden">
+      <section className="workspace-section">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3.5 sm:px-5">
           <h2 className="text-sm font-medium text-foreground">Members ({members.length})</h2>
           <span className="font-mono text-xs text-muted-ink tabular-nums">
@@ -753,7 +753,7 @@ export function AdminClient({
                 </div>
 
                 {!m.isAdmin && (
-                  <div className="grid min-w-0 grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap xl:shrink-0">
+                  <div className="flex min-w-0 flex-wrap items-end gap-2 sm:items-center xl:shrink-0">
                     <label className="flex min-w-0 flex-col gap-1.5 text-xs text-secondary-ink sm:flex-row sm:items-center">
                       Prompts:
                       <Input
@@ -763,7 +763,7 @@ export function AdminClient({
                         placeholder={String(defaultLimit)}
                         value={draftLimits[m.userId] ?? ""}
                         onChange={(e) => setDraftLimits((prev) => ({ ...prev, [m.userId]: e.target.value }))}
-                        className="min-h-11 bg-white px-2 font-medium tabular-nums sm:h-8 sm:min-h-8 sm:w-16 sm:text-xs"
+                        className="min-h-11 w-20 px-2 font-medium tabular-nums sm:min-h-9 sm:text-xs"
                       />
                     </label>
 
@@ -776,7 +776,7 @@ export function AdminClient({
                         placeholder={defaultMaxReports === "" ? "∞" : defaultMaxReports}
                         value={draftMaxReports[m.userId] ?? ""}
                         onChange={(e) => setDraftMaxReports((prev) => ({ ...prev, [m.userId]: e.target.value }))}
-                        className="min-h-11 bg-white px-2 font-medium tabular-nums sm:h-8 sm:min-h-8 sm:w-16 sm:text-xs"
+                        className="min-h-11 w-20 px-2 font-medium tabular-nums sm:min-h-9 sm:text-xs"
                       />
                     </label>
 
@@ -837,7 +837,7 @@ export function AdminClient({
             );
           })}
         </div>
-      </Card>
+      </section>
 
       {/* Create Intern Account Modal */}
       <Dialog open={createModalOpen} onOpenChange={setCreateModalOpen}>

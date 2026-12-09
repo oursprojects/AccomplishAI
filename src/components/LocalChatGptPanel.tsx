@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { AppIcon } from "@/components/icons/AppIcon";
 import { parseJsonResponse } from "@/lib/client-json";
 
 const endpoint = "/api/chatgpt-local";
@@ -68,15 +68,15 @@ export function LocalChatGptPanel() {
   if (!status?.available && !error) return null;
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>ChatGPT plan</CardTitle>
-        <CardDescription>
+    <section className="workspace-section space-y-3">
+      <header>
+        <h2 className="workspace-section-heading"><AppIcon name="assistant" /> ChatGPT plan</h2>
+        <p className="mt-1 text-sm text-secondary-ink">
           Connect on this computer to use your ChatGPT plan for assistant chat and drafting reports.
           The prompts and relevant report fields are sent to OpenAI when you use these features.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-3">
+        </p>
+      </header>
+      <div className="space-y-3">
         {status?.connected && (
           <p className="text-sm font-medium text-foreground">
             {status.email ? `Connected as ${status.email}` : "ChatGPT connected"}
@@ -102,7 +102,7 @@ export function LocalChatGptPanel() {
             </Button>
           )}
         </div>
-      </CardContent>
-    </Card>
+      </div>
+    </section>
   );
 }

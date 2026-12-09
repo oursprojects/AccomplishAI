@@ -58,6 +58,7 @@
   display: grid;
   gap: .375rem;
   min-width: 0;
+  max-inline-size: 12rem;
 }
 
 .limitField > input,
@@ -65,14 +66,13 @@
   min-height: 2.75rem;
 }
 
+.saveLimits { justify-self: start; }
+
 @container admin-panel (min-width: 32rem) {
   .limitGrid {
     grid-template-columns: repeat(2, minmax(0, 12rem)) max-content;
   }
 
-  .saveLimits {
-    justify-self: start;
-  }
 }
 
 @container admin-panel (min-width: 42rem) {

@@ -61,9 +61,9 @@ async function ProfileContent() {
   return (
     <AppShell userEmail={user.email ?? ""} quota={quota}>
       <div className="workspace-page">
+        <ProfileForm initial={initial} />
         <PersonalGroqPanel />
         <LocalChatGptPanel />
-        <ProfileForm initial={initial} />
         <AccountSecurityPanel
           connectedGoogle={connectedGoogle}
           userEmail={user.email ?? ""}

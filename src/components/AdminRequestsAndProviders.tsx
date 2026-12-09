@@ -15,7 +15,7 @@ import {
 import { AppIcon } from "@/components/icons/AppIcon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toast";
 
@@ -402,7 +402,7 @@ export function AdminRequestsAndProviders({
   return (
     <div className="min-w-0 space-y-6">
       {/* 1. Pending Intern Account Requests */}
-      <Card className="space-y-4 p-4 sm:p-5">
+      <section className="workspace-section space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="flex flex-wrap items-center gap-2 text-sm font-medium text-foreground">
@@ -456,7 +456,7 @@ export function AdminRequestsAndProviders({
             No pending intern requests right now.
           </div>
         ) : (
-          <div className="divide-y divide-line rounded-xl border border-line bg-white overflow-hidden">
+          <div className="divide-y divide-line border-y border-line">
             {pendingRequests.map((reqRow) => (
               <div
                 key={reqRow.id}
@@ -536,10 +536,10 @@ export function AdminRequestsAndProviders({
             </div>
           </div>
         )}
-      </Card>
+      </section>
 
       {/* 2. Connected External AI API Services & Multi-Provider Routing */}
-      <Card className="space-y-4 p-4 sm:p-5">
+      <section className="workspace-section space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
             <h2 className="flex items-center gap-2 text-sm font-medium text-foreground">
@@ -555,7 +555,7 @@ export function AdminRequestsAndProviders({
             type="button"
             size="sm"
             variant="accent"
-            className="w-full max-sm:min-h-11 sm:w-auto"
+            className="self-start"
             disabled={!initialProvidersConfig.schemaReady}
             onClick={() => {
               const nextPrio = (providers.length + 1) * 10;
@@ -627,7 +627,7 @@ export function AdminRequestsAndProviders({
               return (
                 <div
                   key={p.id}
-                  className="flex min-w-0 flex-col justify-between gap-3 rounded-xl border border-line bg-white p-3.5 xl:flex-row xl:items-center"
+                  className="workspace-record flex flex-col justify-between gap-3 xl:flex-row xl:items-center"
                 >
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
@@ -1139,7 +1139,7 @@ export function AdminRequestsAndProviders({
             </div>
           </form>
         )}
-      </Card>
+      </section>
     </div>
   );
 }
