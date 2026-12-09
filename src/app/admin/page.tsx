@@ -44,7 +44,7 @@ async function AdminContent() {
 
   return (
     <AppShell userEmail={user.email ?? ""} quota={quota}>
-      <div className="workspace-page">
+      <div className="workspace-page grid-cols-1">
         <PageHeading title="Administration" description="Manage access requests, AI connections, and workspace limits." />
         <AdminRequestsAndProviders
           key={initialRequests.map((r) => `${r.id}:${r.status}`).join("|")}

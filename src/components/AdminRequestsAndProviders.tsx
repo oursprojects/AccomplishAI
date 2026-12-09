@@ -400,13 +400,13 @@ export function AdminRequestsAndProviders({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6">
       {/* 1. Pending Intern Account Requests */}
-      <Card className="p-5 space-y-4">
+      <Card className="space-y-4 p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-sm font-medium text-foreground flex items-center gap-2">
-              <AppIcon name="approval" className="size-4.5" />
+            <h2 className="flex flex-wrap items-center gap-2 text-sm font-medium text-foreground">
+              <AppIcon name="approval" className="size-4.5 shrink-0" />
               <span>Intern Account Access Requests</span>
               <Badge variant={pendingRequests.length > 0 ? "warning" : "outline"} className="tabular-nums">
                 {pendingRequests.length} Pending
@@ -417,11 +417,12 @@ export function AdminRequestsAndProviders({
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
             <Button
               type="button"
               size="sm"
               variant="outline"
+              className="max-sm:min-h-11"
               disabled={refreshingReqs}
               onClick={() => void refreshRequestsList()}
             >
@@ -433,6 +434,7 @@ export function AdminRequestsAndProviders({
                 type="button"
                 size="sm"
                 variant="outline"
+                className="max-sm:min-h-11"
                 onClick={() => setShowReviewedHistory((v) => !v)}
               >
                 <span>{showReviewedHistory ? "Hide reviewed" : `Show reviewed (${reviewedRequests.length})`}</span>
@@ -442,11 +444,11 @@ export function AdminRequestsAndProviders({
         </div>
 
         {!schemaReady ? (
-          <div className="rounded-xl border border-dashed border-control bg-canvas px-4 py-3 text-xs text-secondary-ink">
+          <div className="wrap-anywhere rounded-xl border border-dashed border-control bg-canvas px-4 py-3 text-xs text-secondary-ink">
             Run <code className="font-mono text-foreground">supabase/migrations/0018_requests_and_ai_providers.sql</code> and <code className="font-mono text-foreground">0019_account_requests_clerk_rls.sql</code> in Supabase SQL Editor to enable intern approval requests and external AI API persistence.
           </div>
         ) : reqLoadError ? (
-          <div className="rounded-xl border border-danger-line bg-danger-soft px-4 py-3 text-xs text-danger">
+          <div className="wrap-anywhere rounded-xl border border-danger-line bg-danger-soft px-4 py-3 text-xs text-danger">
             Could not read access requests ({reqLoadError}). Ensure <code className="font-mono">0019_account_requests_clerk_rls.sql</code> is applied in Supabase SQL Editor.
           </div>
         ) : pendingRequests.length === 0 ? (
@@ -458,11 +460,11 @@ export function AdminRequestsAndProviders({
             {pendingRequests.map((reqRow) => (
               <div
                 key={reqRow.id}
-                className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3"
+                className="flex min-w-0 flex-col justify-between gap-3 px-3 py-3 sm:flex-row sm:items-center sm:px-4"
               >
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-medium text-foreground truncate">
+                    <span className="min-w-0 wrap-anywhere text-sm font-medium text-foreground">
                       {reqRow.full_name || "Intern Applicant"}
                     </span>
                     <Badge variant="outline" className="gap-1 text-[11px]">
@@ -472,23 +474,23 @@ export function AdminRequestsAndProviders({
                       />
                       <span>{reqRow.auth_provider === "google" ? "Google" : "Email"}</span>
                     </Badge>
-                    <Badge variant="outline" className="font-mono text-[11px]">
+                    <Badge variant="outline" className="min-w-0 wrap-anywhere font-mono text-[11px]">
                       {reqRow.office || "DNX"}
                     </Badge>
                   </div>
-                  <p className="text-xs text-secondary-ink font-mono truncate">
+                  <p className="wrap-anywhere font-mono text-xs text-secondary-ink">
                     {reqRow.email} · Requested {formatShortDate(reqRow.created_at)}
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="grid min-w-0 grid-cols-2 gap-2 sm:flex sm:shrink-0 sm:items-center">
                   <Button
                     type="button"
                     size="sm"
                     variant="outline"
                     disabled={reviewingId !== null}
                     onClick={() => void handleReviewRequest(reqRow, "reject")}
-                    className="border-danger-line text-danger hover:bg-danger-soft"
+                    className="border-danger-line text-danger hover:bg-danger-soft max-sm:min-h-11 max-[360px]:px-2"
                   >
                     <AppIcon name="cancel" className="size-3.5" />
                     <span>Decline</span>
@@ -497,6 +499,7 @@ export function AdminRequestsAndProviders({
                     type="button"
                     size="sm"
                     variant="accent"
+                    className="max-sm:min-h-11 max-[360px]:px-2"
                     disabled={reviewingId !== null}
                     onClick={() => void handleReviewRequest(reqRow, "approve")}
                   >
@@ -522,7 +525,7 @@ export function AdminRequestsAndProviders({
                   key={r.id}
                   className="flex flex-wrap items-center justify-between gap-2 text-xs bg-white rounded-lg border border-line px-3 py-2"
                 >
-                  <span className="font-mono text-foreground truncate">
+                  <span className="min-w-0 wrap-anywhere font-mono text-foreground">
                     {r.email} ({r.full_name || "No name"})
                   </span>
                   <Badge variant={r.status === "approved" ? "success" : "destructive"}>
@@ -536,11 +539,11 @@ export function AdminRequestsAndProviders({
       </Card>
 
       {/* 2. Connected External AI API Services & Multi-Provider Routing */}
-      <Card className="p-5 space-y-4">
+      <Card className="space-y-4 p-4 sm:p-5">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
-            <h2 className="text-sm font-medium text-foreground flex items-center gap-2">
-              <AppIcon name="api-settings" className="size-4.5" />
+            <h2 className="flex items-center gap-2 text-sm font-medium text-foreground">
+              <AppIcon name="api-settings" className="size-4.5 shrink-0" />
               <span>AI Service Connections &amp; Fallback Routing</span>
             </h2>
             <p className="text-xs text-secondary-ink mt-0.5">
@@ -552,6 +555,7 @@ export function AdminRequestsAndProviders({
             type="button"
             size="sm"
             variant="accent"
+            className="w-full max-sm:min-h-11 sm:w-auto"
             disabled={!initialProvidersConfig.schemaReady}
             onClick={() => {
               const nextPrio = (providers.length + 1) * 10;
@@ -567,8 +571,8 @@ export function AdminRequestsAndProviders({
 
         {/* Connected APIs Summary Strip */}
         <div className="rounded-xl border border-line bg-canvas p-3.5 space-y-3">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2 text-xs">
+          <div className="flex flex-col justify-between gap-3 lg:flex-row lg:items-center">
+            <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs">
               <span className="font-medium text-foreground flex items-center gap-1.5">
                 <AppIcon name="globe" className="size-4" />
                 <span>Connected APIs ({activeProviders.length}):</span>
@@ -580,7 +584,7 @@ export function AdminRequestsAndProviders({
                   <Badge
                     key={p.id}
                     variant={p.lastStatus === "error" ? "destructive" : "success"}
-                    className="gap-1 font-medium"
+                    className="min-w-0 max-w-full flex-wrap gap-1 wrap-anywhere font-medium"
                   >
                     <AppIcon name="api" className="size-3.5" />
                     <span>{p.label}</span>
@@ -590,7 +594,7 @@ export function AdminRequestsAndProviders({
               )}
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center">
               <label htmlFor="ai-routing-mode" className="text-xs font-medium text-secondary-ink">
                 Routing:
               </label>
@@ -603,7 +607,7 @@ export function AdminRequestsAndProviders({
                   setRoutingMode(next);
                   void persistConfig(next, providers);
                 }}
-                className="rounded-lg border border-control bg-white px-2.5 py-1.5 text-xs font-medium text-foreground cursor-pointer"
+                className="min-h-11 w-full min-w-0 cursor-pointer rounded-lg border border-control bg-white px-2.5 py-1.5 text-base font-medium text-foreground sm:min-h-9 sm:w-auto sm:max-w-full sm:text-xs"
               >
                 <option value="manual">Manual Priority &amp; Fallback</option>
                 <option value="auto">Auto Choose (Smart Provider Rotation)</option>
@@ -623,12 +627,12 @@ export function AdminRequestsAndProviders({
               return (
                 <div
                   key={p.id}
-                  className="rounded-xl border border-line bg-white p-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+                  className="flex min-w-0 flex-col justify-between gap-3 rounded-xl border border-line bg-white p-3.5 xl:flex-row xl:items-center"
                 >
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <AppIcon name="api" className="size-4 shrink-0" />
-                      <span className="text-sm font-medium text-foreground">{p.label}</span>
+                      <span className="min-w-0 wrap-anywhere text-sm font-medium text-foreground">{p.label}</span>
                       <Badge variant="outline" className="font-mono text-[11px] uppercase">
                         {p.kind}
                       </Badge>
@@ -656,21 +660,22 @@ export function AdminRequestsAndProviders({
                         </Badge>
                       )}
                     </div>
-                    <p className="text-xs text-secondary-ink font-mono truncate">
+                    <p className="wrap-anywhere font-mono text-xs text-secondary-ink">
                       {p.endpointUrl} · Key: {p.maskedApiKey || "saved"} · Primary: {p.defaultModel}
                     </p>
-                    <p className="text-xs text-muted-ink">
+                    <p className="wrap-anywhere text-xs text-muted-ink">
                       Priority #{p.priority} ({p.priority < 50 ? "Primary before built-in" : "Fallback after built-in"})
                       {allModels.length > 1 ? ` · Models: ${allModels.join(" → ")}` : ""}
                       {fallbackTarget ? ` · Next fallback API: ${fallbackTarget}` : ""}
                     </p>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                  <div className="grid min-w-0 grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap xl:shrink-0">
                     <Button
                       type="button"
                       size="sm"
                       variant="outline"
+                      className="max-sm:min-h-11"
                       disabled={testingId !== null}
                       onClick={() => void handleTestProvider(p.id)}
                     >
@@ -685,6 +690,7 @@ export function AdminRequestsAndProviders({
                       type="button"
                       size="sm"
                       variant="outline"
+                      className="max-sm:min-h-11"
                       disabled={savingProviders}
                       onClick={() =>
                         void persistConfig(
@@ -701,6 +707,7 @@ export function AdminRequestsAndProviders({
                       type="button"
                       size="sm"
                       variant="outline"
+                      className="max-sm:min-h-11"
                       onClick={() => {
                         setDraft(providerToDraft(p));
                         setShowOptionalFields(true);
@@ -714,6 +721,7 @@ export function AdminRequestsAndProviders({
                       type="button"
                       size="icon"
                       variant="ghost"
+                      className="max-sm:min-h-11 max-sm:w-full"
                       disabled={savingProviders}
                       onClick={() =>
                         void persistConfig(
@@ -724,6 +732,7 @@ export function AdminRequestsAndProviders({
                       aria-label={`Remove ${p.label}`}
                     >
                       <Trash2 className="size-4 text-danger" />
+                      <span className="sm:hidden">Remove</span>
                     </Button>
                   </div>
                 </div>
@@ -736,12 +745,12 @@ export function AdminRequestsAndProviders({
         {editorOpen && (
           <form
             onSubmit={(e) => void handleSaveDraftProvider(e)}
-            className="rounded-xl border border-brand-line bg-canvas p-4 space-y-4"
+            className="min-w-0 space-y-4 rounded-xl border border-brand-line bg-canvas p-3 sm:p-4"
           >
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2.5">
               <div className="flex items-center gap-2">
                 <AppIcon name="api" className="size-4.5" />
-                <h3 className="text-sm font-medium text-foreground">
+                <h3 className="min-w-0 wrap-anywhere text-sm font-medium text-foreground">
                   {draft.id ? `Edit ${draft.label}` : "Connect New AI Service"}
                 </h3>
               </div>
@@ -1027,7 +1036,7 @@ export function AdminRequestsAndProviders({
                     </label>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
                     <div>
                       <label className="block text-xs text-secondary-ink mb-1">Priority (1 = First)</label>
                       <Input
@@ -1107,11 +1116,12 @@ export function AdminRequestsAndProviders({
               )}
             </div>
 
-            <div className="flex flex-wrap items-center justify-end gap-2">
+            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
               <Button
                 type="button"
                 size="sm"
                 variant="outline"
+                className="max-sm:min-h-11"
                 disabled={testingId !== null || savingProviders}
                 onClick={() => void handleTestUnsavedDraft()}
               >
@@ -1122,7 +1132,7 @@ export function AdminRequestsAndProviders({
                 )}
                 <span>Test Connection</span>
               </Button>
-              <Button type="submit" size="sm" variant="accent" disabled={savingProviders}>
+              <Button type="submit" size="sm" variant="accent" className="max-sm:min-h-11" disabled={savingProviders}>
                 {savingProviders ? <Loader2 className="size-3.5 animate-spin" /> : <Save className="size-3.5" />}
                 <span>{draft.id ? "Update Connection" : "Save Connection"}</span>
               </Button>
