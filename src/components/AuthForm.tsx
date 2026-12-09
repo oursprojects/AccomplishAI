@@ -7,6 +7,7 @@ import { useClerk, useSignIn } from "@clerk/nextjs";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import type { AntiBotChallenge } from "@/lib/anti-bot";
 import { AppIcon } from "@/components/icons/AppIcon";
+import { PwaInstallButton } from "@/components/PwaInstall";
 import { RequestProgress, useOnline } from "@/components/ConnectionStatus";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -589,7 +590,7 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
             <Image src="/logo.png" alt="" width={36} height={36} className="size-9 object-contain" priority />
             <span>Accomplish AI</span>
           </div>
-            <div className="space-y-2">
+            <div className="space-y-2 interface-enter" key={`${mode}-${step}`}>
               <h1 className="page-title">
                   {step === "forgot_math"
                     ? "Reset password"
@@ -649,12 +650,12 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
                       size="lg"
                       onClick={() => void handleGoogleAuth()}
                       disabled={isBusy}
-                      className="w-full min-h-11 bg-surface font-semibold justify-center"
+                      className="auth-google w-full min-h-11 justify-center border-[#747775] text-[#1f1f1f]"
                     >
                       {busyAction === "google" ? (
                         <Loader2 className="size-4 animate-spin" />
                       ) : (
-                        <AppIcon name="google" className="size-4" />
+                        <AppIcon name="google" />
                       )}
                       <span>Continue with Google</span>
                     </Button>
@@ -838,12 +839,12 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
                       size="lg"
                       onClick={() => void handleGoogleAuth()}
                       disabled={isBusy}
-                      className="w-full min-h-11 bg-surface font-semibold justify-center"
+                      className="auth-google w-full min-h-11 justify-center border-[#747775] text-[#1f1f1f]"
                     >
                       {busyAction === "google" ? (
                         <Loader2 className="size-4 animate-spin" />
                       ) : (
-                        <AppIcon name="google" className="size-4" />
+                        <AppIcon name="google" />
                       )}
                       <span>Request access with Google</span>
                     </Button>
@@ -1039,15 +1040,18 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
             )}
         </div>
         <footer className="auth-footer">
-          DNX Intern Portal
-          <a href="https://www.facebook.com/Itsmike.santiago/" target="_blank" rel="noopener noreferrer">Created by Mike Ryno Santiago</a>
+          <div className="auth-footer-links">
+            <span>DNX Intern Portal</span>
+            <a href="https://www.facebook.com/Itsmike.santiago/" target="_blank" rel="noopener noreferrer">Created by Mike Ryno Santiago</a>
+          </div>
+          <PwaInstallButton className="-ml-3 px-3 text-brand-strong" />
         </footer>
       </div>
       <aside className="auth-story" aria-labelledby="auth-story-title">
         <div className="auth-story-content">
           <h2 id="auth-story-title">A weekly report starts with what you did today.</h2>
           <p className="auth-story-description">Log your work and hours during the week, then export your accomplishment report to Word or PDF.</p>
-          <figure className="auth-document workspace-surface">
+          <figure className="auth-document">
             <figcaption><AppIcon name="document" /> Example weekly accomplishment report</figcaption>
             <table>
               <thead><tr><th scope="col">Day</th><th scope="col">Accomplishments</th><th scope="col">Hours</th></tr></thead>

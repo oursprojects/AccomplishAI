@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { ClerkProvider } from "@clerk/nextjs";
 import localFont from "next/font/local";
 import { Providers } from "@/components/Providers";
-import { PwaInstallBanner } from "@/components/PwaInstallBanner";
+import { PwaInstallProvider } from "@/components/PwaInstall";
 import { Toaster } from "@/components/ui/toast";
 import "./globals.css";
 
@@ -42,10 +42,6 @@ export const metadata: Metadata = {
     statusBarStyle: "default",
     title: "Accomplish AI",
   },
-  icons: {
-    icon: "/icons/pwa-192.png",
-    apple: "/apple-icon.png",
-  },
 };
 
 export const viewport: Viewport = {
@@ -66,9 +62,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           afterSignOutUrl="/login"
         >
           <Providers>
-            {children}
-            <PwaInstallBanner />
-            <Toaster />
+            <PwaInstallProvider>
+              {children}
+              <Toaster />
+            </PwaInstallProvider>
           </Providers>
         </ClerkProvider>
       </body>

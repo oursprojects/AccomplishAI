@@ -1,11 +1,8 @@
 const CACHE_PREFIX = "accomplish-ai-static-";
-const CACHE_NAME = `${CACHE_PREFIX}v4`;
+const CACHE_NAME = `${CACHE_PREFIX}v5`;
 const PRECACHE_ASSETS = [
   "/offline.html",
   "/logo.png",
-  "/icons/pwa-192.png",
-  "/icons/pwa-512.png",
-  "/icons/pwa-maskable-512.png",
 ];
 
 self.addEventListener("install", (event) => {

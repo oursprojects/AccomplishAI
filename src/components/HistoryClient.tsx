@@ -8,11 +8,9 @@ import { saveAs } from "file-saver";
 import {
   Check,
   ChevronDown,
-  ChevronUp,
+  ChevronRight,
   CopyPlus,
-  ExternalLink,
   Loader2,
-  Plus,
   Trash2,
   X,
 } from "lucide-react";
@@ -37,10 +35,8 @@ import {
 } from "@/lib/internship-calendar";
 import { DAYS, type ReportData } from "@/lib/report-schema";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import { PageHeading } from "@/components/ui/page-heading";
-import { StatusPanel } from "@/components/ui/status-panel";
+import { PwaInstallButton } from "@/components/PwaInstall";
 import {
   Dialog,
   DialogContent,
@@ -68,18 +64,11 @@ export interface ReportSummary {
 type SortMode = "newest" | "oldest" | "week_asc";
 type StatusFilter = "all" | "ready" | "draft";
 
-function OpenLinkContent() {
+function OpenReportIcon() {
   const { pending } = useLinkStatus();
-  return (
-    <>
-      {pending ? (
-        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-      ) : (
-        <ExternalLink className="h-3.5 w-3.5" />
-      )}
-      <span>{pending ? "Opening..." : "Open"}</span>
-    </>
-  );
+  return pending
+    ? <Loader2 aria-label="Opening report" role="status" className="size-4 shrink-0 animate-spin" />
+    : <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-brand" strokeWidth={1.8} />;
 }
 
 function isReportReady(d: Partial<ReportData>): boolean {
@@ -128,7 +117,6 @@ export function HistoryClient({
   const [calendarDays, setCalendarDays] = useState(initialCalendarDays);
   const holidayMondays = useMemo(() => getNonWorkingWeekMondays(legacyHolidays, calendarDays), [legacyHolidays, calendarDays]);
   const [calendarOpen, setCalendarOpen] = useState(false);
-  const [weeksBarOpen, setWeeksBarOpen] = useState(false);
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
   const [savingAnchor, setSavingAnchor] = useState(false);
 
@@ -543,535 +531,422 @@ export function HistoryClient({
   }
 
   return (
-    <div className="workspace-page">
-      <PageHeading
-        title="My Weekly Reports"
-        description="Create a weekly report, edit it, or download a copy."
-        actions={<>
-          {exportTemplate && reports.length > 0 && (
+    <div className="reports-page">
+      <div className="reports-masthead">
+        <header className="reports-intro">
+          <h1>My Reports</h1>
+          <p>{nextWeekPreview
+            ? `Next reporting week ${formatWeekRangeFromMondayIso(nextWeekPreview.mondayIso)?.shortRange ?? nextWeekPreview.fromText}`
+            : "Create, review, and export your weekly accomplishment reports."}</p>
+          <div className="reports-primary-actions">
             <Button
               type="button"
-              variant="outline"
-              size="sm"
-              disabled={isBusy}
-              onClick={() => void handleExportAllZip()}
-              title="Download all saved Weekly Accomplishment Reports bundled in a single .zip"
+              disabled={!canCreateReport || isBusy || !online}
+              onClick={() => void handleCreateReport()}
             >
-              {exportingAll ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <AppIcon name="archive" className="size-4" />}
-              <span>{exportingAll ? "Bundling..." : "Export .zip"}</span>
+              {isCreatingReport ? <Loader2 className="size-4 animate-spin" /> : <AppIcon name="add-file" className="size-4" />}
+              {isCreatingReport ? "Preparing report…" : nextWeekPreview ? `New Week ${nextWeekPreview.weekNumber} report` : "New report"}
             </Button>
-          )}
+            <PwaInstallButton className="text-brand-strong" />
+          </div>
+        </header>
 
-          <Button
-            type="button"
-            variant="accent"
-            disabled={!canCreateReport || isBusy || !online}
-            onClick={() => void handleCreateReport()}
-            title={
-              nextWeekPreview
-                ? `Create Week ${nextWeekPreview.weekNumber} (${nextWeekPreview.fromText} – ${nextWeekPreview.toText})`
-                : "Create a brand-new Weekly Report"
-            }
-          >
-            {creating ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />}
-            <span>
-              {isCreatingReport
-                ? "Creating..."
-                : nextWeekPreview
-                  ? `New Week ${nextWeekPreview.weekNumber}`
-                  : "New Report"}
-            </span>
-          </Button>
-        </>}
-      />
+        <section className="reports-hours" aria-labelledby="report-hours">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+            <h2 id="report-hours" className="text-base font-semibold">Internship hours</h2>
+            <Link href="/profile" className="report-text-link">Edit target</Link>
+          </div>
+          <p className="reports-hours-count">
+            <strong>{ojtStats.completed}</strong>
+            <span> / {targetOjtHours} hours</span>
+          </p>
+          <Progress aria-label="Hours toward your internship target" value={ojtStats.pct} className="h-1.5 rounded-none bg-brand-line" />
+          <p className="text-sm text-secondary-ink">
+            {ojtStats.remaining === 0
+              ? "Target reached"
+              : `${ojtStats.remaining} hours left · About ${ojtStats.estWeeksLeft} more week${ojtStats.estWeeksLeft === 1 ? "" : "s"}`}
+          </p>
+        </section>
+      </div>
 
       {isCreatingReport && <RequestProgress label="Preparing your report…" slowLabel="Still preparing your report. Keep this page open while it loads." />}
 
-      {/* Compact OJT Progress + Collapsible Schedule Bar */}
-      <Card className="p-3.5 sm:px-5 sm:py-3.5 space-y-3">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="flex-1 min-w-0 flex flex-wrap items-center gap-3">
-            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground shrink-0">
-              <AppIcon name="goal" className="size-4.5" />
-              <span className="font-mono tabular-nums">
-                {ojtStats.completed} / {targetOjtHours}h ({ojtStats.pct}%)
-              </span>
-            </span>
-            <Progress value={ojtStats.pct} className="h-1.5 flex-1 min-w-[110px] max-w-xs" />
-            <span className="text-xs text-secondary-ink tabular-nums hidden sm:inline">
-              {ojtStats.remaining === 0
-                ? "Target reached"
-                : `${ojtStats.remaining}h left · ~${ojtStats.estWeeksLeft} wk${ojtStats.estWeeksLeft === 1 ? "" : "s"}`}
-            </span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <Link href="/profile" className="text-xs font-medium text-brand-strong hover:underline px-1">
-              Target
-            </Link>
-            <Button
-              type="button"
-              size="sm"
-              variant={calendarOpen ? "secondary" : "outline"}
-              aria-expanded={calendarOpen}
-              aria-controls="report-calendar"
-              onClick={() => setCalendarOpen((v) => !v)}
-            >
-              <AppIcon name="calendar" className="size-4" />
-              <span>
-                {calendarOpen ? "Hide Calendar" : "Internship Calendar"}
-              </span>
-              {calendarOpen ? <ChevronUp className="size-3.5" /> : <ChevronDown className="size-3.5" />}
-            </Button>
-          </div>
+      <section className="reports-schedule" aria-label="Internship schedule">
+        <div className="reports-schedule-heading">
+          <button
+            type="button"
+            className="report-link-button"
+            aria-expanded={calendarOpen}
+            aria-controls="report-calendar"
+            onClick={() => setCalendarOpen((open) => !open)}
+          >
+            <AppIcon name="calendar" className="size-5 text-brand" />
+            Internship calendar
+            <ChevronDown className="report-caret" aria-hidden="true" strokeWidth={1.8} />
+          </button>
+          <span className="text-sm text-secondary-ink">
+            {startDate ? `Week 1 began ${normalizeDateToLongFormat(startDate)}` : "Set your Week 1 start date"}
+          </span>
         </div>
-
-        {/* Expandable Internship Calendar Drawer */}
-        {calendarOpen && (
-          <div id="report-calendar" className="pt-3 border-t border-line grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-            <div className="lg:col-span-4 space-y-2.5">
-              <label htmlFor="history-start-date" className="block text-xs font-medium text-secondary-ink">
-                Week 1 Start Date
-              </label>
-              <Input
-                id="history-start-date"
-                type="date"
-                value={startDate ?? ""}
-                disabled={isBusy}
-                onChange={(e) => void saveAnchorDate(e.target.value)}
-                className="bg-canvas focus:bg-white"
-              />
-              {savingAnchor && <RequestProgress label="Saving calendar…" slowLabel="Waiting for your calendar to sync." />}
-              <p className="text-xs text-secondary-ink leading-relaxed">
-                {startDate
-                  ? `Week 1 starts ${normalizeDateToLongFormat(startDate)}. Click any calendar week to open or create its sheet.`
-                  : "Pick your Week 1 Monday to auto-label Week 1, Week 2, and working hours."}
-              </p>
-            </div>
-
-            <div className={`lg:col-span-8 rounded-xl border border-line bg-canvas p-3 ${isBusy ? "pointer-events-none opacity-60" : ""}`}>
-              <InternshipCalendar
-                mode={startDate ? "week" : "anchor"}
-                startDateIso={startDate}
-                coveredFromTexts={coveredFromTexts}
-                holidayMondays={legacyHolidays}
-                calendarDays={calendarDays}
-                saving={savingAnchor || !online}
-                onChangeDay={saveCalendarDay}
-                onSaveHolidayWeek={saveHolidayWeek}
-                onRemoveHolidayWeek={(monIso) => void removeHolidayWeek(monIso)}
-                onSelectAnchor={(iso) => void saveAnchorDate(iso)}
-                onSelectWeek={(wk) => {
-                  const existing = !wk.isCustom ? reportByMondayIso.get(wk.mondayIso) : undefined;
-                  if (existing) {
-                    startNavTransition(() => {
-                      router.push(`/reports/${existing.id}`);
-                    });
-                    return;
-                  }
-                  void handleCreateReport({
-                    weekStartDate: wk.fromText,
-                    weekEndDate: wk.toText,
-                    title: wk.weekNumber ? `Week ${wk.weekNumber}` : undefined,
-                  });
-                }}
-              />
-            </div>
-          </div>
-        )}
-      </Card>
-
-      {reports.length > 0 && (
-        <div className="space-y-2.5">
-          {/* Compact Search + Filter Strip */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div className="relative flex-1 min-w-0 sm:max-w-sm">
-              <AppIcon name="search" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-4" />
-              <Input
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                aria-label="Search reports or notes"
-                placeholder="Search reports or notes"
-                className="bg-white pl-9 h-9"
-              />
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between sm:justify-end gap-1.5">
-              <div className="flex items-center gap-1">
-                {(["all", "ready", "draft"] as const).map((st) => (
-                  <button
-                    key={st}
-                    type="button"
-                    onClick={() => setStatusFilter(st)}
-                    className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium capitalize cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 transition-colors ${statusFilter === st
-                      ? "border-foreground bg-foreground text-canvas"
-                      : "border-control bg-white text-secondary-ink hover:bg-inset"
-                      }`}
-                  >
-                    {st}
-                  </button>
-                ))}
+        <div id="report-calendar" hidden={!calendarOpen}>
+          {calendarOpen && (
+            <div className="interface-enter border-t border-line py-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+              <div className="lg:col-span-4 space-y-2.5">
+                <label htmlFor="history-start-date" className="block text-xs font-medium text-secondary-ink">
+                  Week 1 Start Date
+                </label>
+                <Input
+                  id="history-start-date"
+                  type="date"
+                  value={startDate ?? ""}
+                  disabled={isBusy}
+                  onChange={(e) => void saveAnchorDate(e.target.value)}
+                  className="bg-canvas focus:bg-white"
+                />
+                {savingAnchor && <RequestProgress label="Saving calendar…" slowLabel="Waiting for your calendar to sync." />}
+                <p className="text-xs text-secondary-ink leading-relaxed">
+                  {startDate
+                    ? `Week 1 starts ${normalizeDateToLongFormat(startDate)}. Click any calendar week to open or create its sheet.`
+                    : "Pick your Week 1 Monday to auto-label Week 1, Week 2, and working hours."}
+                </p>
               </div>
 
-              <select
-                aria-label="Sort reports"
-                value={sortMode}
-                onChange={(e) => setSortMode(e.target.value as SortMode)}
-                className="h-9 sm:h-8 rounded-lg border border-control bg-white px-2.5 text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 focus:border-brand cursor-pointer"
-              >
-                <option value="newest">Newest</option>
-                <option value="oldest">Oldest</option>
-                <option value="week_asc">By Week</option>
-              </select>
-
-              {weekCategories.length > 1 && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={weeksBarOpen || weekFilter !== "all" ? "secondary" : "outline"}
-                  onClick={() => setWeeksBarOpen((v) => !v)}
-                >
-                  <span>{weekFilter === "all" ? "Weeks" : "Week Filter"}</span>
-                  {weeksBarOpen || weekFilter !== "all" ? <ChevronUp className="size-3.5" /> : <ChevronDown className="size-3.5" />}
-                </Button>
-              )}
-            </div>
-          </div>
-
-          {/* Collapsible Week filter strip */}
-          {(weeksBarOpen || weekFilter !== "all") && weekCategories.length > 1 && (
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 sm:flex-wrap sm:overflow-visible">
-              <button
-                type="button"
-                onClick={() => setWeekFilter("all")}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium cursor-pointer transition-colors ${weekFilter === "all"
-                  ? "border-brand bg-brand-soft text-brand-strong"
-                  : "border-control bg-white text-secondary-ink hover:bg-inset"
-                  }`}
-              >
-                <span>All</span>
-                <span className="font-mono text-xs text-muted-ink tabular-nums">{reports.length}</span>
-              </button>
-              {weekCategories.map(({ meta }) => {
-                const active = weekFilter === meta.key;
-                return (
-                  <button
-                    key={meta.key}
-                    type="button"
-                    onClick={() => setWeekFilter(active ? "all" : meta.key)}
-                    title={meta.rangeText}
-                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium cursor-pointer transition-colors ${active
-                      ? "border-brand bg-brand-soft text-brand-strong"
-                      : "border-control bg-white text-secondary-ink hover:bg-inset"
-                      }`}
-                  >
-                    <span>{meta.label}</span>
-                  </button>
-                );
-              })}
+              <div className={`lg:col-span-8 min-w-0 ${isBusy ? "pointer-events-none opacity-60" : ""}`}>
+                <InternshipCalendar
+                  mode={startDate ? "week" : "anchor"}
+                  startDateIso={startDate}
+                  coveredFromTexts={coveredFromTexts}
+                  holidayMondays={legacyHolidays}
+                  calendarDays={calendarDays}
+                  saving={savingAnchor || !online}
+                  onChangeDay={saveCalendarDay}
+                  onSaveHolidayWeek={saveHolidayWeek}
+                  onRemoveHolidayWeek={(monIso) => void removeHolidayWeek(monIso)}
+                  onSelectAnchor={(iso) => void saveAnchorDate(iso)}
+                  onSelectWeek={(wk) => {
+                    const existing = !wk.isCustom ? reportByMondayIso.get(wk.mondayIso) : undefined;
+                    if (existing) {
+                      startNavTransition(() => {
+                        router.push(`/reports/${existing.id}`);
+                      });
+                      return;
+                    }
+                    void handleCreateReport({
+                      weekStartDate: wk.fromText,
+                      weekEndDate: wk.toText,
+                      title: wk.weekNumber ? `Week ${wk.weekNumber}` : undefined,
+                    });
+                  }}
+                />
+              </div>
             </div>
           )}
         </div>
-      )}
+      </section>
 
-      {reports.length === 0 ? (
-        <StatusPanel
-          title="No weekly reports yet"
-          description="Create your first report to record work and hours for the week."
-          actions={
-            <Button
-              type="button"
-              variant="accent"
-              disabled={!canCreateReport || isBusy}
-              onClick={() => void handleCreateReport()}
-            >
-              {isCreatingReport ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />}
-              <span>{isCreatingReport ? "Creating…" : "New Report"}</span>
+      <section className="reports-library" aria-labelledby="reports-list-title">
+        <header className="reports-library-heading">
+          <div>
+            <h2 id="reports-list-title">Weekly record</h2>
+            {reports.length > 0 && (
+              <p aria-live="polite" className="text-sm text-secondary-ink">
+                {visibleReports.length === reports.length ? `${reports.length} saved report${reports.length === 1 ? "" : "s"}` : `Showing ${visibleReports.length} of ${reports.length} reports`}
+              </p>
+            )}
+          </div>
+          {exportTemplate && reports.length > 0 && (
+            <Button type="button" variant="ghost" disabled={isBusy} onClick={() => void handleExportAllZip()}>
+              {exportingAll ? <Loader2 className="size-4 animate-spin" /> : <AppIcon name="archive" className="size-4" />}
+              {exportingAll ? "Preparing ZIP…" : "Export all as ZIP"}
             </Button>
-          }
-        />
-      ) : visibleReports.length === 0 ? (
-        <StatusPanel
-          title="No matching reports"
-          description="Try a shorter search or reset the filters to see all reports."
-          actions={<Button className="mt-4" type="button" variant="outline" onClick={() => {
-            setQuery("");
-            setStatusFilter("all");
-            setWeekFilter("all");
-          }}>Clear search and filters</Button>}
-        />
-      ) : (
-        <div
-          aria-busy={isBusy}
-          className={`space-y-4 transition-opacity ${isCreatingReport ? "pointer-events-none opacity-70" : ""}`}
-        >
-          {groupedVisibleReports.map((group) => (
-            <section key={group.meta.key} className="space-y-2">
-              <div className="flex items-center justify-between gap-2 px-1">
-                <div className="flex items-center gap-1.5">
-                  <AppIcon name="calendar" className="size-4" />
-                  <h2 className="text-xs font-medium text-foreground">
-                    {group.meta.shortLabel}
-                  </h2>
+          )}
+        </header>
+
+        {reports.length > 0 && (
+          <div className="reports-tools">
+            <div className="relative min-w-0">
+              <AppIcon name="search" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-secondary-ink" />
+              <Input
+                type="search"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                aria-label="Search report titles and notes"
+                placeholder="Search reports"
+                className="min-h-11 pl-9"
+              />
+            </div>
+
+            <div className="reports-selects">
+              {weekCategories.length > 1 && (
+                <select
+                  aria-label="Filter reports by week"
+                  value={weekFilter}
+                  onChange={(event) => setWeekFilter(event.target.value)}
+                  className="ui-field min-h-11 cursor-pointer text-sm"
+                >
+                  <option value="all">All weeks</option>
+                  {weekCategories.map(({ meta }) => <option key={meta.key} value={meta.key}>{meta.label}</option>)}
+                </select>
+              )}
+              <select
+                aria-label="Sort reports"
+                value={sortMode}
+                onChange={(event) => setSortMode(event.target.value as SortMode)}
+                className="ui-field min-h-11 cursor-pointer text-sm"
+              >
+                <option value="newest">Newest first</option>
+                <option value="oldest">Oldest first</option>
+                <option value="week_asc">By report week</option>
+              </select>
+            </div>
+
+            <div role="group" aria-label="Report status" className="reports-status-filter">
+              {(["all", "ready", "draft"] as const).map((status) => (
+                <button
+                  key={status}
+                  type="button"
+                  aria-pressed={statusFilter === status}
+                  onClick={() => setStatusFilter(status)}
+                >
+                  {status === "all" ? "All reports" : status === "ready" ? "Ready" : "Drafts"}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {reports.length === 0 ? (
+          <div className="reports-empty">
+            <AppIcon name="document" className="size-6 text-brand" />
+            <div>
+              <h3>No weekly reports yet</h3>
+              <p>Start a report to record the work and hours from your first week.</p>
+            </div>
+            <Button type="button" disabled={!canCreateReport || isBusy || !online} onClick={() => void handleCreateReport()}>
+              <AppIcon name="add-file" className="size-4" />
+              New report
+            </Button>
+          </div>
+        ) : visibleReports.length === 0 ? (
+          <div className="reports-empty" role="status">
+            <AppIcon name="search" className="size-6 text-brand" />
+            <div>
+              <h3>No matching reports</h3>
+              <p>Try a shorter search or clear your filters.</p>
+            </div>
+            <Button type="button" variant="outline" onClick={() => {
+              setQuery("");
+              setStatusFilter("all");
+              setWeekFilter("all");
+            }}>Clear search and filters</Button>
+          </div>
+        ) : (
+          <div className="reports-ledger" aria-busy={isBusy}>
+            {groupedVisibleReports.map((group) => (
+              <section key={group.meta.key} className="report-week">
+                <div className="report-week-label">
+                  <h3>{group.meta.shortLabel}</h3>
+                  {(group.meta.weekNumber !== null || !group.meta.mondayIso) && <p>{group.meta.rangeText}</p>}
                 </div>
-                <span className="font-mono text-xs text-muted-ink tabular-nums">{group.meta.rangeText}</span>
-              </div>
 
-              <div className="space-y-2">
-                {group.items.map((report) => {
-                  const d = report.structured_data;
-                  const wkNum = resolveWeekNumber(startDate, d.date_from ?? "", holidayMondays);
-                  const dateFallback = [d.date_from, d.date_to].filter(Boolean).join(" – ") || "Untitled Weekly Report";
-                  const displayTitle = report.title.trim() || (wkNum !== null ? `Week ${wkNum}` : dateFallback);
-                  const ready = isReportReady(d);
-                  const isDetailsOpen = Boolean(expandedIds[report.id]);
-                  const created = new Date(report.created_at).toLocaleDateString(undefined, {
-                    year: "numeric",
-                    month: "short",
-                    day: "numeric",
-                  });
-                  const isRenaming = renamingId === report.id;
+                <div className="report-week-entries">
+                  {group.items.map((report) => {
+                    const d = report.structured_data;
+                    const wkNum = resolveWeekNumber(startDate, d.date_from ?? "", holidayMondays);
+                    const dateFallback = [d.date_from, d.date_to].filter(Boolean).join(" – ") || "Untitled Weekly Report";
+                    const displayTitle = report.title.trim() || (wkNum !== null ? `Week ${wkNum}` : dateFallback);
+                    const ready = isReportReady(d);
+                    const isDetailsOpen = Boolean(expandedIds[report.id]);
+                    const created = new Date(report.created_at).toLocaleDateString(undefined, {
+                      year: "numeric",
+                      month: "short",
+                      day: "numeric",
+                    });
+                    const isRenaming = renamingId === report.id;
 
-                  // Resolve immediate next non-holiday week to avoid duplicate creation per week
-                  const currentMonIso = getReportWeekMondayIso(d.date_from, d.date_to);
-                  let nextMonDate = currentMonIso ? parseIsoDate(currentMonIso) : null;
-                  if (nextMonDate) {
-                    const holSet = new Set(holidayMondays);
-                    for (let step = 1; step <= 26; step++) {
-                      const candidate = addDays(nextMonDate, step * 7);
-                      if (!holSet.has(toIsoDate(candidate))) {
-                        nextMonDate = candidate;
-                        break;
+                    // Resolve immediate next non-holiday week to avoid duplicate creation per week
+                    const currentMonIso = getReportWeekMondayIso(d.date_from, d.date_to);
+                    let nextMonDate = currentMonIso ? parseIsoDate(currentMonIso) : null;
+                    if (nextMonDate) {
+                      const holSet = new Set(holidayMondays);
+                      for (let step = 1; step <= 26; step++) {
+                        const candidate = addDays(nextMonDate, step * 7);
+                        if (!holSet.has(toIsoDate(candidate))) {
+                          nextMonDate = candidate;
+                          break;
+                        }
                       }
                     }
-                  }
-                  const nextMonIso = nextMonDate ? toIsoDate(nextMonDate) : null;
-                  const nextRange = nextMonIso ? formatWeekRangeFromMondayIso(nextMonIso) : null;
-                  const nextExisting = nextMonIso ? reportByMondayIso.get(nextMonIso) : undefined;
-                  const nextWkNum = nextRange ? resolveWeekNumber(startDate, nextRange.fromText, holidayMondays) : null;
-                  const hasExtraDetails = Boolean(report.raw_notes || d.intern_name_last_first || d.office);
-
-                  return (
-                    <Card
-                      key={report.id}
-                      className="p-3.5 sm:p-4 space-y-2.5 hover:border-line transition-colors"
-                    >
-                      {/* Clean Title + Single Summary Line */}
-                      <div className="min-w-0 space-y-1.5">
-                        {isRenaming ? (
-                          <form
-                            onSubmit={(e) => {
-                              e.preventDefault();
-                              void saveRename(report.id);
-                            }}
-                            className="flex flex-wrap items-center gap-1.5"
-                          >
-                            <Input
-                              type="text"
-                              value={renameValue}
-                              onChange={(e) => setRenameValue(e.target.value)}
-                              maxLength={120}
-                              autoFocus
-                              placeholder="Enter report title..."
-                              className="h-8 max-w-sm border-brand"
-                            />
-                            <Button
-                              type="submit"
-                              size="sm"
-                              disabled={savingRename || !renameValue.trim() || renameValue.trim() === displayTitle}
-                              title="Save title"
+                    const nextMonIso = nextMonDate ? toIsoDate(nextMonDate) : null;
+                    const nextRange = nextMonIso ? formatWeekRangeFromMondayIso(nextMonIso) : null;
+                    const nextExisting = nextMonIso ? reportByMondayIso.get(nextMonIso) : undefined;
+                    const nextWkNum = nextRange ? resolveWeekNumber(startDate, nextRange.fromText, holidayMondays) : null;
+                    return (
+                      <article key={report.id} className="report-entry">
+                        <div className="report-entry-main">
+                          {isRenaming ? (
+                            <form
+                              onSubmit={(event) => {
+                                event.preventDefault();
+                                void saveRename(report.id);
+                              }}
+                              className="flex min-w-0 flex-wrap items-center gap-2"
                             >
-                              <Check className="h-3.5 w-3.5" />
-                              <span>Save</span>
-                            </Button>
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              onClick={() => setRenamingId(null)}
-                              title="Cancel"
-                            >
-                              <X className="h-3.5 w-3.5" />
-                              <span>Cancel</span>
-                            </Button>
-                          </form>
-                        ) : (
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="flex items-center gap-2 min-w-0">
-                              <span
-                                className={`size-1.5 rounded-full shrink-0 ${ready ? "bg-positive" : "bg-brand"}`}
+                              <Input
+                                type="text"
+                                aria-label="Report title"
+                                value={renameValue}
+                                onChange={(event) => setRenameValue(event.target.value)}
+                                maxLength={120}
+                                autoFocus
+                                className="min-h-11"
                               />
-                              <Link
-                                href={`/reports/${report.id}`}
-                                className="text-sm sm:text-base font-medium text-foreground hover:text-brand-strong transition-colors truncate"
-                              >
-                                {displayTitle}
+                              <Button type="submit" disabled={savingRename || !renameValue.trim() || renameValue.trim() === displayTitle}>
+                                <Check className="size-4" aria-hidden="true" /> Save
+                              </Button>
+                              <Button type="button" variant="ghost" onClick={() => setRenamingId(null)}>Cancel</Button>
+                            </form>
+                          ) : (
+                            <h4 className="report-entry-title">
+                              <Link href={`/reports/${report.id}`}>
+                                <span>{displayTitle}</span>
+                                <OpenReportIcon />
                               </Link>
-                              <button
-                                type="button"
-                                onClick={() => startRename(report)}
-                                className="inline-flex shrink-0 items-center justify-center rounded-md p-1 text-muted-ink hover:bg-inset hover:text-foreground transition-colors cursor-pointer"
-                                title="Rename report"
-                                aria-label="Rename report"
-                              >
-                                <AppIcon name="edit" className="size-3.5" />
-                              </button>
-                            </div>
-
-                            <div className="flex items-center gap-2 shrink-0">
-                              <span className="font-mono text-xs text-secondary-ink tabular-nums">
-                                <span className={ready ? "text-positive font-medium" : "text-warning"}>
-                                  {ready ? "Ready" : "Draft"}
-                                </span>
-                                {d.hours_this_week ? ` · ${d.hours_this_week}h` : ""}
-                              </span>
-
-                              {hasExtraDetails && (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setExpandedIds((prev) => ({ ...prev, [report.id]: !prev[report.id] }))
-                                  }
-                                  className="inline-flex items-center gap-0.5 rounded-md border border-line bg-canvas px-2 py-0.5 text-[11px] font-medium text-secondary-ink hover:bg-inset cursor-pointer"
-                                >
-                                  <span>{isDetailsOpen ? "Hide" : "Details"}</span>
-                                  {isDetailsOpen ? <ChevronUp className="size-3" /> : <ChevronDown className="size-3" />}
-                                </button>
-                              )}
-                            </div>
+                            </h4>
+                          )}
+                          <div className="report-entry-meta">
+                            <span className={ready ? "report-ready" : "report-draft"}>{ready ? "Ready" : "Draft"}</span>
+                            {d.hours_this_week && <span>{d.hours_this_week} h</span>}
                           </div>
-                        )}
-
-                        {isDetailsOpen && (
-                          <div className="rounded-lg bg-canvas border border-line px-3 py-2 space-y-1 text-xs text-secondary-ink">
-                            <p className="flex flex-wrap items-center gap-1.5">
-                              <span>Created {created}</span>
-                              {d.office ? <span>· {d.office}</span> : null}
-                              {d.intern_name_last_first ? <span>· {d.intern_name_last_first}</span> : null}
-                              {d.total_hours_worked ? <span>· {d.total_hours_worked} total hrs</span> : null}
-                            </p>
-                            {report.raw_notes && (
-                              <p className="text-foreground line-clamp-3">{report.raw_notes}</p>
-                            )}
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Concise Action Bar */}
-                      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-line">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <Link
-                            href={`/reports/${report.id}`}
-                            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-foreground px-3 text-xs font-medium text-canvas hover:bg-ink-hover transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                          <button
+                            type="button"
+                            aria-label={`${isDetailsOpen ? "Hide" : "Show"} details and actions for ${displayTitle}`}
+                            aria-expanded={isDetailsOpen}
+                            aria-controls={`report-detail-${report.id}`}
+                            onClick={() => setExpandedIds((previous) => ({ ...previous, [report.id]: !isDetailsOpen }))}
+                            className="report-link-button"
                           >
-                            <OpenLinkContent />
-                          </Link>
-
-                          {exportTemplate && (
-                            <>
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                disabled={isBusy}
-                                onClick={() => setPreviewReport(report)}
-                                title="Preview Word document"
-                              >
-                                <AppIcon name="eye" className="size-4" />
-                                <span>Preview</span>
-                              </Button>
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                disabled={isBusy}
-                                onClick={() => void handleQuickDownload(report, displayTitle)}
-                                title="Download .docx"
-                              >
-                                {downloadingId === report.id ? (
-                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                ) : (
-                                  <AppIcon name="download" className="size-4" />
-                                )}
-                                <span>{downloadingId === report.id ? "Saving..." : ".docx"}</span>
-                              </Button>
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                disabled={isBusy}
-                                onClick={() => void handleQuickDownloadPdf(report, displayTitle)}
-                                title="Export 1-page Letter PDF"
-                              >
-                                {downloadingPdfId === report.id ? (
-                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                ) : (
-                                  <AppIcon name="pdf" className="size-4" />
-                                )}
-                                <span>{downloadingPdfId === report.id ? "PDF..." : ".pdf"}</span>
-                              </Button>
-                            </>
-                          )}
-
-                          {!nextExisting && (
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="secondary"
-                              disabled={!canCreateReport || isBusy}
-                              onClick={() =>
-                                void handleCreateReport({
-                                  duplicateFromId: report.id,
-                                  ...(nextRange
-                                    ? {
-                                      weekStartDate: nextRange.fromText,
-                                      weekEndDate: nextRange.toText,
-                                      title: nextWkNum ? `Week ${nextWkNum}` : undefined,
-                                    }
-                                    : {}),
-                                })
-                              }
-                              title="Duplicate defaults into next week"
-                            >
-                              {duplicatingId === report.id ? (
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                              ) : (
-                                <CopyPlus className="size-3.5 text-brand" />
-                              )}
-                              <span>
-                                {duplicatingId === report.id
-                                  ? "Creating..."
-                                  : nextWkNum
-                                    ? `+ Week ${nextWkNum}`
-                                    : "Duplicate"}
-                              </span>
-                            </Button>
-                          )}
+                            Details
+                            <ChevronDown className="report-caret" aria-hidden="true" strokeWidth={1.8} />
+                          </button>
                         </div>
 
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => setConfirmDelete({ id: report.id, title: displayTitle })}
-                          disabled={isBusy}
-                          aria-label={`Delete ${displayTitle}`}
-                          title="Delete report"
-                          className="ml-auto text-muted-ink hover:text-red-700 hover:bg-red-50"
-                        >
-                          <Trash2 className="size-3.5" />
-                          <span className="hidden sm:inline">{deletingId === report.id ? "Deleting..." : "Delete"}</span>
-                        </Button>
-                      </div>
-                    </Card>
-                  );
-                })}
-              </div>
-            </section>
-          ))}
-        </div>
-      )}
+                        <div id={`report-detail-${report.id}`} hidden={!isDetailsOpen}>
+                          {isDetailsOpen && (
+                            <div className="report-entry-detail interface-enter">
+                              <p className="flex flex-wrap items-center gap-2 text-sm text-secondary-ink">
+                                <span>Created {created}</span>
+                                {d.office && <span>· {d.office}</span>}
+                                {d.intern_name_last_first && <span>· {d.intern_name_last_first}</span>}
+                                {d.total_hours_worked && <span>· {d.total_hours_worked} total hrs</span>}
+                              </p>
+                              {report.raw_notes && <p className="mt-2 max-w-prose text-sm text-foreground line-clamp-3">{report.raw_notes}</p>}
+                              <div className="report-entry-actions">
+                                <Button type="button" variant="ghost" disabled={isBusy || !online} onClick={() => startRename(report)}>
+                                  <AppIcon name="edit" className="size-4" /> Rename
+                                </Button>
+
+                                {exportTemplate && (
+                                  <>
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      disabled={isBusy}
+                                      onClick={() => setPreviewReport(report)}
+                                      title="Preview Word document"
+                                    >
+                                      <AppIcon name="eye" className="size-4" />
+                                      <span>Preview</span>
+                                    </Button>
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      disabled={isBusy}
+                                      onClick={() => void handleQuickDownload(report, displayTitle)}
+                                      title="Download .docx"
+                                    >
+                                      {downloadingId === report.id ? (
+                                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                      ) : (
+                                        <AppIcon name="download" className="size-4" />
+                                      )}
+                                      <span>{downloadingId === report.id ? "Saving…" : "Word"}</span>
+                                    </Button>
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      disabled={isBusy}
+                                      onClick={() => void handleQuickDownloadPdf(report, displayTitle)}
+                                      title="Download Letter PDF"
+                                    >
+                                      {downloadingPdfId === report.id ? (
+                                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                      ) : (
+                                        <AppIcon name="pdf" className="size-4" />
+                                      )}
+                                      <span>{downloadingPdfId === report.id ? "Preparing PDF…" : "PDF"}</span>
+                                    </Button>
+                                  </>
+                                )}
+
+                                {!nextExisting && (
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    disabled={!canCreateReport || isBusy || !online}
+                                    onClick={() =>
+                                      void handleCreateReport({
+                                        duplicateFromId: report.id,
+                                        ...(nextRange
+                                          ? {
+                                            weekStartDate: nextRange.fromText,
+                                            weekEndDate: nextRange.toText,
+                                            title: nextWkNum ? `Week ${nextWkNum}` : undefined,
+                                          }
+                                          : {}),
+                                      })
+                                    }
+                                    title="Duplicate defaults into next week"
+                                  >
+                                    {duplicatingId === report.id ? (
+                                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                    ) : (
+                                      <CopyPlus className="size-3.5 text-brand" />
+                                    )}
+                                    <span>
+                                      {duplicatingId === report.id
+                                        ? "Creating…"
+                                        : nextWkNum
+                                          ? `+ Week ${nextWkNum}`
+                                          : "Duplicate"}
+                                    </span>
+                                  </Button>
+                                )}
+
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  disabled={isBusy || !online}
+                                  onClick={() => setConfirmDelete({ id: report.id, title: displayTitle })}
+                                  aria-label={`Delete ${displayTitle}`}
+                                  className="text-danger hover:text-danger hover:bg-danger-soft"
+                                >
+                                  <Trash2 className="size-4" aria-hidden="true" strokeWidth={1.8} />
+                                  {deletingId === report.id ? "Deleting…" : "Delete"}
+                                </Button>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              </section>
+            ))}
+          </div>
+        )}
+      </section>
 
       {/* Quick Document Preview Modal directly from My Reports */}
       {exportTemplate && previewReport && (

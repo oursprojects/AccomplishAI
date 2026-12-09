@@ -75,7 +75,7 @@ export function AppIcon({ name, className }: { name: AppIconName; className?: st
   if (name === "google" || name === "facebook") {
     return (
       <img
-        src={`/icons/icons8/${name}.png`}
+        src={name === "google" ? "/icons/google-g.png" : "/icons/icons8/facebook.png"}
         alt=""
         width={18}
         height={18}
