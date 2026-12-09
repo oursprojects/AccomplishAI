@@ -247,6 +247,7 @@ export function AppShell({
       });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not create report.");
+    } finally {
       setCreatingReport(false);
     }
   }
@@ -255,7 +256,7 @@ export function AppShell({
     navItems.find((i) => isNavActive(i))?.label ?? "Accomplish AI";
 
   return (
-    <div className="relative min-h-dvh flex flex-col md:flex-row bg-[#F7F4EE] text-[#1F1B16] overflow-x-clip">
+    <div className="relative min-h-dvh flex flex-col md:flex-row bg-[#F5F7FB] text-[#1F1B16] overflow-x-clip">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 rounded-lg bg-[#1F1B16] px-3 py-2 text-xs font-medium text-[#F7F4EE] shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
@@ -268,9 +269,9 @@ export function AppShell({
         <div
           role="progressbar"
           aria-label="Loading page"
-          className="fixed top-0 left-0 right-0 z-50 h-0.5 bg-[#EFE9DF] overflow-hidden"
+          className="fixed top-0 left-0 right-0 z-50 h-0.5 bg-[#DCE5F6] overflow-hidden"
         >
-          <div className="h-full w-1/2 bg-[#1D4ED8] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]" />
+          <div className="archival-progress-bar h-full w-1/3 bg-[#1D4ED8]" />
         </div>
       )}
 
@@ -584,9 +585,9 @@ export function AppShell({
         <main
           id="main-content"
           tabIndex={-1}
-          className="flex-1 min-w-0 px-4 sm:px-6 lg:px-8 py-6 pb-[max(5rem,env(safe-area-inset-bottom))] focus:outline-none"
+          className="flex-1 min-w-0 px-4 sm:px-6 lg:px-8 py-5 sm:py-7 pb-[max(5rem,env(safe-area-inset-bottom))] focus:outline-none"
         >
-          <div className="mx-auto w-full max-w-[1440px]">
+          <div className="mx-auto w-full max-w-[1360px]">
             {children}
           </div>
         </main>

@@ -24,7 +24,7 @@ async function ReportsHomeContent({
     redirect(`/reports/${encodeURIComponent(reportId)}`);
   }
 
-  const [{ data }, { data: profile }, review] = await Promise.all([
+  const [{ data, error: reportsError }, { data: profile, error: profileError }, review] = await Promise.all([
     supabase
       .from("reports")
       .select("id, title, raw_notes, structured_data, created_at, updated_at")
@@ -40,6 +40,8 @@ async function ReportsHomeContent({
       .maybeSingle(),
     ensureFastActiveTemplateReview(supabase, user.id).catch(() => null),
   ]);
+
+  if (reportsError || profileError) throw new Error("Could not load reports or profile.");
 
   const fetchedCount = data?.length ?? 0;
   const quota = await getUserQuotaStatus(
@@ -68,6 +70,7 @@ async function ReportsHomeContent({
         maxReports={quota.maxReports}
         canCreateReport={quota.canCreateReport}
         initialStartDate={profile?.internship_start_date ?? null}
+        initialCalendarDays={user.user_metadata.calendar_days}
         initialHolidayMondays={normalizeHolidayMondays(user.user_metadata?.holiday_mondays)}
         targetOjtHours={profile?.target_ojt_hours ?? 486}
         exportTemplate={

@@ -36,6 +36,7 @@ async function ProfileContent() {
       internship_start_date: null,
       target_ojt_hours: 486,
     }),
+    calendar_days: user.user_metadata.calendar_days,
     holiday_mondays: normalizeHolidayMondays(user.user_metadata?.holiday_mondays),
   };
 

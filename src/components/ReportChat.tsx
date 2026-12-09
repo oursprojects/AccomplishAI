@@ -8,6 +8,7 @@ import {
   Square,
   X,
 } from "lucide-react";
+import { useOnline } from "@/components/ConnectionStatus";
 import { Icons8Icon } from "@/components/icons/Icons8Icon";
 import type { QuotaStatus } from "@/lib/admin";
 import { consumeChatSseStream } from "@/lib/ai/chat-stream";
@@ -48,6 +49,8 @@ interface ReportStreamDraft {
 
 interface ReportChatProps {
   reportId: string;
+  userId: string;
+  sessionExpired: boolean;
   data: ReportData;
   quota: QuotaStatus;
   maxChatMessages: number;
@@ -56,6 +59,7 @@ interface ReportChatProps {
   onUndo: () => void;
   onMessagesChange: (next: ChatTurn[]) => void;
   onAiDataUpdate: (next: ReportData) => void;
+  onSessionExpired?: () => void;
   onQuotaChange: (next: QuotaStatus) => void;
   onClearChat: () => void;
   onOpenPreview: () => void;
@@ -73,6 +77,8 @@ function getMissingSummary(data: ReportData): string[] {
 
 export function ReportChat({
   reportId,
+  userId,
+  sessionExpired,
   data,
   quota,
   maxChatMessages,
@@ -82,10 +88,25 @@ export function ReportChat({
   onMessagesChange,
   onAiDataUpdate,
   onQuotaChange,
+  onSessionExpired,
   onClearChat,
   onOpenPreview,
 }: ReportChatProps) {
   const [input, setInput] = useState("");
+  const online = useOnline();
+  const composerKey = `accomplish:report-message:${userId}:${reportId}`;
+
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      try {
+        const cached = window.localStorage.getItem(composerKey);
+        if (cached) setInput((current) => current || cached);
+      } catch {
+        // Browser storage may be unavailable.
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [composerKey]);
   const [sending, setSending] = useState(false);
   const [reasoningMode, setReasoningMode] = useState<"fast" | "think">("fast");
   const [attachedImages, setAttachedImages] = useState<AttachedChatFile[]>([]);
@@ -151,7 +172,7 @@ export function ReportChat({
 
   const quotaBlocked = !quota.allowed;
   const contextCount = messages.length;
-  const composerDisabled = sending || quotaBlocked;
+  const composerDisabled = sending || quotaBlocked || !online || sessionExpired;
   void maxChatMessages;
 
   function handleStop() {
@@ -245,6 +266,10 @@ export function ReportChat({
         }>(res);
         if (json?.quota) onQuotaChange(json.quota);
 
+        if (res.status === 401) {
+          onSessionExpired?.();
+          throw new Error("Your session expired. Sign in again to continue.");
+        }
         if (res.status === 429 && attempt < 1) {
           const waitSecs = Math.max(2, Math.min(8, Number(json?.retryAfterSeconds ?? 4)));
           setQueueNotice(`High concurrent traffic — retrying automatically in ${waitSecs}s…`);
@@ -275,6 +300,13 @@ export function ReportChat({
           updatedKeys: json.updatedKeys,
         };
         onMessagesChange([...nextHistory, assistantTurn]);
+      try {
+        if (window.localStorage.getItem(composerKey)?.trim() === nextHistory.at(-1)?.content) {
+          window.localStorage.removeItem(composerKey);
+        }
+      } catch {
+        // Browser storage may be unavailable.
+      }
         return;
       }
 
@@ -410,7 +442,7 @@ export function ReportChat({
   }
 
   async function handleRegenerate() {
-    if (sending || messages.length < 2) return;
+    if (sending || !online || sessionExpired || messages.length < 2) return;
     const lastIdx = messages.length - 1;
     const baseHistory = messages[lastIdx]?.role === "assistant" ? messages.slice(0, lastIdx) : messages;
     if (!baseHistory.some((m) => m.role === "user")) return;
@@ -425,7 +457,7 @@ export function ReportChat({
   }
 
   async function retryLastFailed() {
-    if (!failedRetryPayload || sending) return;
+    if (!failedRetryPayload || sending || !online || sessionExpired) return;
     setError(null);
     setQueueNotice(null);
     setSending(true);
@@ -690,6 +722,12 @@ export function ReportChat({
             value={input}
             onChange={(e) => {
               setInput(e.target.value);
+              try {
+                if (e.target.value) window.localStorage.setItem(composerKey, e.target.value);
+                else window.localStorage.removeItem(composerKey);
+              } catch {
+                // Browser storage may be unavailable.
+              }
               const el = e.currentTarget;
               el.style.height = "auto";
               const nextH = Math.min(el.scrollHeight, 120);
@@ -715,7 +753,8 @@ export function ReportChat({
                 void handleImagesSelected(dt.files);
               }
             }}
-            disabled={composerDisabled}
+            disabled={sending}
+            aria-label="Report message"
             placeholder="Ask AI, paste notes, or paste screenshots"
             className="w-full bg-transparent py-1 text-base sm:text-sm leading-snug text-[#1F1B16] placeholder:text-[#7B7266] outline-none resize-none overflow-hidden max-h-[120px] disabled:opacity-60"
           />

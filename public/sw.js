@@ -1,6 +1,7 @@
 // Accomplish AI Service Worker — enables real PWA installation & offline shell resilience
-const CACHE_NAME = "accomplish-ai-static-v1";
+const CACHE_NAME = "accomplish-ai-static-v2";
 const PRECACHE_ASSETS = [
+  "/offline.html",
   "/logo.png",
   "/icons/pwa-192.png",
   "/icons/pwa-512.png",
@@ -71,8 +72,8 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Network-first for page navigations cleanly passing through browser navigation
+  // Cache only the generic offline page, never a signed-in document.
   if (request.mode === "navigate") {
-    event.respondWith(fetch(request));
+    event.respondWith(fetch(request).catch(async () => (await caches.match("/offline.html")) ?? Response.error()));
   }
 });

@@ -5,7 +5,7 @@ import { checkBurstRateLimit, getManilaTodayIso, getQuotaAndAiSettings, getUserQ
 import {
   buildInternshipWeeks,
   getReportWeekMondayIso,
-  normalizeHolidayMondays,
+  getNonWorkingWeekMondays,
   parseHoursNumber,
   resolveWeekNumber,
 } from "@/lib/internship-calendar";
@@ -196,7 +196,7 @@ export async function POST(request: Request) {
     const prevTotalNum = parseHoursNumber(prevTotalRaw) ?? 0;
 
     const startIso = profile?.internship_start_date ?? null;
-    const holidayMondays = normalizeHolidayMondays(user.user_metadata?.holiday_mondays);
+    const holidayMondays = getNonWorkingWeekMondays(user.user_metadata.holiday_mondays, user.user_metadata.calendar_days);
     const calendarWeeks = buildInternshipWeeks(startIso, 16, holidayMondays);
     const currentWeekNumber = resolveWeekNumber(startIso, workingData.date_from, holidayMondays);
 
@@ -216,6 +216,7 @@ Defaults: ${compactJsonString({
       internship_start_date: startIso,
     })}
 Calendar: ${compactJsonString(relevantWeeks.map((w) => ({ w: w.weekNumber, from: w.fromText, to: w.toText })), "[]")}
+Calendar dates: ${compactJsonString(user.user_metadata.calendar_days.slice(0, 60), "[]")}
 Prev report: ${compactJsonString(latestPrev)}
 Live fields: ${compactJsonString(workingData)}
 

@@ -97,13 +97,13 @@ export async function getAiProvidersConfig(
   }
 
   const { data, error } = await supabase
-    .from("admin_settings")
+    .from("ai_provider_settings")
     .select("ai_routing_mode, ai_providers_json")
     .eq("id", 1)
     .maybeSingle();
 
-  if (error) {
-    // Graceful fallback if migration 0018 has not been run yet
+  if (error || !data) {
+    // Graceful fallback if the provider settings table is unavailable
     const fallback: AiProvidersRuntimeConfig = {
       routingMode: "manual",
       providers: [],
@@ -143,7 +143,7 @@ export async function saveAiProvidersConfig(
   if (!existing.schemaReady) {
     return {
       ok: false,
-      error: "Database migration 0018_requests_and_ai_providers.sql must be applied before saving AI provider connections.",
+      error: "Database migration 0021_private_ai_providers.sql must be applied before saving AI provider connections.",
     };
   }
 
@@ -179,7 +179,7 @@ export async function saveAiProvidersConfig(
   const routingMode: AiRoutingMode = input.routingMode === "auto" ? "auto" : "manual";
 
   const { error } = await supabase
-    .from("admin_settings")
+    .from("ai_provider_settings")
     .update({
       ai_routing_mode: routingMode,
       ai_providers_json: merged as unknown as Json,

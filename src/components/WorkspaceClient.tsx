@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -10,14 +10,15 @@ import {
   Save,
   X,
 } from "lucide-react";
-import { emptyReport, DAYS, type ReportData } from "@/lib/report-schema";
+import { emptyReport, DAYS, reportDataStrictSchema, type ReportData } from "@/lib/report-schema";
 import { parseJsonResponse } from "@/lib/client-json";
-import { parseHoursNumber } from "@/lib/internship-calendar";
+import { parseHoursNumber, type CalendarDay } from "@/lib/internship-calendar";
 import type { Profile } from "@/lib/supabase/database.types";
 import type { TemplateReview } from "@/lib/templates/pipeline";
 import type { QuotaStatus } from "@/lib/admin";
 import { AnimatedCheckIcon } from "@/components/icons/AnimatedIcons";
 import { Icons8Icon } from "@/components/icons/Icons8Icon";
+import { RequestProgress, useOnline } from "@/components/ConnectionStatus";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -43,6 +44,7 @@ interface WorkspaceClientProps {
     "name_last_first" | "name_first_last" | "office" | "default_verifier" | "default_daily_hours" | "internship_start_date"
   >;
   holidayMondays?: string[];
+  calendarDays?: CalendarDay[];
   previousTotalHours?: string;
   initialReview: TemplateReview | null;
   initialReport: {
@@ -88,8 +90,10 @@ function formSnapshotOf(title: string, data: ReportData): string {
 }
 
 export function WorkspaceClient({
+  userId,
   profile,
   holidayMondays = [],
+  calendarDays = [],
   previousTotalHours = "",
   initialReview,
   initialReport,
@@ -124,6 +128,7 @@ export function WorkspaceClient({
     () => formSnapshotOf(initialReport.title ?? "", initialSeeded),
     [initialReport.title, initialSeeded],
   );
+  const originalServerSnapshotRef = useRef(serverSnapshot);
   const lastServerSnapshotRef = useRef(serverSnapshot);
   useEffect(() => {
     if (serverSnapshot === lastServerSnapshotRef.current) return;
@@ -155,7 +160,15 @@ export function WorkspaceClient({
   const [tab, setTab] = useState<WorkspaceTab>("preview");
   const [desktopLeftMode, setDesktopLeftMode] = useState<"chat" | "edit">("chat");
 
+  const online = useOnline();
   const [saving, setSaving] = useState(false);
+  const [sessionExpired, setSessionExpired] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [needsDraftReview, setNeedsDraftReview] = useState(false);
+  const [draftReady, setDraftReady] = useState(false);
+  const [draftStored, setDraftStored] = useState(false);
+  const saveInFlight = useRef(false);
+  const draftKey = `accomplish:report-draft:${userId}:${initialReport.id}`;
   const [confirming, setConfirming] = useState(false);
   const [quickNotesOpen, setQuickNotesOpen] = useState(false);
   const [quickNotesText, setQuickNotesText] = useState("");
@@ -163,7 +176,7 @@ export function WorkspaceClient({
 
   async function handleQuickFillNotes(e: React.FormEvent) {
     e.preventDefault();
-    if (!quickNotesText.trim() || generatingFromNotes) return;
+    if (!quickNotesText.trim() || generatingFromNotes || !online || sessionExpired) return;
     setGeneratingFromNotes(true);
     try {
       const res = await fetch("/api/generate-report", {
@@ -180,6 +193,10 @@ export function WorkspaceClient({
         error?: string;
       }>(res);
       if (json?.quota) setQuota(json.quota);
+      if (res.status === 401) {
+        setSessionExpired(true);
+        return;
+      }
       if (!res.ok || !json?.structuredData) {
         throw new Error(json?.error ?? `Failed to fill report from notes (HTTP ${res.status}).`);
       }
@@ -221,10 +238,12 @@ export function WorkspaceClient({
 
   function handleDataChange(next: ReportData) {
     pushUndoSnapshot(title, data);
+    setSaveError(null);
     setData(next);
   }
 
   function handleTitleChange(nextTitle: string) {
+    setSaveError(null);
     setTitle(nextTitle);
   }
 
@@ -232,27 +251,9 @@ export function WorkspaceClient({
     pushUndoSnapshot(title, data);
     setData(next);
     // AI route already persisted structuredData to DB, keep saved snapshot in sync
-    savedStateRef.current = { title, data: next };
-    setSavedSnapshot(formSnapshotOf(title, next));
-  }
-
-  async function persistReportPatch(nextTitle: string, nextData: ReportData, nextMsgs?: ChatTurn[]) {
-    const serialized = nextMsgs?.map(({ id, role, content, toolActions, mcpToolsUsed }) => ({
-      id,
-      role,
-      content,
-      ...(toolActions ? { toolActions } : {}),
-      ...(mcpToolsUsed ? { mcpToolsUsed } : {}),
-    }));
-    await fetch(`/api/reports/${initialReport.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        title: nextTitle.trim(),
-        structuredData: nextData,
-        ...(serialized ? { chatMessages: serialized } : {}),
-      }),
-    }).catch(() => { });
+    const lastSavedTitle = savedStateRef.current.title;
+    savedStateRef.current = { title: lastSavedTitle, data: next };
+    setSavedSnapshot(formSnapshotOf(lastSavedTitle, next));
   }
 
   function handleUndo() {
@@ -262,7 +263,7 @@ export function WorkspaceClient({
     setTitle(prev.title);
     setData(prev.data);
     toast.info("Reverted the last change.");
-    void persistReportPatch(prev.title, prev.data);
+    setSaveError(null);
   }
 
   function handleCancelChanges() {
@@ -270,6 +271,8 @@ export function WorkspaceClient({
     pushUndoSnapshot(title, data);
     setTitle(baseline.title);
     setData(baseline.data);
+    setSaveError(null);
+    setNeedsDraftReview(false);
     toast.info("Cancelled unsaved edits and restored last saved version.");
   }
 
@@ -289,6 +292,10 @@ export function WorkspaceClient({
           })),
         }),
       });
+      if (res.status === 401) {
+        setSessionExpired(true);
+        return;
+      }
       const json = await parseJsonResponse<{ review?: TemplateReview; error?: string }>(res);
       if (!res.ok || !json?.review) {
         throw new Error(json?.error ?? `Could not confirm template (HTTP ${res.status}).`);
@@ -302,46 +309,51 @@ export function WorkspaceClient({
     }
   }
 
-  async function handleSave() {
-    if (!hasChanges || saving) return;
+  const saveReport = useCallback(async (manual: boolean) => {
+    if (!hasChanges || saveInFlight.current || !online || sessionExpired) return;
+    saveInFlight.current = true;
+    setSaveError(null);
     setSaving(true);
     try {
-      const userNotes = messages
-        .filter((m) => m.role === "user")
-        .map((m) => m.content)
-        .join("\n");
-      const rawNotes = userNotes || initialReport.raw_notes || "";
-      const serializedMsgs = messages.map(({ id, role, content, toolActions, mcpToolsUsed }) => ({
-        id,
-        role,
-        content,
-        ...(toolActions ? { toolActions } : {}),
-        ...(mcpToolsUsed ? { mcpToolsUsed } : {}),
-      }));
-
+      const notes = messages.filter((message) => message.role === "user").map((message) => message.content).join("\n");
       const res = await fetch(`/api/reports/${initialReport.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(20000),
         body: JSON.stringify({
           title: title.trim(),
-          rawNotes,
           structuredData: data,
-          chatMessages: serializedMsgs,
+          ...(manual ? {
+            rawNotes: notes || initialReport.raw_notes || "",
+            chatMessages: messages.map(({ id, role, content, toolActions, mcpToolsUsed }) => ({ id, role, content, toolActions, mcpToolsUsed })),
+          } : {}),
         }),
       });
+      if (res.status === 401) {
+        setSessionExpired(true);
+        return;
+      }
       const json = await parseJsonResponse<{ report?: { id: string }; error?: string }>(res);
       if (!res.ok || !json?.report) {
-        throw new Error(json?.error ?? `Could not save report (HTTP ${res.status}).`);
+        setSaveError(res.status === 403 || res.status === 404
+          ? "You no longer have access to save this report. Return to My Reports or ask your administrator."
+          : json?.error ?? "We couldn’t save this report. Try again.");
+        return;
       }
-
       savedStateRef.current = { title: title.trim(), data };
-      setSavedSnapshot(formSnapshotOf(title.trim(), data));
-      toast.success("Saved changes to this report.");
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not save report.");
+      setNeedsDraftReview(false);
+      setSavedSnapshot(formSnapshotOf(title, data));
+      if (manual) toast.success("Report saved. Open Document to preview or download it.");
+    } catch {
+      setSaveError("The connection was interrupted before the save finished. Try again when you’re connected.");
     } finally {
+      saveInFlight.current = false;
       setSaving(false);
     }
+  }, [data, hasChanges, initialReport.id, initialReport.raw_notes, messages, online, sessionExpired, title]);
+
+  function handleSave() {
+    void saveReport(true);
   }
 
   /** Clears ONLY chat messages while keeping all filled report fields intact. */
@@ -356,98 +368,83 @@ export function WorkspaceClient({
     ];
     setMessages(freshMsgs);
     toast.info("Conversation cleared. Your document fields remain intact.");
-    void persistReportPatch(title, data, freshMsgs);
+    void fetch(`/api/reports/${initialReport.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chatMessages: freshMsgs }),
+    }).then((res) => {
+      if (res.status === 401) setSessionExpired(true);
+      else if (!res.ok) toast.error("Could not sync the cleared chat. Try again.");
+    }).catch(() => toast.error("Could not sync the cleared chat. Try again."));
   }
 
-  const latestDraftRef = useRef({ title, data, hasChanges });
-  const offlineWarnedRef = useRef(false);
   useEffect(() => {
-    latestDraftRef.current = { title, data, hasChanges };
-  }, [title, data, hasChanges]);
-
-  // Guard against closing tab before unsaved edits sync, and keepalive-flush on pagehide + retry when online
-  useEffect(() => {
-    const onBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (!latestDraftRef.current.hasChanges) return;
-      e.preventDefault();
-      e.returnValue = "";
-    };
-    const onPageHide = () => {
-      const snap = latestDraftRef.current;
-      if (!snap.hasChanges) return;
-      void fetch(`/api/reports/${initialReport.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        keepalive: true,
-        body: JSON.stringify({
-          title: snap.title.trim(),
-          structuredData: snap.data,
-        }),
-      }).catch(() => { });
-    };
-    const onOnline = () => {
-      const snap = latestDraftRef.current;
-      if (!snap.hasChanges) return;
-      offlineWarnedRef.current = false;
-      void fetch(`/api/reports/${initialReport.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: snap.title.trim(),
-          structuredData: snap.data,
-        }),
-      })
-        .then((r) => {
-          if (r.ok) {
-            savedStateRef.current = { title: snap.title.trim(), data: snap.data };
-            setSavedSnapshot(formSnapshotOf(snap.title.trim(), snap.data));
-            toast.success("Back online — synced pending report edits.");
+    const frame = window.requestAnimationFrame(() => {
+      try {
+        const cached = window.localStorage.getItem(draftKey);
+        if (cached) {
+          const draft = JSON.parse(cached);
+          const parsed = reportDataStrictSchema.safeParse(draft?.data);
+          if (parsed.success && typeof draft?.title === "string") {
+            setTitle(draft.title.slice(0, 120));
+            setData(parsed.data);
+            setDraftStored(true);
+            if (draft.base !== originalServerSnapshotRef.current && formSnapshotOf(draft.title, parsed.data) !== originalServerSnapshotRef.current) {
+              setNeedsDraftReview(true);
+            } else {
+              toast.info("Recovered your report draft from this device.");
+            }
           }
-        })
-        .catch(() => { });
-    };
+          if (typeof draft?.notes === "string" && draft.notes.trim()) {
+            setQuickNotesText(draft.notes.slice(0, 8000));
+            setQuickNotesOpen(true);
+          }
+        }
+      } catch {
+        // The browser may block storage, or an old draft may be unreadable.
+      } finally {
+        setDraftReady(true);
+      }
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [draftKey]);
 
-    window.addEventListener("beforeunload", onBeforeUnload);
-    window.addEventListener("pagehide", onPageHide);
-    window.addEventListener("online", onOnline);
+  useEffect(() => {
+    if (!draftReady) return;
+    const persistDraft = () => {
+      try {
+        if (hasChanges || quickNotesText.trim()) {
+          window.localStorage.setItem(draftKey, JSON.stringify({
+            title, data, notes: quickNotesText, base: savedSnapshot,
+          }));
+          return true;
+        }
+        window.localStorage.removeItem(draftKey);
+      } catch {
+        // Server saving remains available when device storage is blocked.
+      }
+      return false;
+    };
+    const frame = window.requestAnimationFrame(() => setDraftStored(persistDraft()));
+    window.addEventListener("pagehide", persistDraft);
     return () => {
-      window.removeEventListener("beforeunload", onBeforeUnload);
-      window.removeEventListener("pagehide", onPageHide);
-      window.removeEventListener("online", onOnline);
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("pagehide", persistDraft);
+      persistDraft();
     };
-  }, [initialReport.id]);
+  }, [draftReady, draftKey, title, data, hasChanges, savedSnapshot, quickNotesText]);
 
-  // Auto-save debounced edits for this specific report
   useEffect(() => {
-    if (!hasChanges) return;
-    const timer = window.setTimeout(() => {
-      void fetch(`/api/reports/${initialReport.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: title.trim(),
-          structuredData: data,
-        }),
-      })
-        .then(async (r) => {
-          if (r.ok) {
-            offlineWarnedRef.current = false;
-            savedStateRef.current = { title: title.trim(), data };
-            setSavedSnapshot(formSnapshotOf(title.trim(), data));
-          } else {
-            const j = await parseJsonResponse<{ error?: string }>(r);
-            if (j?.error) toast.error(j.error);
-          }
-        })
-        .catch(() => {
-          if (!offlineWarnedRef.current) {
-            offlineWarnedRef.current = true;
-            toast.error("Network offline or interrupted — edits will sync when connection returns.");
-          }
-        });
-    }, 1400);
+    const retryOnReconnect = () => setSaveError(null);
+    window.addEventListener("online", retryOnReconnect);
+    return () => window.removeEventListener("online", retryOnReconnect);
+  }, []);
+
+  useEffect(() => {
+    if (!draftReady || !hasChanges || saving || !online || sessionExpired || saveError || needsDraftReview) return;
+    const timer = window.setTimeout(() => void saveReport(false), 1400);
     return () => window.clearTimeout(timer);
-  }, [initialReport.id, title, data, hasChanges]);
+  }, [draftReady, hasChanges, saving, online, sessionExpired, saveError, needsDraftReview, saveReport]);
 
   if (!review) {
     return (
@@ -472,7 +469,7 @@ export function WorkspaceClient({
   return (
     <div className="space-y-4 pb-8">
       {/* Top report bar showing exact report being edited + Undo / Cancel / Save */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 rounded-2xl border border-[#E6DFD3] bg-white px-3.5 sm:px-4 py-2.5">
+      <div className="workspace-surface flex flex-col gap-3 p-3.5 lg:flex-row lg:items-center lg:justify-between lg:p-4">
         <div className="flex items-center gap-2 min-w-0 flex-1">
           <Link
             href="/"
@@ -500,7 +497,7 @@ export function WorkspaceClient({
               className={`size-1.5 rounded-full ${hasChanges ? "bg-amber-600" : "bg-emerald-600"}`}
               aria-hidden="true"
             />
-            <span className="hidden xs:inline">{hasChanges ? "Unsaved edits" : "Synced"}</span>
+            <span className="hidden sm:inline">{saving ? "Syncing…" : hasChanges ? draftStored ? "Local draft" : "Unsaved edits" : "Synced"}</span>
           </span>
         </div>
 
@@ -509,7 +506,7 @@ export function WorkspaceClient({
             type="button"
             size="sm"
             variant="secondary"
-            disabled={!quota.allowed || workspaceBusy}
+            disabled={!quota.allowed || workspaceBusy || !online || sessionExpired}
             onClick={() => setQuickNotesOpen(true)}
             title="Paste a whole week of raw notes and fill the report in 1 prompt"
           >
@@ -528,12 +525,36 @@ export function WorkspaceClient({
               <span>Cancel</span>
             </Button>
           )}
-          <Button type="button" size="sm" onClick={handleSave} disabled={workspaceBusy || !hasChanges}>
+          <Button type="button" size="sm" onClick={handleSave} disabled={workspaceBusy || !hasChanges || !online || sessionExpired}>
             {hasChanges ? <Save className="size-3.5" /> : <AnimatedCheckIcon className="h-3.5 w-3.5" />}
             <span>{saving ? "Saving..." : !hasChanges ? "Saved" : "Save"}</span>
           </Button>
         </div>
       </div>
+
+      {sessionExpired && (
+        <Alert variant="warning" role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl p-4">
+          <div>
+            <p className="font-semibold">Your session expired</p>
+            <p className="mt-1 text-sm">{draftStored ? "Your report draft is saved on this device." : "Keep this tab open while you sign in again."} Sign in to reconnect your report.</p>
+          </div>
+          <Button asChild>
+            <Link href={`/login?notice=session_expired&next=${encodeURIComponent(`/reports/${initialReport.id}`)}`}
+              target={draftStored ? undefined : "_blank"} rel={draftStored ? undefined : "noopener"}>Sign in again</Link>
+          </Button>
+        </Alert>
+      )}
+      {(saveError || needsDraftReview) && !sessionExpired && (
+        <Alert variant="destructive" role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl p-4">
+          <div>
+            <p className="font-semibold">Report needs your attention</p>
+            <p className="mt-1 text-sm">{saveError ?? "This report changed since your local draft was saved. Review your recovered edits before saving."} {draftStored ? "Your draft is saved on this device." : ""}</p>
+          </div>
+          <Button type="button" variant="outline" onClick={handleSave} disabled={saving || !online || !hasChanges}>Save report</Button>
+        </Alert>
+      )}
+      {!online && hasChanges && !sessionExpired && <p role="status" className="text-sm text-[#5E554A]">{draftStored ? "Your edits are saved on this device. We’ll try to sync when you reconnect." : "Keep this tab open to protect your edits until you reconnect."}</p>}
+      {saving && <RequestProgress label="Syncing report changes…" slowLabel="Sync is taking longer than usual. You can keep editing." />}
 
       {review.template.status === "pending_review" && (
         <Alert variant="accent" className="flex-wrap items-center justify-between gap-2 rounded-2xl px-4 py-2.5">
@@ -588,11 +609,11 @@ export function WorkspaceClient({
         </TabsList>
       </Tabs>
 
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+      <div className="grid min-w-0 grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         {/* Main Focus Column: Live 1-Page DOCX Preview */}
         <div
           className={`${tab === "preview" ? "block" : "hidden xl:block"
-            } xl:col-span-7 xl:order-2 xl:sticky xl:top-[4.5rem]`}
+            } min-w-0 xl:order-2 xl:sticky xl:top-[4.5rem]`}
         >
           <DocxPreviewPanel
             templateId={review.template.id}
@@ -604,7 +625,7 @@ export function WorkspaceClient({
         </div>
 
         {/* Interactive Chat + Manual Edit Column */}
-        <div className="xl:col-span-5 xl:order-1 space-y-3.5">
+        <div className="min-w-0 xl:order-1 space-y-3.5">
           <Tabs
             value={desktopLeftMode}
             onValueChange={(value) => setDesktopLeftMode(value as "chat" | "edit")}
@@ -628,6 +649,8 @@ export function WorkspaceClient({
           >
             <ReportChat
               reportId={initialReport.id}
+              userId={userId}
+              sessionExpired={sessionExpired}
               data={data}
               quota={quota}
               maxChatMessages={maxChatMessages}
@@ -637,6 +660,7 @@ export function WorkspaceClient({
               onMessagesChange={setMessages}
               onAiDataUpdate={handleAiDataUpdate}
               onQuotaChange={setQuota}
+              onSessionExpired={() => setSessionExpired(true)}
               onClearChat={handleClearChat}
               onOpenPreview={() => setTab("preview")}
             />
@@ -660,6 +684,7 @@ export function WorkspaceClient({
               previousTotalHours={previousTotalHours}
               internshipStartDate={profile.internship_start_date ?? null}
               holidayMondays={holidayMondays}
+              calendarDays={calendarDays}
             />
           </div>
         </div>

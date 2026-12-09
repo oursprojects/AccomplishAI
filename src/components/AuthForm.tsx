@@ -2,12 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useClerk, useSignIn } from "@clerk/nextjs";
-import { ArrowLeft, ArrowRight, EyeOff, Loader2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarDays, Check, EyeOff, FileText, Loader2 } from "lucide-react";
 import type { AntiBotChallenge } from "@/lib/anti-bot";
 import { Icons8Icon } from "@/components/icons/Icons8Icon";
-import { BlurFade } from "@/components/magicui/blur-fade";
+import { RequestProgress, useOnline } from "@/components/ConnectionStatus";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -58,6 +59,8 @@ function formatStatusMessage(
 ): { error?: string; notice?: string } {
   const who = email?.trim() ? ` (${email.trim()})` : "";
   switch (code) {
+    case "session_expired":
+      return { notice: "Sign in again to return to your report. Any report draft on this device will be restored." };
     case "no_account":
       return {
         error: `No account connected${who}. Ask your administrator or submit an intern access request.`,
@@ -68,7 +71,7 @@ function formatStatusMessage(
       };
     case "request_rejected":
       return {
-        error: `Your access request${who} was declined by the administrator.`,
+        error: `Your access request${who} was declined. Contact your administrator or sign in with another approved email.`,
       };
     case "human_check_required":
       return {
@@ -124,6 +127,7 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
   const [fullName, setFullName] = useState("");
   const [office, setOffice] = useState("DNX");
   const [email, setEmail] = useState(unapprovedSession?.email || paramEmail || "");
+  const [emailTouched, setEmailTouched] = useState(false);
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -145,7 +149,11 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
     }
   }, [unapprovedSession, signOut]);
 
-  const isBusy = busyAction !== null || signInFetchStatus === "fetching";
+  const online = useOnline();
+  const working = busyAction !== null || signInFetchStatus === "fetching";
+  const isBusy = working || !online;
+  const emailError = (emailTouched || email.trim().includes("@")) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+    ? "Enter a valid workspace email address." : null;
 
   async function refreshChallenge() {
     setRefreshingMath(true);
@@ -557,55 +565,41 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
   );
 
   return (
-    <div className="relative h-dvh min-h-[580px] w-full flex flex-col justify-between bg-[#F7F4EE] text-[#1F1B16] px-4 py-2.5 sm:px-6 sm:py-3.5 overflow-y-auto">
-      {/* Generated warm archival background */}
-      <Image
-        src="/bg-accomplish.webp"
-        alt=""
-        fill
-        priority
-        className="pointer-events-none object-cover opacity-30 select-none"
-      />
-      <div className="pointer-events-none fixed inset-0 bg-gradient-to-b from-[#F7F4EE]/80 via-[#F7F4EE]/70 to-[#F7F4EE]/90" />
-
-      <header className="relative z-10 mx-auto w-full max-w-[960px] flex items-center justify-between gap-3 shrink-0">
-        <div className="flex items-center gap-2.5">
-          <Image
-            src="/logo.png"
-            alt="Accomplish AI"
-            width={34}
-            height={34}
-            className="size-8 object-contain"
-            priority
-          />
-          <div className="leading-tight">
-            <span className="block text-sm sm:text-base font-medium tracking-tight text-[#1F1B16]">
-              Accomplish AI
-            </span>
-            <span className="block text-[11px] text-[#7B7266]">DNX Intern Portal</span>
+    <main className="auth-layout">
+      <aside className="auth-story">
+        <div className="auth-story-content">
+          <Link href="/login" className="auth-brand" aria-label="Accomplish AI sign in">
+            <Image src="/logo.png" alt="" width={40} height={40} className="rounded-xl bg-white p-1" priority />
+            <span>Accomplish AI</span>
+          </Link>
+          <div className="auth-story-copy">
+            <h2>Your internship, in one place.</h2>
+            <p>Turn daily work into weekly reports and see how close you are to completing your hours.</p>
+          </div>
+          <div className="auth-document" aria-hidden="true">
+            <div className="auth-document-heading"><FileText className="size-5" /> Weekly Accomplishment Report</div>
+            <div className="auth-document-date"><CalendarDays className="size-4" /> Monday – Friday</div>
+            <div className="auth-document-line"><Check className="size-4" /><span /></div>
+            <div className="auth-document-line"><Check className="size-4" /><span /></div>
+            <div className="auth-document-line"><Check className="size-4" /><span /></div>
+            <div className="auth-document-footer">Word <span>PDF</span></div>
           </div>
         </div>
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E6DFD3] bg-white/90 px-2.5 py-1 text-xs text-[#5E554A] shadow-2xs">
-          <Icons8Icon name="clock" className="size-3.5" />
-          <span className="font-mono">UTC+8 · Manila</span>
-        </span>
-      </header>
-
-      <main className="relative z-10 flex-1 flex items-center justify-center py-2">
-        <BlurFade className="w-full max-w-[430px]">
-          <div className="rounded-2xl border border-[#E6DFD3] bg-white/95 backdrop-blur-xs shadow-[0_14px_34px_rgba(31,27,22,0.08)] p-5 sm:p-6 space-y-3.5">
+      </aside>
+      <div className="auth-main">
+        <div className="auth-panel">
             {step === "credentials" && (
               <div
                 role="tablist"
                 aria-label="Authentication mode"
-                className="grid grid-cols-2 rounded-xl border border-[#E6DFD3] bg-[#F7F4EE] p-1 text-xs font-medium"
+                className="grid grid-cols-2 rounded-xl border border-[#DCE3EE] bg-[#EFF3F9] p-1 text-sm font-medium"
               >
                 <button
                   type="button"
                   role="tab"
                   aria-selected={mode === "signin"}
                   onClick={() => resetToCredentials("signin")}
-                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-1.5 transition-all cursor-pointer ${
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2.5 transition-colors cursor-pointer ${
                     mode === "signin"
                       ? "bg-white text-[#1F1B16] shadow-[0_1px_2px_rgba(31,27,22,0.08)] border border-[#E6DFD3]"
                       : "text-[#5E554A] hover:text-[#1F1B16]"
@@ -619,7 +613,7 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
                   role="tab"
                   aria-selected={mode === "signup"}
                   onClick={() => resetToCredentials("signup")}
-                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-1.5 transition-all cursor-pointer ${
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2.5 transition-colors cursor-pointer ${
                     mode === "signup"
                       ? "bg-white text-[#1F1B16] shadow-[0_1px_2px_rgba(31,27,22,0.08)] border border-[#E6DFD3]"
                       : "text-[#5E554A] hover:text-[#1F1B16]"
@@ -631,7 +625,7 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
               </div>
             )}
 
-            <div className="space-y-0.5">
+            <div className="space-y-2">
               <div className="flex items-center gap-2">
                 <Icons8Icon
                   name={
@@ -645,7 +639,7 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
                   }
                   className="size-6 shrink-0"
                 />
-                <h1 className="text-lg sm:text-xl font-medium tracking-tight text-[#1F1B16]">
+                <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-[#16233F]">
                   {step === "forgot_math"
                     ? "Reset password"
                     : step === "reset_password"
@@ -657,7 +651,7 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
                           : "Welcome back"}
                 </h1>
               </div>
-              <p className="text-xs text-[#5E554A]">
+              <p className="text-sm leading-relaxed text-[#485771]">
                 {step === "forgot_math"
                   ? "Verify you're human to receive a reset code"
                   : step !== "credentials"
@@ -667,6 +661,13 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
                       : "Sign in with Google or your approved workspace email"}
               </p>
             </div>
+
+            {working && (
+              <RequestProgress
+                label={busyAction === "google" ? "Opening Google sign-in…" : mode === "signup" ? "Submitting your access request…" : "Checking your details…"}
+                slowLabel="Still waiting for sign-in. Keep this tab open while we finish."
+              />
+            )}
 
             {error && (
               <Alert variant="destructive" role="alert" className="py-2 text-xs">
@@ -678,7 +679,7 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
             )}
 
             {notice && step === "credentials" && !error && (
-              <Alert className="py-2 text-xs border-[#BCE3CA] bg-[#EEF8F2] text-[#14532D]">
+              <Alert role="status" className="py-2 text-xs border-[#BCE3CA] bg-[#EEF8F2] text-[#14532D]">
                 <AlertDescription className="flex items-center gap-2">
                   <Icons8Icon name="approval" className="size-4 shrink-0" />
                   <span>{notice}</span>
@@ -696,7 +697,7 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
                       size="lg"
                       onClick={() => void handleGoogleAuth()}
                       disabled={isBusy}
-                      className="w-full h-10 bg-white border-[#D9D2C5] hover:bg-[#EFE9DF] font-medium justify-center gap-2"
+                      className="w-full min-h-11 bg-white border-[#D9D2C5] hover:bg-[#EFE9DF] font-medium justify-center gap-2"
                     >
                       {busyAction === "google" ? (
                         <Loader2 className="size-4 animate-spin" />
@@ -735,7 +736,7 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
                             value={fullName}
                             onChange={(e) => setFullName(e.target.value)}
                             placeholder="Juan Dela Cruz"
-                            className="pl-8 h-9 bg-[#F7F4EE] focus:bg-white text-sm"
+                            className="pl-8 h-11 bg-[#F7F9FD] focus:bg-white text-sm"
                           />
                         </div>
                       </div>
@@ -749,7 +750,7 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
                           value={office}
                           onChange={(e) => setOffice(e.target.value)}
                           placeholder="DNX"
-                          className="h-9 bg-[#F7F4EE] focus:bg-white text-sm"
+                          className="h-11 bg-[#F7F9FD] focus:bg-white text-sm"
                         />
                       </div>
                     </div>
@@ -770,11 +771,15 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
                         required
                         autoComplete="email"
                         value={email}
+                        onBlur={() => setEmailTouched(true)}
+                        aria-invalid={Boolean(emailError)}
+                        aria-describedby={emailError ? "auth-email-error" : undefined}
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder="you@domain.com"
-                        className="pl-8 h-9 bg-[#F7F4EE] focus:bg-white text-sm"
+                        className="pl-8 h-11 bg-[#F7F9FD] focus:bg-white text-sm"
                       />
                     </div>
+                    {emailError && <p id="auth-email-error" className="text-xs text-red-700">{emailError}</p>}
                   </div>
 
                   {(mode === "signup" || !useEmailCodeSignIn) && (
@@ -823,7 +828,7 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
                           value={password}
                           onChange={(e) => setPassword(e.target.value)}
                           placeholder={mode === "signup" ? "At least 8 characters" : "Enter password"}
-                          className="pl-8 pr-10 h-9 bg-[#F7F4EE] focus:bg-white text-sm"
+                          className="pl-8 pr-10 h-11 bg-[#F7F9FD] focus:bg-white text-sm"
                         />
                         <button
                           type="button"
@@ -860,8 +865,8 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
                     type="submit"
                     variant="accent"
                     size="lg"
-                    disabled={isBusy}
-                    className="w-full h-10 mt-1"
+                    disabled={isBusy || Boolean(emailError)}
+                    className="w-full min-h-11 mt-1"
                   >
                     {busyAction === "submit" ? (
                       <>
@@ -925,11 +930,15 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
                       type="email"
                       required
                       value={email}
+                        onBlur={() => setEmailTouched(true)}
+                        aria-invalid={Boolean(emailError)}
+                        aria-describedby={emailError ? "auth-email-error" : undefined}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="you@domain.com"
-                      className="pl-8 h-9 bg-[#F7F4EE] focus:bg-white text-sm"
+                      className="pl-8 h-11 bg-[#F7F9FD] focus:bg-white text-sm"
                     />
                   </div>
+                  {emailError && <p id="auth-email-error" className="text-xs text-red-700">{emailError}</p>}
                 </div>
 
                 {mathChallengeBlock}
@@ -1083,27 +1092,12 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
                 </div>
               </form>
             )}
-          </div>
-        </BlurFade>
-      </main>
-
-      <footer className="relative z-10 mx-auto w-full max-w-[960px] border-t border-[#E6DFD3]/80 pt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#5E554A] shrink-0">
-        <div className="flex flex-wrap items-center gap-2">
-          <span>
-            Created by <span className="font-medium text-[#1F1B16]">Mike Ryno Santiago</span> — DNX Intern
-          </span>
-          <a
-            href="https://www.facebook.com/Itsmike.santiago/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#D9D2C5] bg-white/90 px-2.5 py-0.5 text-xs font-medium text-[#1F1B16] hover:bg-[#EFE9DF] hover:border-[#C7BFB2] transition-colors"
-          >
-            <Icons8Icon name="facebook" className="size-3.5" />
-            <span>Facebook</span>
-          </a>
         </div>
-        <span className="font-mono text-xs text-[#7B7266]">Accomplish AI · 2026</span>
-      </footer>
-    </div>
+        <footer className="auth-footer">
+          DNX Intern Portal
+          <a href="https://www.facebook.com/Itsmike.santiago/" target="_blank" rel="noopener noreferrer">Created by Mike Ryno Santiago</a>
+        </footer>
+      </div>
+    </main>
   );
 }

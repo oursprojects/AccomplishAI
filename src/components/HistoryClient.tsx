@@ -50,6 +50,8 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toast";
+import { getNonWorkingWeekMondays, updateCalendarDay, type CalendarDay } from "@/lib/internship-calendar";
+import { RequestProgress, useOnline } from "@/components/ConnectionStatus";
 import { InternshipCalendar } from "./InternshipCalendar";
 import { QuickDocxPreviewModal } from "./QuickDocxPreviewModal";
 
@@ -91,6 +93,7 @@ export function HistoryClient({
   canCreateReport,
   initialStartDate = null,
   initialHolidayMondays = [],
+  initialCalendarDays = [],
   targetOjtHours = 486,
   exportTemplate = null,
   profileSnapshot,
@@ -100,6 +103,7 @@ export function HistoryClient({
   canCreateReport: boolean;
   initialStartDate?: string | null;
   initialHolidayMondays?: string[];
+  initialCalendarDays?: CalendarDay[];
   targetOjtHours?: number;
   exportTemplate?: {
     templateId: string;
@@ -116,9 +120,12 @@ export function HistoryClient({
   };
 }) {
   const router = useRouter();
+  const online = useOnline();
   const [reports, setReports] = useState<ReportSummary[]>(initialReports);
   const [startDate, setStartDate] = useState<string | null>(initialStartDate);
-  const [holidayMondays, setHolidayMondays] = useState<string[]>(initialHolidayMondays);
+  const [legacyHolidays, setLegacyHolidays] = useState(initialHolidayMondays);
+  const [calendarDays, setCalendarDays] = useState(initialCalendarDays);
+  const holidayMondays = useMemo(() => getNonWorkingWeekMondays(legacyHolidays, calendarDays), [legacyHolidays, calendarDays]);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [weeksBarOpen, setWeeksBarOpen] = useState(false);
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
@@ -286,48 +293,58 @@ export function HistoryClient({
     return Array.from(groups.values());
   }, [visibleReports, startDate, holidayMondays]);
 
-  async function persistCalendarDefaults(nextStartIso: string | null, nextHolidays: string[]) {
+  async function persistCalendarDefaults(nextStartIso: string | null, nextHolidays: string[], nextDays: CalendarDay[]) {
+    if (savingAnchor || !online) return false;
     setSavingAnchor(true);
     try {
       const res = await fetch("/api/profile", {
-        method: "PUT",
+        method: "PATCH",
+        signal: AbortSignal.timeout(20000),
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          name_last_first: profileSnapshot?.name_last_first ?? "",
-          name_first_last: profileSnapshot?.name_first_last ?? "",
-          office: profileSnapshot?.office || "DNX",
-          default_verifier: profileSnapshot?.default_verifier ?? "",
-          default_daily_hours: profileSnapshot?.default_daily_hours ?? 8,
-          target_ojt_hours: profileSnapshot?.target_ojt_hours ?? targetOjtHours,
-          internship_start_date: nextStartIso || null,
+          internship_start_date: nextStartIso,
           holiday_mondays: nextHolidays,
+          calendar_days: nextDays,
         }),
       });
       if (!res.ok) {
-        const j = (await res.json().catch(() => ({}))) as { error?: string };
-        throw new Error(j.error ?? "Could not update internship calendar.");
+        const body = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(body.error ?? "Could not update your calendar. Please try again.");
       }
-      setStartDate(nextStartIso || null);
-      setHolidayMondays(nextHolidays);
+      setStartDate(nextStartIso);
+      setLegacyHolidays(nextHolidays);
+      setCalendarDays(nextDays);
+      return true;
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not save calendar.");
+      toast.error(err instanceof Error ? err.message : "Could not save calendar. Please try again.");
+      return false;
     } finally {
       setSavingAnchor(false);
     }
   }
 
   async function saveAnchorDate(isoDate: string) {
-    await persistCalendarDefaults(isoDate || null, holidayMondays);
-    toast.success("Internship Week 1 start date updated.");
+    if (await persistCalendarDefaults(isoDate || null, legacyHolidays, calendarDays)) {
+      toast.success("Internship start date updated.");
+    }
   }
 
-  async function toggleHolidayWeek(mondayIso: string) {
-    const exists = holidayMondays.includes(mondayIso);
-    const nextHolidays = exists
-      ? holidayMondays.filter((m) => m !== mondayIso)
-      : [...holidayMondays, mondayIso].sort();
-    await persistCalendarDefaults(startDate, nextHolidays);
-    toast.success(exists ? "Removed holiday/break week." : "Marked week as Holiday / Break.");
+  async function saveHolidayWeek(mondayIso: string) {
+    const saved = await persistCalendarDefaults(startDate, [...legacyHolidays, mondayIso].sort(), calendarDays);
+    if (saved) toast.success("Monday through Friday marked as days off.");
+    return saved;
+  }
+
+  async function removeHolidayWeek(mondayIso: string) {
+    if (await persistCalendarDefaults(startDate, legacyHolidays.filter((date) => date !== mondayIso), calendarDays)) {
+      toast.success("Holiday week removed.");
+    }
+  }
+
+  async function saveCalendarDay(date: string, entry: CalendarDay | null) {
+    const saved = await persistCalendarDefaults(startDate, legacyHolidays, updateCalendarDay(calendarDays, date, entry));
+    if (saved) toast.success(entry ? "Calendar date saved." : "Calendar entry removed.");
+    return saved;
   }
 
   async function loadTemplateBytes(): Promise<ArrayBuffer> {
@@ -419,7 +436,7 @@ export function HistoryClient({
     weekEndDate?: string;
     title?: string;
   }) {
-    if (!canCreateReport || creating || duplicatingId) return;
+    if (!canCreateReport || creating || duplicatingId || !online) return;
 
     // Client-side guard: only 1 report allowed per accomplishment report week
     if (opts?.weekStartDate || opts?.weekEndDate) {
@@ -439,6 +456,7 @@ export function HistoryClient({
     try {
       const res = await fetch("/api/reports", {
         method: "POST",
+        signal: AbortSignal.timeout(20000),
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(opts ?? {}),
       });
@@ -460,6 +478,7 @@ export function HistoryClient({
         }
         throw new Error(json.error ?? "Could not create report.");
       }
+      toast.success("Report created. Add your notes or edit the fields.");
       startNavTransition(() => {
         router.push(`/reports/${json.report!.id}`);
       });
@@ -525,9 +544,9 @@ export function HistoryClient({
   return (
     <div className="mx-auto max-w-6xl space-y-6 pb-8">
       {/* Unified Editorial Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div className="workspace-surface flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-4 sm:p-6">
         <div className="min-w-0">
-          <h1 className="text-2xl sm:text-3xl font-medium tracking-tight text-[#1F1B16]">
+          <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-[#1F1B16]">
             My Weekly Reports
           </h1>
           <p className="mt-1 text-sm text-[#5E554A]">
@@ -553,7 +572,7 @@ export function HistoryClient({
           <Button
             type="button"
             variant="accent"
-            disabled={!canCreateReport || isBusy}
+            disabled={!canCreateReport || isBusy || !online}
             onClick={() => void handleCreateReport()}
             title={
               nextWeekPreview
@@ -572,6 +591,8 @@ export function HistoryClient({
           </Button>
         </div>
       </div>
+
+      {isCreatingReport && <RequestProgress label="Preparing your report…" slowLabel="Still preparing your report. Keep this page open while it loads." />}
 
       {/* Compact OJT Progress + Collapsible Schedule Bar */}
       <Card className="p-3.5 sm:px-5 sm:py-3.5 space-y-3">
@@ -599,17 +620,13 @@ export function HistoryClient({
               type="button"
               size="sm"
               variant={calendarOpen ? "secondary" : "outline"}
+              aria-expanded={calendarOpen}
+              aria-controls="report-calendar"
               onClick={() => setCalendarOpen((v) => !v)}
             >
               <Icons8Icon name="calendar" className="size-4" />
               <span>
-                {calendarOpen
-                  ? "Hide Schedule"
-                  : startDate
-                    ? nextWeekPreview
-                      ? `Schedule · W${nextWeekPreview.weekNumber}`
-                      : "Schedule"
-                    : "Set Start Date"}
+                {calendarOpen ? "Hide Calendar" : "Internship Calendar"}
               </span>
               {calendarOpen ? <ChevronUp className="size-3.5" /> : <ChevronDown className="size-3.5" />}
             </Button>
@@ -618,7 +635,7 @@ export function HistoryClient({
 
         {/* Expandable Internship Calendar Drawer */}
         {calendarOpen && (
-          <div className="pt-3 border-t border-[#E6DFD3] grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+          <div id="report-calendar" className="pt-3 border-t border-[#E6DFD3] grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
             <div className="lg:col-span-4 space-y-2.5">
               <label htmlFor="history-start-date" className="block text-xs font-medium text-[#5E554A]">
                 Week 1 Start Date
@@ -631,6 +648,7 @@ export function HistoryClient({
                 onChange={(e) => void saveAnchorDate(e.target.value)}
                 className="bg-[#F7F4EE] focus:bg-white"
               />
+              {savingAnchor && <RequestProgress label="Saving calendar…" slowLabel="Waiting for your calendar to sync." />}
               <p className="text-xs text-[#5E554A] leading-relaxed">
                 {startDate
                   ? `Week 1 starts ${normalizeDateToLongFormat(startDate)}. Click any calendar week to open or create its sheet.`
@@ -643,8 +661,12 @@ export function HistoryClient({
                 mode={startDate ? "week" : "anchor"}
                 startDateIso={startDate}
                 coveredFromTexts={coveredFromTexts}
-                holidayMondays={holidayMondays}
-                onToggleHolidayWeek={(monIso) => void toggleHolidayWeek(monIso)}
+                holidayMondays={legacyHolidays}
+                calendarDays={calendarDays}
+                saving={savingAnchor || !online}
+                onChangeDay={saveCalendarDay}
+                onSaveHolidayWeek={saveHolidayWeek}
+                onRemoveHolidayWeek={(monIso) => void removeHolidayWeek(monIso)}
                 onSelectAnchor={(iso) => void saveAnchorDate(iso)}
                 onSelectWeek={(wk) => {
                   const existing = !wk.isCustom ? reportByMondayIso.get(wk.mondayIso) : undefined;
@@ -676,6 +698,7 @@ export function HistoryClient({
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
+                aria-label="Search reports or notes"
                 placeholder="Search reports or notes"
                 className="bg-white pl-9 h-9"
               />
@@ -782,7 +805,13 @@ export function HistoryClient({
         </Card>
       ) : visibleReports.length === 0 ? (
         <Card className="border-dashed border-[#D9D2C5] p-8 text-center">
-          <p className="text-sm font-medium text-[#1F1B16]">No matching reports found</p>
+          <p className="text-base font-semibold text-[#1F1B16]">No matching reports</p>
+          <p className="mt-1 text-sm text-[#5E554A]">Try a shorter search or reset the filters to see all reports.</p>
+          <Button className="mt-4" type="button" variant="outline" onClick={() => {
+            setQuery("");
+            setStatusFilter("all");
+            setWeekFilter("all");
+          }}>Clear search and filters</Button>
         </Card>
       ) : (
         <div

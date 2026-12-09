@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { RequestProgress } from "@/components/ConnectionStatus";
 
 interface PageTransitionLoaderProps {
   label?: string;
@@ -11,8 +12,6 @@ interface PageTransitionLoaderProps {
 export function PageTransitionLoader({ label = "Loading workspace…" }: PageTransitionLoaderProps) {
   return (
     <div
-      role="status"
-      aria-live="polite"
       className="relative min-h-dvh flex flex-col items-center justify-center bg-[#F7F4EE] px-4 text-[#1F1B16]"
     >
       {/* Top hairline progress bar */}
@@ -30,14 +29,7 @@ export function PageTransitionLoader({ label = "Loading workspace…" }: PageTra
           priority
         />
 
-        <div className="space-y-1">
-          <p className="text-sm font-medium text-[#1F1B16]">{label}</p>
-          <p className="font-mono text-xs text-[#7B7266]">Accomplish AI</p>
-        </div>
-
-        <div className="h-1 w-32 overflow-hidden rounded-full bg-[#E6DFD3]">
-          <div className="archival-progress-bar h-full w-1/2 rounded-full bg-[#1F1B16]" />
-        </div>
+        <RequestProgress label={label} slowLabel="Still waiting for the workspace. You can leave this page and try again." />
       </div>
     </div>
   );

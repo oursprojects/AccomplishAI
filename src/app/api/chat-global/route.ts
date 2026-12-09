@@ -5,7 +5,7 @@ import { checkBurstRateLimit, getManilaTodayIso, getQuotaAndAiSettings, getUserQ
 import {
   buildInternshipWeeks,
   inferNextWeekRange,
-  normalizeHolidayMondays,
+  getNonWorkingWeekMondays,
   parseHoursNumber,
 } from "@/lib/internship-calendar";
 import { groqErrorResponse, stripThinkingTags } from "@/lib/ai/groq";
@@ -145,7 +145,7 @@ export async function POST(request: Request) {
         .limit(20),
     ]);
 
-    const holidayMondays = normalizeHolidayMondays(user.user_metadata?.holiday_mondays);
+    const holidayMondays = getNonWorkingWeekMondays(user.user_metadata.holiday_mondays, user.user_metadata.calendar_days);
     const startIso = profile?.internship_start_date ?? null;
     const targetOjtHours = profile?.target_ojt_hours ?? 486;
 
@@ -243,7 +243,7 @@ export async function POST(request: Request) {
     const systemPrompt = `You are Overall Accomplish AI — a helpful general assistant and OJT workspace helper.
 Page: ${body.data.currentPath} | Today (Manila): ${getManilaTodayIso()} | User: ${user.email ?? ""} (${quotaBefore.isAdmin ? "Admin" : "Intern"})
 Profile: ${compactJsonString(profile)}
-OJT: ${completedHours}/${targetOjtHours}h (${Math.max(0, targetOjtHours - completedHours)}h left) | Holidays: ${compactJsonString(holidayMondays, "[]")} | Next: ${compactJsonString(nextWeek)} | Template: ${tpl ? `${tpl.name}(${tpl.status})` : "none"}
+OJT: ${completedHours}/${targetOjtHours}h (${Math.max(0, targetOjtHours - completedHours)}h left) | Break weeks: ${compactJsonString(holidayMondays, "[]")} | Calendar dates: ${compactJsonString(user.user_metadata.calendar_days.slice(0, 60), "[]")} | Next: ${compactJsonString(nextWeek)} | Template: ${tpl ? `${tpl.name}(${tpl.status})` : "none"}
 Weeks: ${compactJsonString(calendarWeeks.slice(0, 3).map((w) => ({ w: w.weekNumber, from: w.fromText, to: w.toText })), "[]")}
 Reports(${reportsSnapshot.length}): ${compactJsonString(compactReports.slice(0, 6), "[]")}${activeSummary ? `\nOpen: ${compactJsonString(activeSummary)}` : ""}
 

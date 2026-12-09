@@ -45,9 +45,8 @@ async function ReportDetailContent({
 }) {
   await connection();
   const { supabase, user } = await getFastUser();
-  if (!user) redirect("/login");
-
   const { id } = await params;
+  if (!user) redirect(`/login?next=${encodeURIComponent(`/reports/${id}`)}`);
   if (!uuidSchema.safeParse(id).success) {
     notFound();
   }
@@ -74,6 +73,7 @@ async function ReportDetailContent({
       .limit(12),
   ]);
 
+  if (reportRes.error) throw new Error("Could not load the report.");
   if (!reportRes.data) {
     notFound();
   }
@@ -115,6 +115,7 @@ async function ReportDetailContent({
         key={initialReport.id}
         userId={user.id}
         profile={initialProfile}
+        calendarDays={user.user_metadata.calendar_days}
         holidayMondays={normalizeHolidayMondays(user.user_metadata?.holiday_mondays)}
         previousTotalHours={previousTotalHours}
         initialReview={review}

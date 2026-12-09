@@ -7,7 +7,7 @@ import {
   getReportWeekMondayIso,
   inferNextWeekRange,
   normalizeDateToLongFormat,
-  normalizeHolidayMondays,
+  getNonWorkingWeekMondays,
   resolveWeekCategory,
 } from "@/lib/internship-calendar";
 import { emptyReport, reportDataStrictSchema } from "@/lib/report-schema";
@@ -137,7 +137,7 @@ export async function POST(request: Request) {
       seeded.date_from = normalizeDateToLongFormat(parsed.data.weekStartDate);
       seeded.date_to = normalizeDateToLongFormat(parsed.data.weekEndDate);
     } else {
-      const holidayMondays = normalizeHolidayMondays(user.user_metadata?.holiday_mondays);
+      const holidayMondays = getNonWorkingWeekMondays(user.user_metadata.holiday_mondays, user.user_metadata.calendar_days);
       const nextWeek = inferNextWeekRange({
         startIso: profile?.internship_start_date,
         existingReports: existingWithWeek,
@@ -160,7 +160,7 @@ export async function POST(request: Request) {
   if (targetMondayIso) {
     const conflict = existingWithWeek.find((r) => r.mondayIso === targetMondayIso);
     if (conflict) {
-      const holidayMondays = normalizeHolidayMondays(user.user_metadata?.holiday_mondays);
+      const holidayMondays = getNonWorkingWeekMondays(user.user_metadata.holiday_mondays, user.user_metadata.calendar_days);
       const weekCat = resolveWeekCategory({
         dateFrom: initialData.date_from,
         dateTo: initialData.date_to,

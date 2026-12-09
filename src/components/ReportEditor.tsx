@@ -1,5 +1,6 @@
 "use client";
 
+import type { CalendarDay } from "@/lib/internship-calendar";
 import { useState } from "react";
 import {
   CalendarDays,
@@ -66,6 +67,7 @@ interface ReportEditorProps {
   previousTotalHours?: string;
   internshipStartDate?: string | null;
   holidayMondays?: string[];
+  calendarDays?: CalendarDay[];
 }
 
 export function ReportEditor({
@@ -82,6 +84,7 @@ export function ReportEditor({
   previousTotalHours = "",
   internshipStartDate = null,
   holidayMondays = [],
+  calendarDays = [],
 }: ReportEditorProps) {
   const [calendarOpen, setCalendarOpen] = useState(false);
 
@@ -438,6 +441,7 @@ export function ReportEditor({
               selectedFromText={data.date_from}
               selectedToText={data.date_to}
               holidayMondays={holidayMondays}
+              calendarDays={calendarDays}
               onSelectWeek={(wk) => {
                 onChange({ ...data, date_from: wk.fromText, date_to: wk.toText });
                 if (wk.weekNumber && (!title.trim() || /^Week \d+$/i.test(title.trim()))) {

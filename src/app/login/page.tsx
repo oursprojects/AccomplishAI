@@ -4,13 +4,15 @@ import { connection } from "next/server";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { createAntiBotChallenge } from "@/lib/anti-bot";
 import { createAdminClient, createClient, getUser } from "@/lib/supabase/server";
+import { PageTransitionLoader } from "@/components/PageTransitionLoader";
+import { sanitizeRedirectPath } from "@/lib/redirect-safety";
 import { AuthForm } from "@/components/AuthForm";
 
-async function LoginContent() {
+async function LoginContent({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
   await connection();
   const { user } = await getUser();
   if (user) {
-    redirect("/");
+    redirect(sanitizeRedirectPath((await searchParams).next));
   }
 
   // If a Clerk session is active without an approved workspace account, resolve status & pass it to AuthForm to sign out cleanly
@@ -53,10 +55,10 @@ async function LoginContent() {
   return <AuthForm initialChallenge={initialChallenge} unapprovedSession={unapprovedSession} />;
 }
 
-export default function LoginPage() {
+export default function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
   return (
-    <Suspense fallback={<div className="min-h-dvh bg-[#F7F4EE]" />}>
-      <LoginContent />
+    <Suspense fallback={<PageTransitionLoader label="Preparing sign-in…" />}>
+      <LoginContent searchParams={searchParams} />
     </Suspense>
   );
 }

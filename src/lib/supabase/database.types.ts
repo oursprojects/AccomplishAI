@@ -14,6 +14,7 @@ export type Database = {
           clerk_user_id: string | null;
           email: string | null;
           holiday_mondays: string[];
+          calendar_days: Json;
           name_last_first: string;
           name_first_last: string;
           office: string;
@@ -29,6 +30,7 @@ export type Database = {
           clerk_user_id?: string | null;
           email?: string | null;
           holiday_mondays?: string[];
+          calendar_days?: Json;
           name_last_first?: string;
           name_first_last?: string;
           office?: string;
@@ -118,8 +120,6 @@ export type Database = {
           max_bullets_per_day: number;
           max_chat_messages: number;
           global_rpm_limit: number;
-          ai_routing_mode: string;
-          ai_providers_json: Json;
           updated_at: string;
         };
         Insert: {
@@ -131,11 +131,15 @@ export type Database = {
           max_bullets_per_day?: number;
           max_chat_messages?: number;
           global_rpm_limit?: number;
-          ai_routing_mode?: string;
-          ai_providers_json?: Json;
           updated_at?: string;
         };
         Update: Partial<Database["public"]["Tables"]["admin_settings"]["Insert"]>;
+        Relationships: [];
+      };
+      ai_provider_settings: {
+        Row: { id: number; ai_routing_mode: string; ai_providers_json: Json; updated_at: string };
+        Insert: { id: number; ai_routing_mode?: string; ai_providers_json?: Json; updated_at?: string };
+        Update: Partial<Database["public"]["Tables"]["ai_provider_settings"]["Insert"]>;
         Relationships: [];
       };
       account_requests: {

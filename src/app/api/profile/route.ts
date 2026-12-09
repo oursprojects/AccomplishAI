@@ -3,9 +3,15 @@ import { clerkClient } from "@clerk/nextjs/server";
 import { z } from "zod";
 import { isAdminUser } from "@/lib/admin";
 import { jsonError, parseJsonBody, safeServerError } from "@/lib/api-utils";
+import { normalizeCalendarDays, parseIsoDate } from "@/lib/internship-calendar";
 import { getUser } from "@/lib/supabase/server";
 
-const isoDateStrict = z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD date format.");
+const isoDateStrict = z.string().trim().refine((date) => Boolean(parseIsoDate(date)), "Choose a valid date.");
+const calendarDaysSchema = z.array(z.object({
+  date: isoDateStrict,
+  kind: z.enum(["holiday", "event"]),
+  label: z.string().trim().max(80).default(""),
+})).max(400);
 
 const isoDateOptional = z
   .union([z.literal(""), z.null(), isoDateStrict])
@@ -21,6 +27,7 @@ const profileSchema = z.object({
   internship_start_date: isoDateOptional,
   target_ojt_hours: z.coerce.number().int().min(40).max(5000).default(486),
   holiday_mondays: z.array(isoDateStrict).max(52).optional(),
+  calendar_days: calendarDaysSchema.optional(),
 });
 
 export async function GET() {
@@ -52,6 +59,7 @@ export async function GET() {
         target_ojt_hours: 486,
       }),
       holiday_mondays: holidayMondays,
+      calendar_days: user.user_metadata.calendar_days,
     },
   });
 }
@@ -83,12 +91,13 @@ export async function PUT(request: Request) {
         default_daily_hours: body.data.default_daily_hours,
         internship_start_date: body.data.internship_start_date ?? null,
         target_ojt_hours: body.data.target_ojt_hours,
+        ...(body.data.calendar_days !== undefined ? { calendar_days: normalizeCalendarDays(body.data.calendar_days) } : {}),
         ...(body.data.holiday_mondays !== undefined ? { holiday_mondays: nextHolidays } : {}),
       },
       { onConflict: "id" },
     )
     .select(
-      "id, name_last_first, name_first_last, office, default_verifier, default_daily_hours, internship_start_date, target_ojt_hours, holiday_mondays, updated_at",
+      "id, name_last_first, name_first_last, office, default_verifier, default_daily_hours, internship_start_date, target_ojt_hours, holiday_mondays, calendar_days, updated_at",
     )
     .single();
 
@@ -98,7 +107,27 @@ export async function PUT(request: Request) {
     ? data.holiday_mondays.filter((v): v is string => typeof v === "string")
     : nextHolidays;
 
-  return NextResponse.json({ profile: { ...data, holiday_mondays: savedHolidays } });
+  return NextResponse.json({ profile: { ...data, holiday_mondays: savedHolidays, calendar_days: normalizeCalendarDays(data?.calendar_days) } });
+}
+
+const calendarPatchSchema = z.object({
+  internship_start_date: isoDateOptional,
+  holiday_mondays: z.array(isoDateStrict).max(52),
+  calendar_days: calendarDaysSchema,
+});
+
+export async function PATCH(request: Request) {
+  const { supabase, user } = await getUser();
+  if (!user) return jsonError(401, "Unauthorized");
+
+  const body = await parseJsonBody(request, calendarPatchSchema, "Invalid calendar data.");
+  if (body.response) return body.response;
+  const { error } = await supabase.from("profiles").update({
+    ...body.data,
+    calendar_days: normalizeCalendarDays(body.data.calendar_days),
+  }).eq("id", user.id);
+  if (error) return safeServerError("api/profile PATCH", error, "Could not save calendar. Please try again.");
+  return NextResponse.json({ ok: true });
 }
 
 export async function DELETE(request: Request) {

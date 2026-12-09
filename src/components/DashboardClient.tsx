@@ -2,6 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import Link, { useLinkStatus } from "next/link";
+import { RequestProgress, useOnline } from "@/components/ConnectionStatus";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
@@ -80,6 +81,7 @@ export function DashboardClient({
   templateName,
 }: DashboardClientProps) {
   const router = useRouter();
+  const online = useOnline();
   const [creating, setCreating] = useState(false);
   const [creatingTarget, setCreatingTarget] = useState<string | null>(null);
   const [isNavPending, startNavTransition] = useTransition();
@@ -175,7 +177,7 @@ export function DashboardClient({
     title?: string;
     sourceKey?: string;
   }) {
-    if (!quota.canCreateReport || isBusy) return;
+    if (!quota.canCreateReport || isBusy || !online) return;
     if (opts?.weekStartDate || opts?.weekEndDate) {
       const targetMon = getReportWeekMondayIso(opts.weekStartDate, opts.weekEndDate);
       const existing = targetMon ? reportByMondayIso.get(targetMon) : undefined;
@@ -190,6 +192,7 @@ export function DashboardClient({
     try {
       const res = await fetch("/api/reports", {
         method: "POST",
+        signal: AbortSignal.timeout(20000),
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...(opts?.weekStartDate ? { weekStartDate: opts.weekStartDate } : {}),
@@ -207,9 +210,11 @@ export function DashboardClient({
         return;
       }
       if (!res.ok || !json.report) throw new Error(json.error ?? "Could not create report.");
+      toast.success("Report created. Add your notes or edit the fields.");
       startNavTransition(() => router.push(`/reports/${json.report!.id}`));
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not create report.");
+    } finally {
       setCreating(false);
       setCreatingTarget(null);
     }
@@ -221,9 +226,9 @@ export function DashboardClient({
   return (
     <div className="mx-auto max-w-6xl space-y-6 pb-8">
       {/* Page header & primary action */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div className="workspace-surface flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-4 sm:p-6">
         <div className="min-w-0">
-          <h1 className="text-2xl sm:text-3xl font-medium tracking-tight text-[#1F1B16] text-balance">
+          <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-[#1F1B16] text-balance">
             Internship Overview
           </h1>
           <p className="mt-1 text-sm text-[#5E554A] text-pretty">
@@ -249,7 +254,7 @@ export function DashboardClient({
           <Button
             type="button"
             variant="accent"
-            disabled={!quota.canCreateReport || isBusy}
+            disabled={!quota.canCreateReport || isBusy || !online}
             onClick={() =>
               void handleCreateWeekReport(
                 nextWeekPreview
@@ -278,6 +283,8 @@ export function DashboardClient({
           </Button>
         </div>
       </div>
+
+      {isBusy && <RequestProgress label="Preparing your report…" slowLabel="Still preparing your report. Keep this page open while it loads." />}
 
       {/* Setup attention callouts */}
       {(needsProfileSetup || templateStatus !== "confirmed") && (
@@ -540,7 +547,7 @@ export function DashboardClient({
                     </div>
                     <button
                       type="button"
-                      disabled={!quota.canCreateReport || isBusy}
+                      disabled={!quota.canCreateReport || isBusy || !online}
                       onClick={() =>
                         void handleCreateWeekReport({
                           weekStartDate: wk.fromText,

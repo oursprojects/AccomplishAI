@@ -9,6 +9,7 @@ import {
   formatLongDate,
   formatShortDate,
   getMondayOfWeek,
+  getNonWorkingWeekMondays,
   makeLocalDate,
   normalizeHolidayMondays,
   parseDisplayDate,
@@ -16,6 +17,7 @@ import {
   resolveWeekNumber,
   toIsoDate,
   type CalendarWeek,
+  type CalendarDay,
 } from "@/lib/internship-calendar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -36,8 +38,11 @@ interface InternshipCalendarProps {
   coveredFromTexts?: string[];
   /** List of Monday ISO dates ("YYYY-MM-DD") marked as holiday/break weeks */
   holidayMondays?: string[];
-  /** Toggle a holiday/break week by its Monday ISO */
-  onToggleHolidayWeek?: (mondayIso: string) => void;
+  onRemoveHolidayWeek?: (mondayIso: string) => void;
+  onSaveHolidayWeek?: (mondayIso: string) => boolean | Promise<boolean>;
+  calendarDays?: CalendarDay[];
+  onChangeDay?: (date: string, entry: CalendarDay | null) => boolean | Promise<boolean>;
+  saving?: boolean;
   /** Enable custom non-Mon–Fri date selection inside "week" mode */
   allowCustomRange?: boolean;
   onSelectAnchor?: (isoDate: string) => void;
@@ -58,7 +63,11 @@ export function InternshipCalendar({
   selectedToText,
   coveredFromTexts = [],
   holidayMondays = [],
-  onToggleHolidayWeek,
+  onRemoveHolidayWeek,
+  onSaveHolidayWeek,
+  calendarDays = [],
+  onChangeDay,
+  saving = false,
   allowCustomRange = true,
   onSelectAnchor,
   onSelectWeek,
@@ -71,6 +80,7 @@ export function InternshipCalendar({
   const [viewYear, setViewYear] = useState(initialFocus.getFullYear());
   const [viewMonth, setViewMonth] = useState(initialFocus.getMonth());
   const [editingHolidays, setEditingHolidays] = useState(false);
+  const [draftDay, setDraftDay] = useState<CalendarDay | null>(null);
   const [customRangeOpen, setCustomRangeOpen] = useState(false);
 
   const defaultFromIso = useMemo(() => {
@@ -90,7 +100,9 @@ export function InternshipCalendar({
 
   const todayIso = toIsoDate(new Date());
   const normalizedHolidays = useMemo(() => normalizeHolidayMondays(holidayMondays), [holidayMondays]);
-  const holidaySet = useMemo(() => new Set(normalizedHolidays), [normalizedHolidays]);
+  const dayByDate = new Map(calendarDays.map((entry) => [entry.date, entry]));
+  const nonWorkingWeeks = useMemo(() => getNonWorkingWeekMondays(normalizedHolidays, calendarDays), [normalizedHolidays, calendarDays]);
+  const holidaySet = new Set(normalizedHolidays);
 
   const selectedMondayIso = useMemo(() => {
     const parsed = parseDisplayDate(selectedFromText);
@@ -112,8 +124,8 @@ export function InternshipCalendar({
   }, [coveredFromTexts]);
 
   const internshipWeeks = useMemo(
-    () => buildInternshipWeeks(startDateIso, 20, normalizedHolidays),
-    [startDateIso, normalizedHolidays],
+    () => buildInternshipWeeks(startDateIso, 20, nonWorkingWeeks),
+    [startDateIso, nonWorkingWeeks],
   );
   const weekByMondayIso = useMemo(
     () => new Map<string, CalendarWeek>(internshipWeeks.map((w) => [w.mondayIso, w])),
@@ -155,8 +167,8 @@ export function InternshipCalendar({
     const mon = getMondayOfWeek(d);
     const monIso = toIsoDate(mon);
 
-    if (editingHolidays && onToggleHolidayWeek) {
-      onToggleHolidayWeek(monIso);
+    if (editingHolidays && onChangeDay) {
+      setDraftDay(dayByDate.get(iso) ?? { date: iso, kind: "holiday", label: "" });
       return;
     }
 
@@ -194,7 +206,7 @@ export function InternshipCalendar({
     const mon = getMondayOfWeek(orderedFrom);
     const fri = addDays(mon, 4);
     const monIso = toIsoDate(mon);
-    const wkNum = resolveWeekNumber(startDateIso, formatLongDate(orderedFrom), normalizedHolidays);
+    const wkNum = resolveWeekNumber(startDateIso, formatLongDate(orderedFrom), nonWorkingWeeks);
     onSelectWeek?.({
       fromText: formatLongDate(orderedFrom),
       toText: formatLongDate(orderedTo),
@@ -210,6 +222,9 @@ export function InternshipCalendar({
     year: "numeric",
   });
 
+  const draftMonday = draftDay ? toIsoDate(getMondayOfWeek(parseIsoDate(draftDay.date)!)) : null;
+  const monthPrefix = toIsoDate(makeLocalDate(viewYear, viewMonth, 1)).slice(0, 7);
+  const visibleEntries = calendarDays.filter(({ date }) => date.startsWith(monthPrefix));
   const anchorPreview = startDateIso ? weekByMondayIso.get(anchorMondayIso ?? "") ?? null : null;
 
   return (
@@ -218,20 +233,20 @@ export function InternshipCalendar({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Icons8Icon name="calendar" className="size-4.5" />
-          <span className="text-sm font-medium text-[#1F1B16]">{monthTitle}</span>
+          <span aria-live="polite" className="text-base font-semibold text-[#16233F]">{monthTitle}</span>
         </div>
         <div className="flex items-center gap-1">
-          <Button type="button" size="icon" variant="outline" onClick={prevMonth} aria-label="Previous month">
+          <Button type="button" size="icon" variant="outline" disabled={saving} onClick={prevMonth} aria-label="Previous month">
             <ChevronLeft className="size-4" />
           </Button>
-          <Button type="button" size="icon" variant="outline" onClick={nextMonth} aria-label="Next month">
+          <Button type="button" size="icon" variant="outline" disabled={saving} onClick={nextMonth} aria-label="Next month">
             <ChevronRight className="size-4" />
           </Button>
         </div>
       </div>
 
       {/* Mode / Holiday Controls */}
-      {(onToggleHolidayWeek || (mode === "week" && allowCustomRange)) && (
+      {(onChangeDay || (mode === "week" && allowCustomRange)) && (
         <div className="flex flex-wrap items-center gap-1.5">
           {mode === "week" && allowCustomRange && (
             <button
@@ -250,12 +265,13 @@ export function InternshipCalendar({
             </button>
           )}
 
-          {onToggleHolidayWeek && (
+          {onChangeDay && (
             <button
               type="button"
               onClick={() => {
                 setCustomRangeOpen(false);
                 setEditingHolidays((v) => !v);
+                setDraftDay(null);
               }}
               className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${editingHolidays
                 ? "border-[#EAD39C] bg-[#FDF7E8] text-[#6B4E16]"
@@ -263,7 +279,7 @@ export function InternshipCalendar({
                 }`}
             >
               <Icons8Icon name="warning" className="size-4" />
-              <span>{editingHolidays ? "Done" : "Holidays"}</span>
+              <span>{editingHolidays ? "Done" : "Holidays & events"}</span>
             </button>
           )}
         </div>
@@ -271,7 +287,7 @@ export function InternshipCalendar({
 
       {editingHolidays && (
         <div className="rounded-xl border border-[#EAD39C] bg-[#FDF7E8] px-3 py-2 text-xs text-[#6B4E16]">
-          Click any week below to mark it as a <strong className="font-medium">Holiday / Break</strong>. Active week numbers adjust automatically.
+          Select a date to add a holiday or event. Holidays are days off. Events keep the day on your work schedule.
         </div>
       )}
 
@@ -314,6 +330,46 @@ export function InternshipCalendar({
         </div>
       )}
 
+      {draftDay && editingHolidays && onChangeDay && (
+        <div className="rounded-xl border border-[#C7D7FE] bg-white p-3 sm:p-4">
+          <p className="font-semibold text-[#1F1B16]">{formatLongDate(parseIsoDate(draftDay.date)!)}</p>
+          <div className="mt-3 grid gap-3 sm:grid-cols-[10rem_minmax(0,1fr)]">
+            <label className="text-xs font-medium text-[#5E554A]">
+              Type
+              <select className="mt-1 block h-9 w-full rounded-lg border border-[#D9D2C5] bg-white px-2 text-sm"
+                value={draftDay.kind} disabled={saving}
+                onChange={(e) => setDraftDay({ ...draftDay, kind: e.target.value === "event" ? "event" : "holiday" })}>
+                <option value="holiday">Holiday / day off</option>
+                <option value="event">Event / workday</option>
+              </select>
+            </label>
+            <label className="text-xs font-medium text-[#5E554A]">
+              Name (optional)
+              <Input className="mt-1 bg-white" value={draftDay.label} maxLength={80} disabled={saving}
+                placeholder={draftDay.kind === "holiday" ? "Public holiday" : "Team orientation"}
+                onChange={(e) => setDraftDay({ ...draftDay, label: e.target.value })}
+              />
+            </label>
+          </div>
+          <div className="mt-3 flex flex-wrap justify-end gap-2">
+            {dayByDate.has(draftDay.date) && (
+              <Button type="button" variant="ghost" size="sm" disabled={saving} onClick={async () => {
+                if (await onChangeDay(draftDay.date, null)) setDraftDay(null);
+              }}>Remove</Button>
+            )}
+            {draftDay.kind === "holiday" && onSaveHolidayWeek && draftMonday && !holidaySet.has(draftMonday) && (
+              <Button type="button" variant="outline" size="sm" disabled={saving} onClick={async () => {
+                if (await onSaveHolidayWeek(draftMonday)) setDraftDay(null);
+              }}>Mark Mon–Fri off</Button>
+            )}
+            <Button type="button" variant="ghost" size="sm" disabled={saving} onClick={() => setDraftDay(null)}>Cancel</Button>
+            <Button type="button" size="sm" disabled={saving} onClick={async () => {
+              if (await onChangeDay(draftDay.date, draftDay)) setDraftDay(null);
+            }}>{saving ? "Saving…" : "Apply date"}</Button>
+          </div>
+        </div>
+      )}
+
       {/* Weekday columns */}
       <div className="grid grid-cols-7 gap-1 text-center text-xs font-medium text-[#5E554A]">
         {WEEKDAY_HEADERS.map((h, i) => (
@@ -333,6 +389,9 @@ export function InternshipCalendar({
           const isWorkday = !isWeekend;
           const weekMeta = weekByMondayIso.get(monIso);
           const isHolidayWeek = holidaySet.has(monIso);
+          const entry = dayByDate.get(iso);
+          const isDayOff = entry?.kind === "holiday" || (isHolidayWeek && isWorkday);
+          const accessibleDate = [formatLongDate(d), entry?.label || (entry?.kind === "event" ? "Event" : ""), isDayOff ? "Holiday" : ""].filter(Boolean).join(", ");
 
           const isSelectedDay = mode === "anchor" && !editingHolidays && startDateIso === iso;
           const isSelectedWorkweek =
@@ -346,18 +405,18 @@ export function InternshipCalendar({
               key={iso}
               type="button"
               onClick={() => handlePickDay(d)}
-              title={
-                isHolidayWeek
-                  ? `Holiday / Break week (${formatShortDate(getMondayOfWeek(d))} – ${formatShortDate(addDays(getMondayOfWeek(d), 4))}) — click to adjust`
-                  : weekMeta
-                    ? `${weekMeta.label}`
-                    : `Mon ${formatShortDate(getMondayOfWeek(d))} – Fri ${formatShortDate(addDays(getMondayOfWeek(d), 4))}`
-              }
-              className={`relative flex flex-col items-center justify-center rounded-lg py-1.5 text-xs transition-colors cursor-pointer ${isSelectedDay
+              disabled={saving}
+              aria-label={accessibleDate}
+              aria-current={isToday ? "date" : undefined}
+              aria-pressed={editingHolidays ? draftDay?.date === iso : undefined}
+              title={accessibleDate}
+              className={`relative flex flex-col items-center justify-center min-h-10 rounded-lg py-1 text-xs transition-colors cursor-pointer aria-pressed:ring-2 aria-pressed:ring-[#1D4ED8] disabled:opacity-60 ${isSelectedDay
                 ? "bg-[#1D4ED8] text-white font-medium"
-                : isHolidayWeek && isWorkday
+                : isDayOff
                   ? "bg-[#FDF7E8] text-[#6B4E16] border border-dashed border-[#EAD39C] font-medium"
-                  : isSelectedWorkweek
+                  : entry?.kind === "event"
+                    ? "bg-[#EEF4FF] text-[#1E40AF] border border-[#C7D7FE]"
+                    : isSelectedWorkweek
                     ? "bg-[#EEF4FF] text-[#1E40AF] font-medium border border-[#C7D7FE]"
                     : isCoveredWorkweek
                       ? "bg-[#EEF8F2] text-[#14532D] border border-[#BCE3CA] font-medium"
@@ -369,7 +428,9 @@ export function InternshipCalendar({
                 }`}
             >
               <span className="tabular-nums">{d.getDate()}</span>
-              {d.getDay() === 1 && isHolidayWeek ? (
+              {entry ? (
+                <span className="text-[9px] leading-tight">{entry.kind === "holiday" ? "Off" : "Event"}</span>
+              ) : d.getDay() === 1 && isHolidayWeek ? (
                 <span className="font-mono text-[10px] leading-none font-medium text-[#6B4E16]">Hol</span>
               ) : d.getDay() === 1 && weekMeta ? (
                 <span className="font-mono text-[10px] leading-none font-medium text-[#1E40AF]">W{weekMeta.weekNumber}</span>
@@ -381,6 +442,17 @@ export function InternshipCalendar({
           );
         })}
       </div>
+
+      {visibleEntries.length > 0 && (
+        <ul className="divide-y divide-[#E6DFD3] border-y border-[#E6DFD3]">
+          {visibleEntries.map((entry) => (
+            <li key={entry.date} className="flex items-center justify-between gap-2 py-2 text-xs">
+              <span className="min-w-0 break-words"><strong>{formatShortDate(parseIsoDate(entry.date)!)}</strong> · {entry.label || (entry.kind === "holiday" ? "Holiday" : "Event")}</span>
+              {onChangeDay && <Button type="button" size="sm" variant="ghost" disabled={saving} onClick={() => { setEditingHolidays(true); setDraftDay(entry); }}>Edit<span className="sr-only"> {entry.date}</span></Button>}
+            </li>
+          ))}
+        </ul>
+      )}
 
       {/* Holiday summary chips */}
       {normalizedHolidays.length > 0 && (
@@ -395,10 +467,11 @@ export function InternshipCalendar({
                 className="inline-flex items-center gap-1 rounded-md border border-[#EAD39C] bg-[#FDF7E8] px-2 py-0.5 text-xs font-medium text-[#6B4E16]"
               >
                 <span>{label}</span>
-                {onToggleHolidayWeek && (
+                {onRemoveHolidayWeek && (
                   <button
                     type="button"
-                    onClick={() => onToggleHolidayWeek(monIso)}
+                    disabled={saving}
+                    onClick={() => onRemoveHolidayWeek(monIso)}
                     className="ml-0.5 font-medium hover:text-[#DC2626] cursor-pointer"
                     aria-label={`Remove holiday week ${label}`}
                   >
@@ -419,7 +492,7 @@ export function InternshipCalendar({
               <strong className="font-medium text-[#1F1B16]">Week 1 (Mon–Fri):</strong> {anchorPreview.fromText} – {anchorPreview.toText}
             </span>
           ) : (
-            <span>Click the date your internship began — schedule skips marked holiday weeks cleanly</span>
+            <span>Select the date your internship began</span>
           )}
         </div>
       ) : (

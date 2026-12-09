@@ -1,10 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { Save } from "lucide-react";
+import { updateCalendarDay, type CalendarDay } from "@/lib/internship-calendar";
 import { parseJsonResponse } from "@/lib/client-json";
 import type { Profile } from "@/lib/supabase/database.types";
 import { Icons8Icon } from "@/components/icons/Icons8Icon";
+import { RequestProgress, useOnline } from "@/components/ConnectionStatus";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -22,6 +25,7 @@ type EditableProfile = Pick<
   | "target_ojt_hours"
 > & {
   holiday_mondays: string[];
+  calendar_days: CalendarDay[];
 };
 
 function deriveSignatureName(lastFirst: string): string {
@@ -37,6 +41,8 @@ export function ProfileForm({ initial }: { initial: EditableProfile }) {
   const [form, setForm] = useState<EditableProfile>(initial);
   const [savedBaseline, setSavedBaseline] = useState<EditableProfile>(initial);
   const [saving, setSaving] = useState(false);
+  const [sessionExpired, setSessionExpired] = useState(false);
+  const online = useOnline();
 
   const hasChanges = JSON.stringify(form) !== JSON.stringify(savedBaseline);
 
@@ -52,21 +58,27 @@ export function ProfileForm({ initial }: { initial: EditableProfile }) {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!hasChanges || saving) return;
+    if (!hasChanges || saving || !online) return;
     setSaving(true);
     try {
       const res = await fetch("/api/profile", {
         method: "PUT",
+        signal: AbortSignal.timeout(20000),
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(form),
       });
       const json = await parseJsonResponse<{ profile?: EditableProfile; error?: string }>(res);
+      if (res.status === 401) {
+        setSessionExpired(true);
+        return;
+      }
       if (!res.ok || !json?.profile) {
         throw new Error(json?.error ?? `Failed to save profile (HTTP ${res.status}).`);
       }
       setForm(json.profile);
       setSavedBaseline(json.profile);
-      toast.success("Profile & internship calendar defaults saved.");
+      setSessionExpired(false);
+      toast.success("Profile and calendar saved. New reports will use these defaults.");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not save profile.");
     } finally {
@@ -76,21 +88,31 @@ export function ProfileForm({ initial }: { initial: EditableProfile }) {
 
   return (
     <form onSubmit={handleSubmit} className="mx-auto max-w-6xl space-y-6 pb-8">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div className="workspace-surface flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-4 sm:p-6">
         <div className="min-w-0">
-          <h1 className="text-2xl sm:text-3xl font-medium tracking-tight text-[#1F1B16]">
-            Profile &amp; Calendar Anchor
+          <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-[#1F1B16]">
+            Profile &amp; Calendar
           </h1>
           <p className="mt-1 text-sm text-[#5E554A]">
-            Saved defaults and your start date calculate Week 1, Week 2, and working weeks automatically
+            Set your report defaults, internship start date, and calendar.
           </p>
         </div>
 
-        <Button type="submit" variant="accent" size="lg" disabled={saving || !hasChanges} className="self-start sm:self-center shrink-0">
+        <Button type="submit" variant="accent" size="lg" disabled={saving || !hasChanges || !online} className="self-start sm:self-center shrink-0">
           <Save className="size-4" />
           <span>{saving ? "Saving…" : hasChanges ? "Save Profile" : "Saved"}</span>
         </Button>
       </div>
+
+      {saving && <RequestProgress label="Saving profile…" slowLabel="The server is taking longer than usual to save your profile." />}
+      {sessionExpired && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#EAD39C] bg-[#FDF7E8] p-4">
+          <p className="text-sm text-[#6B4E16]">Your session expired. Keep this tab open, sign in again, then select Save Profile.</p>
+          <Button asChild variant="outline">
+            <Link href="/login?next=%2Fprofile" target="_blank" rel="noopener">Sign in again</Link>
+          </Button>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <Card className="lg:col-span-5 p-5 sm:p-6 space-y-4">
@@ -263,23 +285,26 @@ export function ProfileForm({ initial }: { initial: EditableProfile }) {
               mode="anchor"
               startDateIso={form.internship_start_date}
               holidayMondays={form.holiday_mondays}
-              onToggleHolidayWeek={(mondayIso) => {
-                setForm((prev) => {
-                  const exists = prev.holiday_mondays.includes(mondayIso);
-                  return {
-                    ...prev,
-                    holiday_mondays: exists
-                      ? prev.holiday_mondays.filter((m) => m !== mondayIso)
-                      : [...prev.holiday_mondays, mondayIso].sort(),
-                  };
-                });
+              calendarDays={form.calendar_days}
+              saving={saving}
+              onChangeDay={(date, entry) => {
+                setForm((prev) => ({ ...prev, calendar_days: updateCalendarDay(prev.calendar_days, date, entry) }));
+                return true;
               }}
+              onSaveHolidayWeek={(mondayIso) => {
+                setForm((prev) => ({ ...prev, holiday_mondays: [...new Set([...prev.holiday_mondays, mondayIso])].sort() }));
+                return true;
+              }}
+              onRemoveHolidayWeek={(mondayIso) => setForm((prev) => ({
+                ...prev,
+                holiday_mondays: prev.holiday_mondays.filter((day) => day !== mondayIso),
+              }))}
               onSelectAnchor={(iso) => setForm({ ...form, internship_start_date: iso })}
             />
           </div>
 
           <div className="pt-1 flex justify-end lg:hidden">
-            <Button type="submit" variant="accent" size="lg" disabled={saving || !hasChanges} className="w-full sm:w-auto">
+            <Button type="submit" variant="accent" size="lg" disabled={saving || !hasChanges || !online} className="w-full sm:w-auto">
               <Save className="size-4" />
               <span>{saving ? "Saving…" : hasChanges ? "Save Profile" : "Saved"}</span>
             </Button>

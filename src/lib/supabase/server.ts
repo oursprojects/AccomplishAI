@@ -4,7 +4,7 @@ import { auth, currentUser } from "@clerk/nextjs/server";
 import { createClient as createSupabaseClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "./database.types";
 import { publicEnv } from "@/lib/env";
-import { normalizeHolidayMondays } from "@/lib/internship-calendar";
+import { normalizeCalendarDays, normalizeHolidayMondays, type CalendarDay } from "@/lib/internship-calendar";
 
 export interface AppSessionUser {
   id: string;
@@ -13,6 +13,7 @@ export interface AppSessionUser {
   email_confirmed_at: string | null;
   user_metadata: {
     holiday_mondays: string[];
+    calendar_days: CalendarDay[];
     [key: string]: unknown;
   };
 }
@@ -148,7 +149,7 @@ async function resolveClerkIdentity(preferFastClaims: boolean): Promise<Resolved
 async function resolveOrProvisionProfile(
   supabase: SupabaseClient<Database>,
   identity: ResolvedIdentity,
-): Promise<{ id: string; email: string | null; holiday_mondays: unknown } | null> {
+): Promise<{ id: string; email: string | null; holiday_mondays: unknown; calendar_days: unknown } | null> {
   const isOwnerAdmin =
     Boolean(identity.emailVerified && identity.email) &&
     identity.email === "mikorynosantiago@gmail.com";
@@ -177,7 +178,7 @@ async function resolveOrProvisionProfile(
 
   const { data: existingByClerk, error: lookupErr } = await supabase
     .from("profiles")
-    .select("id, email, holiday_mondays")
+    .select("id, email, holiday_mondays, calendar_days")
     .eq("clerk_user_id", identity.clerkId)
     .maybeSingle();
 
@@ -231,7 +232,7 @@ async function resolveOrProvisionProfile(
         throw new Error(rpcErr.message);
       }
       return synced
-        ? { id: synced.id, email: synced.email, holiday_mondays: synced.holiday_mondays }
+        ? { id: synced.id, email: synced.email, holiday_mondays: synced.holiday_mondays, calendar_days: synced.calendar_days }
         : null;
     }
     if (identity.email && identity.emailVerified) {
@@ -240,7 +241,7 @@ async function resolveOrProvisionProfile(
       }
       const { data: preApproved } = await supabase
         .from("profiles")
-        .select("id, email, holiday_mondays")
+        .select("id, email, holiday_mondays, calendar_days")
         .ilike("email", identity.email)
         .maybeSingle();
       if (preApproved) return preApproved;
@@ -256,7 +257,7 @@ async function resolveOrProvisionProfile(
 
     const { data: existingByEmail } = await supabase
       .from("profiles")
-      .select("id, clerk_user_id, email, holiday_mondays")
+      .select("id, clerk_user_id, email, holiday_mondays, calendar_days")
       .ilike("email", identity.email)
       .maybeSingle();
 
@@ -268,7 +269,7 @@ async function resolveOrProvisionProfile(
           email: identity.email,
         })
         .eq("id", existingByEmail.id)
-        .select("id, email, holiday_mondays")
+        .select("id, email, holiday_mondays, calendar_days")
         .single();
 
       await supabase.from("user_quotas").upsert(
@@ -307,14 +308,14 @@ async function resolveOrProvisionProfile(
       name_last_first: upperLastFirst,
       name_first_last: upperFirstLast,
     })
-    .select("id, email, holiday_mondays")
+    .select("id, email, holiday_mondays, calendar_days")
     .single();
 
   if (createErr || !created) {
     // Handle race where a parallel request just created the row
     const { data: raced } = await supabase
       .from("profiles")
-      .select("id, email, holiday_mondays")
+      .select("id, email, holiday_mondays, calendar_days")
       .eq("clerk_user_id", identity.clerkId)
       .maybeSingle();
     if (raced) return raced;
@@ -364,6 +365,7 @@ async function resolveSession(preferFastClaims: boolean): Promise<{
       email_confirmed_at: identity.emailVerified ? "clerk-verified" : null,
       user_metadata: {
         holiday_mondays: holidayMondays,
+        calendar_days: normalizeCalendarDays(profile.calendar_days),
       },
     },
   };

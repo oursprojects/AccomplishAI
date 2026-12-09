@@ -5,7 +5,7 @@ import { getUser } from "@/lib/supabase/server";
 import {
   getReportWeekMondayIso,
   normalizeDateToLongFormat,
-  normalizeHolidayMondays,
+  getNonWorkingWeekMondays,
   resolveWeekCategory,
 } from "@/lib/internship-calendar";
 import { reportDataStrictSchema, type ReportData } from "@/lib/report-schema";
@@ -126,7 +126,7 @@ export async function PATCH(request: Request, ctx: { params: Promise<{ id: strin
           dateFrom: normalizedData.date_from,
           dateTo: normalizedData.date_to,
           startDateIso: profile?.internship_start_date,
-          holidayMondays: normalizeHolidayMondays(user.user_metadata?.holiday_mondays),
+          holidayMondays: getNonWorkingWeekMondays(user.user_metadata.holiday_mondays, user.user_metadata.calendar_days),
         });
         return jsonError(
           409,

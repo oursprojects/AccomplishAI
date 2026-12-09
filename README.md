@@ -1,48 +1,30 @@
 # Accomplish AI
 
-Mobile-friendly Next.js (App Router) web application that turns typed or spoken daily notes into your official **2026 Weekly Accomplishment Report** (`templates/2026-Weekly-Accomplishment-Report.docx`) — preserving all original Word borders, headers, footers, Century Gothic typography, table structure, and signatory blocks (`NIÑO R. GUILLERMO`, wet-ink `Date:` line).
+Accomplish AI is a Next.js internship workspace for weekly reports and on-the-job training (OJT) hours. Start a report from typed or spoken notes, review its fields, and export it as Word or PDF using the bundled 2026 Weekly Accomplishment Report template.
 
-## Tech Stack
+## Local setup
 
-- **Framework:** Next.js 16 (App Router), TypeScript, Tailwind CSS
-- **Auth, Database & Storage:** Supabase (`@supabase/supabase-js`, `@supabase/ssr`) with per-user Row Level Security
-- **AI (Free Tier):** Groq SDK (`llama-3.3-70b-versatile` JSON mode + `whisper-large-v3-turbo` voice transcription)
-- **DOCX Engine:** `pizzip`, `@xmldom/xmldom`, `docxtemplater`, `docx-preview`, `file-saver`
+1. Run `npm ci`.
+2. Copy `.env.example` to `.env.local`. Add your Clerk publishable and secret keys, Supabase URL and anon key, and Groq key.
+3. Apply the migrations in `supabase/migrations` in order, or run `supabase db push` against your configured project. New installations need every migration through `0021_private_ai_providers.sql`. For existing installations, apply both pending calendar and provider migrations before deploying the matching application code.
+4. Configure Google as a sign-in option in Clerk if you want Google OAuth. The app returns through `/sso-callback`, so confirm your Clerk instance accepts your local and deployment origins. If you use the anon-key path for authenticated database calls, configure the Clerk third-party auth integration in Supabase.
+5. Run `npm run dev` and open `http://localhost:3000/login`. Sign in using an approved account or submit an access request.
 
-## Local Setup
+The default Groq path reads `GROQ_API_KEY` from the server environment. Set the server-only `SUPABASE_SERVICE_ROLE_KEY` to let the application use connections saved in Admin for all workspace members. Migration `0021` moves previous connections into a restricted table. Rotate any provider keys that were stored under the old access policy.
 
-1. **Install dependencies**
-   ```bash
-   npm install
-   ```
+## Using the calendar
 
-2. **Configure environment variables**
-   Copy `.env.example` to `.env.local` and fill in your Supabase and Groq credentials:
-   ```bash
-   NEXT_PUBLIC_SUPABASE_URL=https://your-project-ref.supabase.co
-   NEXT_PUBLIC_SUPABASE_ANON_KEY=your-supabase-anon-key
-   GROQ_API_KEY=gsk_your_groq_api_key
-   ```
+Open **My Reports → Internship Calendar** or **Profile → Calendar**. Choose **Holidays & events**, then select the date. A holiday marks that day off. An event leaves it on the work schedule. Use **Mark Mon–Fri off** for a full break. A week remains available for a report while it has at least one working weekday.
 
-3. **Run the Supabase database & storage migration**
-   Execute `supabase/migrations/0001_init.sql` in the **Supabase SQL Editor** (or via `supabase db push`). This creates:
-   - `profiles`, `templates`, and `reports` tables with strict `auth.uid()` RLS policies
-   - Auto-profile creation trigger on sign-up
-   - Private `templates` Storage bucket scoped to `{user_id}/...`
+My Reports saves calendar changes immediately. In Profile, use **Save Profile** to commit changes. Report edits made without a connection can be restored from browser storage when you reopen the same report on the same device.
 
-4. **Test the offline DOCX scanner/tagger/filler pipeline (optional)**
-   ```bash
-   npx tsx scripts/test-template.ts
-   ```
+## Checks
 
-5. **Run locally**
-   ```bash
-   npm run dev
-   ```
+- `npm run lint`
+- `npm run build`
+- `npx tsx --test scripts/test-internship-calendar.ts`
+- `npx tsx scripts/test-template.ts` to verify the offline Word template pipeline
 
-## Deploying to Vercel
+## Deployment
 
-1. Push the repository to GitHub/GitLab/Bitbucket and import it in Vercel.
-2. Add the environment variables from `.env.example` (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `GROQ_API_KEY`) in **Project Settings → Environment Variables**.
-3. In **Supabase → Authentication → URL Configuration**, add your Vercel domain (`https://your-app.vercel.app`) to Site URL and `https://your-app.vercel.app/auth/callback` to Redirect URLs.
-4. Deploy — `next.config.ts` includes `outputFileTracingIncludes` so `templates/2026-Weekly-Accomplishment-Report.docx` is bundled with `/api/scan-template`.
+Add the environment variables to your deployment, apply database migrations, and set the Clerk production domain and Google configuration. Next.js includes the bundled `templates/` files in the relevant server routes.

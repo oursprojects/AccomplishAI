@@ -11,6 +11,8 @@ import {
   inferNextWeekRange,
   normalizeDateToLongFormat,
   normalizeHolidayMondays,
+  normalizeCalendarDays,
+  getNonWorkingWeekMondays,
   parseHoursNumber,
   parseIsoDate,
   resolveWeekCategory,
@@ -253,7 +255,7 @@ export function createAccomplishMcpServer(ctx: AccomplishMcpSessionState): McpSe
       }
 
       const completedHours = Math.max(maxTotal, sumWeekly);
-      const holidayMondays = ctx.holidayMondays ?? normalizeHolidayMondays(ctx.user.user_metadata?.holiday_mondays);
+      const holidayMondays = ctx.holidayMondays ?? getNonWorkingWeekMondays(ctx.user.user_metadata?.holiday_mondays, normalizeCalendarDays(ctx.user.user_metadata?.calendar_days));
 
       return jsonContent({
         completedHours,
@@ -302,7 +304,7 @@ export function createAccomplishMcpServer(ctx: AccomplishMcpSessionState): McpSe
           .limit(50),
       ]);
 
-      const holidayMondays = ctx.holidayMondays ?? normalizeHolidayMondays(ctx.user.user_metadata?.holiday_mondays);
+      const holidayMondays = ctx.holidayMondays ?? getNonWorkingWeekMondays(ctx.user.user_metadata?.holiday_mondays, normalizeCalendarDays(ctx.user.user_metadata?.calendar_days));
       const parsedReports = (rows ?? []).map((r) => {
         const sd = reportDataSchema.parse(r.structured_data ?? {});
         return {
@@ -660,7 +662,7 @@ export function createAccomplishMcpServer(ctx: AccomplishMcpSessionState): McpSe
           .maybeSingle(),
       ]);
 
-      const holidayMondays = ctx.holidayMondays ?? normalizeHolidayMondays(ctx.user.user_metadata?.holiday_mondays);
+      const holidayMondays = ctx.holidayMondays ?? getNonWorkingWeekMondays(ctx.user.user_metadata?.holiday_mondays, normalizeCalendarDays(ctx.user.user_metadata?.calendar_days));
       const existingWithWeek = (existingRows ?? []).map((r) => {
         const obj =
           r.structured_data && typeof r.structured_data === "object" && !Array.isArray(r.structured_data)
@@ -780,7 +782,7 @@ export function createAccomplishMcpServer(ctx: AccomplishMcpSessionState): McpSe
         .eq("id", ctx.user.id);
       if (error) return jsonContent({ error: error.message });
 
-      ctx.holidayMondays = updated;
+      ctx.holidayMondays = getNonWorkingWeekMondays(updated, normalizeCalendarDays(ctx.user.user_metadata?.calendar_days));
       ctx.user.user_metadata = { ...(ctx.user.user_metadata ?? {}), holiday_mondays: updated };
       ctx.toolActions?.push("Updated holiday schedule");
       ctx.onGlobalMutate?.({ mutated: true });
@@ -953,7 +955,7 @@ export function createAccomplishMcpServer(ctx: AccomplishMcpSessionState): McpSe
           .limit(100),
       ]);
 
-      const holidayMondays = ctx.holidayMondays ?? normalizeHolidayMondays(ctx.user.user_metadata?.holiday_mondays);
+      const holidayMondays = ctx.holidayMondays ?? getNonWorkingWeekMondays(ctx.user.user_metadata?.holiday_mondays, normalizeCalendarDays(ctx.user.user_metadata?.calendar_days));
       const targetHours = profile?.target_ojt_hours ?? 486;
 
       // Sort chronologically by parsed week Monday ISO, falling back to created_at

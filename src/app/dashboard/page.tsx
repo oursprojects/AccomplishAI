@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { getFastUser } from "@/lib/supabase/server";
 import { getUserQuotaStatus } from "@/lib/admin";
-import { normalizeHolidayMondays } from "@/lib/internship-calendar";
+import { getNonWorkingWeekMondays } from "@/lib/internship-calendar";
 import { ensureFastActiveTemplateReview } from "@/lib/templates/pipeline";
 import type { ReportData } from "@/lib/report-schema";
 import { AppShell } from "@/components/AppShell";
@@ -15,7 +15,7 @@ async function DashboardContent() {
   const { supabase, user } = await getFastUser();
   if (!user) redirect("/login");
 
-  const [{ data }, { data: profile }, review] = await Promise.all([
+  const [{ data, error: reportsError }, { data: profile, error: profileError }, review] = await Promise.all([
     supabase
       .from("reports")
       .select("id, title, structured_data, created_at, updated_at")
@@ -31,6 +31,8 @@ async function DashboardContent() {
       .maybeSingle(),
     ensureFastActiveTemplateReview(supabase, user.id).catch(() => null),
   ]);
+
+  if (reportsError || profileError) throw new Error("Could not load dashboard data.");
 
   const fetchedCount = data?.length ?? 0;
   const quota = await getUserQuotaStatus(
@@ -62,7 +64,7 @@ async function DashboardContent() {
       <DashboardClient
         reports={reports}
         quota={quota}
-        holidayMondays={normalizeHolidayMondays(user.user_metadata?.holiday_mondays)}
+        holidayMondays={getNonWorkingWeekMondays(user.user_metadata.holiday_mondays, user.user_metadata.calendar_days)}
         templateStatus={templateStatus}
         templateName={review?.template.name}
         profile={{

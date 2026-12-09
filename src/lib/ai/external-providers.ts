@@ -1,7 +1,7 @@
 import "server-only";
 import { FunctionCallingConfigMode, GoogleGenAI, ThinkingLevel } from "@google/genai";
 import type { AiProviderConnection } from "@/lib/ai-providers-shared";
-import { createAdminClient, createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/server";
 import { getAiProvidersConfig } from "@/lib/ai-providers-server";
 import {
   applyTokenSaverToMessages,
@@ -1062,10 +1062,9 @@ export function buildProviderModelCandidates(
 }
 
 export async function resolveConnectedGeminiApiKey(): Promise<string | null> {
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) return process.env.GEMINI_API_KEY?.trim() || null;
   try {
-    const supabase = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()
-      ? createAdminClient()
-      : await createClient();
+    const supabase = createAdminClient();
     const cfg = await getAiProvidersConfig(supabase, { sanitizeForClient: false });
     const enabledGemini = cfg.providers.find(
       (p) => p.enabled && p.kind === "gemini" && p.apiKey?.trim(),
@@ -1118,10 +1117,9 @@ export async function getActiveExternalProvidersPlan(): Promise<{
   routingMode: "manual" | "auto";
   orderedProviders: AiProviderConnection[];
 }> {
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) return { routingMode: "manual", orderedProviders: [] };
   try {
-    const supabase = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()
-      ? createAdminClient()
-      : await createClient();
+    const supabase = createAdminClient();
     const cfg = await getAiProvidersConfig(supabase, { sanitizeForClient: false });
     return {
       routingMode: cfg.routingMode,

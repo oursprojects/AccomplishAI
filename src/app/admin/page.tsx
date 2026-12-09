@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { ALLOWED_TEXT_MODELS, getUserQuotaStatus, isAdminUser, loadAdminDashboardData } from "@/lib/admin";
@@ -14,7 +15,17 @@ async function AdminContent() {
   await connection();
   const { supabase, user } = await getUser();
   if (!user) redirect("/login");
-  if (!isAdminUser(user)) redirect("/");
+  if (!isAdminUser(user)) {
+    return (
+      <AppShell userEmail={user.email ?? ""}>
+        <section className="workspace-surface mx-auto max-w-xl p-6 sm:p-9">
+          <h1 className="text-2xl font-semibold">Admin access required</h1>
+          <p className="mt-2 text-sm text-[#5E554A]">This page is available to workspace administrators. Contact your administrator if you need access.</p>
+          <Link className="mt-5 inline-flex rounded-lg bg-[#1D4ED8] px-4 py-2 text-sm font-medium text-white" href="/">Back to My Reports</Link>
+        </section>
+      </AppShell>
+    );
+  }
 
   const [dashboard, quota, providersConfig, reqRes] = await Promise.all([
     loadAdminDashboardData(supabase),

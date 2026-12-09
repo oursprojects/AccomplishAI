@@ -330,3 +330,39 @@ export function parseHoursNumber(raw?: string | null): number | null {
   const num = Number(match[1]);
   return Number.isFinite(num) ? num : null;
 }
+export type CalendarDay = { date: string; kind: "holiday" | "event"; label: string };
+
+export function normalizeCalendarDays(raw: unknown): CalendarDay[] {
+  if (!Array.isArray(raw)) return [];
+  const days = new Map<string, CalendarDay>();
+  for (const entry of raw) {
+    if (
+      !entry || typeof entry !== "object" || typeof entry.date !== "string" ||
+      !parseIsoDate(entry.date) || !["holiday", "event"].includes(entry.kind)
+    ) continue;
+    days.set(entry.date, {
+      date: entry.date,
+      kind: entry.kind,
+      label: typeof entry.label === "string" ? entry.label.trim().slice(0, 80) : "",
+    });
+  }
+  return [...days.values()].sort((a, b) => a.date.localeCompare(b.date));
+}
+
+export function updateCalendarDay(days: CalendarDay[], date: string, entry: CalendarDay | null) {
+  return normalizeCalendarDays([...days.filter((day) => day.date !== date), ...(entry ? [entry] : [])]);
+}
+
+export function getNonWorkingWeekMondays(legacyWeeks: unknown, days: CalendarDay[] = []): string[] {
+  const weeks = new Set(normalizeHolidayMondays(legacyWeeks));
+  const holidays = new Set(days.filter((entry) => entry.kind === "holiday").map((entry) => entry.date));
+  for (const iso of holidays) {
+    const date = parseIsoDate(iso);
+    if (!date) continue;
+    const monday = getMondayOfWeek(date);
+    if ([0, 1, 2, 3, 4].every((offset) => holidays.has(toIsoDate(addDays(monday, offset))))) {
+      weeks.add(toIsoDate(monday));
+    }
+  }
+  return [...weeks].sort();
+}
