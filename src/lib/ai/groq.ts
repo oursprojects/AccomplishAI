@@ -16,6 +16,7 @@ import { stripThinkingTags } from "./token-saver";
 import { ThinkingStreamSplitter } from "./thinking-stream";
 import { LocalChatGptError } from "./local-chatgpt-auth";
 import { runLocalChatGpt } from "./local-chatgpt-responses";
+import { PersonalGroqError, personalGroqFailure } from "./personal-groq";
 
 export { stripThinkingTags };
 
@@ -285,6 +286,7 @@ export async function groqJson<T = unknown>(opts: {
   maxTokens?: number;
   preferredModel?: string;
   reasoningEffort?: ReasoningEffort;
+  personalGroq?: Groq | null;
   localChatGptUserId?: string;
   signal?: AbortSignal;
 }): Promise<{ data: T; usage: Groq.Completions.CompletionUsage | null; model: string }> {
@@ -293,7 +295,7 @@ export async function groqJson<T = unknown>(opts: {
     ...(opts.user ? [{ role: "user" as const, content: opts.user }] : []),
   ];
 
-  if (opts.localChatGptUserId) {
+  if (!opts.personalGroq && opts.localChatGptUserId) {
     const { completion, model } = await runLocalChatGpt({
       userId: opts.localChatGptUserId, messages: resolvedMessages, signal: opts.signal,
     });
@@ -304,7 +306,7 @@ export async function groqJson<T = unknown>(opts: {
     }
   }
 
-  const plan = await getActiveExternalProvidersPlan();
+  const plan = opts.personalGroq ? { routingMode: "manual", orderedProviders: [] } : await getActiveExternalProvidersPlan();
   const primaryExternal =
     plan.routingMode === "auto"
       ? plan.orderedProviders
@@ -333,27 +335,27 @@ export async function groqJson<T = unknown>(opts: {
   const models = opts.preferredModel ? [opts.preferredModel, ...all.filter((m) => m !== opts.preferredModel)] : all;
 
   try {
-    const { result, model } = await runWithGroqLoadBalancer({
-      models,
-      preferredModel: opts.preferredModel,
-      execute: (activeModel) => {
-        const isReasoningModel = activeModel.includes("gpt-oss") || activeModel.includes("qwen3");
-        const effort: ReasoningEffort = opts.reasoningEffort ?? "low";
-        return getGroq().chat.completions.create({
-          model: activeModel,
-          messages: resolvedMessages,
-          temperature: opts.temperature ?? 0.25,
-          max_tokens: opts.maxTokens ?? 3000,
-          response_format: { type: "json_object" },
-          ...(isReasoningModel ? { reasoning_effort: effort } : {}),
-        });
-      },
-    });
+    const execute = (activeModel: string) => {
+      const isReasoningModel = activeModel.includes("gpt-oss") || activeModel.includes("qwen3");
+      const effort: ReasoningEffort = opts.reasoningEffort ?? "low";
+      return (opts.personalGroq ?? getGroq()).chat.completions.create({
+        model: activeModel,
+        messages: resolvedMessages,
+        temperature: opts.temperature ?? 0.25,
+        max_tokens: opts.maxTokens ?? 3000,
+        response_format: { type: "json_object" },
+        ...(isReasoningModel ? { reasoning_effort: effort } : {}),
+      }, { signal: opts.signal });
+    };
+    const { result, model } = opts.personalGroq
+      ? { result: await execute(models[0]), model: models[0] }
+      : await runWithGroqLoadBalancer({ models, preferredModel: opts.preferredModel, execute });
 
     const content = result.choices[0]?.message?.content ?? "{}";
     const data = parseJsonFromContent<T>(content);
     return { data, usage: result.usage ?? null, model };
   } catch (err) {
+    if (opts.personalGroq) throw personalGroqFailure(err);
     if (secondaryExternal.length > 0) {
       const ext = await tryExternalProvidersJson<T>(secondaryExternal, {
         messages: resolvedMessages,
@@ -478,9 +480,10 @@ export async function groqChatWithToolsStream(opts: {
   onResetDraft?: () => void;
   onStatus?: (status: string) => void;
   signal?: AbortSignal;
+  personalGroq?: Groq | null;
   localChatGptUserId?: string;
 }): Promise<{ completion: Groq.Chat.Completions.ChatCompletion; model: string; thinking: string }> {
-  if (opts.localChatGptUserId) {
+  if (!opts.personalGroq && opts.localChatGptUserId) {
     opts.onStatus?.("Responding with ChatGPT…");
     const { completion, model } = await runLocalChatGpt({
       userId: opts.localChatGptUserId,
@@ -492,7 +495,7 @@ export async function groqChatWithToolsStream(opts: {
     });
     return { completion: completion as unknown as Groq.Chat.Completions.ChatCompletion, model, thinking: "" };
   }
-  const plan = await getActiveExternalProvidersPlan();
+  const plan = opts.personalGroq ? { routingMode: "manual", orderedProviders: [] } : await getActiveExternalProvidersPlan();
   const primaryExternal =
     plan.routingMode === "auto"
       ? plan.orderedProviders
@@ -517,139 +520,140 @@ export async function groqChatWithToolsStream(opts: {
       : all;
   const trimmedMessages = trimMessagesToBudget(opts.messages);
 
-  try {
-    const { result, model } = await runWithGroqLoadBalancer({
-      models,
-      preferredModel: opts.preferredModel,
-      execute: async (activeModel) => {
-        if (opts.signal?.aborted) throw opts.signal.reason ?? new DOMException("Aborted", "AbortError");
-        const isReasoningModel = activeModel.includes("gpt-oss") || activeModel.includes("qwen3");
-        const effort: ReasoningEffort = opts.reasoningEffort ?? "low";
-        let emittedAnything = false;
+  const execute = async (activeModel: string) => {
+    if (opts.signal?.aborted) throw opts.signal.reason ?? new DOMException("Aborted", "AbortError");
+    const isReasoningModel = activeModel.includes("gpt-oss") || activeModel.includes("qwen3");
+    const effort: ReasoningEffort = opts.reasoningEffort ?? "low";
+    let emittedAnything = false;
 
-        try {
-          const stream = await getGroq().chat.completions.create(
-            {
-              model: activeModel,
-              messages: trimmedMessages,
-              ...(opts.tools && opts.tools.length > 0
-                ? { tools: opts.tools, tool_choice: opts.toolChoice ?? "auto" }
-                : {}),
-              temperature: opts.temperature ?? 0.35,
-              max_tokens: opts.maxTokens ?? 1800,
-              ...(isReasoningModel ? { reasoning_effort: effort } : {}),
-              stream: true,
-            },
-            opts.signal ? { signal: opts.signal } : undefined,
-          );
+    try {
+      const stream = await (opts.personalGroq ?? getGroq()).chat.completions.create(
+        {
+          model: activeModel,
+          messages: trimmedMessages,
+          ...(opts.tools && opts.tools.length > 0
+            ? { tools: opts.tools, tool_choice: opts.toolChoice ?? "auto" }
+            : {}),
+          temperature: opts.temperature ?? 0.35,
+          max_tokens: opts.maxTokens ?? 1800,
+          ...(isReasoningModel ? { reasoning_effort: effort } : {}),
+          stream: true,
+        },
+        opts.signal ? { signal: opts.signal } : undefined,
+      );
 
-          let contentBuf = "";
-          let thinkingBuf = "";
-          const toolCallsByIndex = new Map<
-            number,
-            { id: string; type: "function"; function: { name: string; arguments: string } }
-          >();
+      let contentBuf = "";
+      let thinkingBuf = "";
+      const toolCallsByIndex = new Map<
+        number,
+        { id: string; type: "function"; function: { name: string; arguments: string } }
+      >();
 
-          const splitter = new ThinkingStreamSplitter({
-            onContent: (delta) => {
-              emittedAnything = true;
-              contentBuf += delta;
-              opts.onContentDelta?.(delta);
-            },
-            onThinking: (delta) => {
-              emittedAnything = true;
-              thinkingBuf += delta;
-              opts.onThinkingDelta?.(delta);
-            },
-          });
+      const splitter = new ThinkingStreamSplitter({
+        onContent: (delta) => {
+          emittedAnything = true;
+          contentBuf += delta;
+          opts.onContentDelta?.(delta);
+        },
+        onThinking: (delta) => {
+          emittedAnything = true;
+          thinkingBuf += delta;
+          opts.onThinkingDelta?.(delta);
+        },
+      });
 
-          for await (const chunk of stream) {
-            if (opts.signal?.aborted) break;
-            const delta = chunk.choices?.[0]?.delta as
-              | {
-                  content?: string | null;
-                  reasoning?: string | null;
-                  reasoning_content?: string | null;
-                  tool_calls?: Array<{
-                    index?: number;
-                    id?: string;
-                    type?: "function";
-                    function?: { name?: string; arguments?: string };
-                  }>;
-                }
-              | undefined;
-            if (!delta) continue;
-
-            const reasoningChunk = delta.reasoning_content ?? delta.reasoning;
-            if (typeof reasoningChunk === "string" && reasoningChunk.length > 0) {
-              emittedAnything = true;
-              thinkingBuf += reasoningChunk;
-              opts.onThinkingDelta?.(reasoningChunk);
+      for await (const chunk of stream) {
+        if (opts.signal?.aborted) break;
+        const delta = chunk.choices?.[0]?.delta as
+          | {
+              content?: string | null;
+              reasoning?: string | null;
+              reasoning_content?: string | null;
+              tool_calls?: Array<{
+                index?: number;
+                id?: string;
+                type?: "function";
+                function?: { name?: string; arguments?: string };
+              }>;
             }
+          | undefined;
+        if (!delta) continue;
 
-            if (typeof delta.content === "string" && delta.content.length > 0) {
-              splitter.push(delta.content);
-            }
-
-            if (Array.isArray(delta.tool_calls)) {
-              for (const tc of delta.tool_calls) {
-                const idx = tc.index ?? 0;
-                const existing = toolCallsByIndex.get(idx) ?? {
-                  id: tc.id || `call_${idx}`,
-                  type: "function" as const,
-                  function: { name: "", arguments: "" },
-                };
-                if (tc.id) existing.id = tc.id;
-                if (tc.function?.name) existing.function.name += tc.function.name;
-                if (tc.function?.arguments) existing.function.arguments += tc.function.arguments;
-                toolCallsByIndex.set(idx, existing);
-              }
-            }
-          }
-          splitter.flush();
-
-          const orderedTools = Array.from(toolCallsByIndex.entries())
-            .sort(([a], [b]) => a - b)
-            .map(([, tc]) => tc);
-
-          const cleanContent = contentBuf.trim();
-          if (!cleanContent && orderedTools.length === 0) {
-            throw new Error(`Groq (${activeModel}) returned empty output.`);
-          }
-
-          return {
-            thinking: thinkingBuf.trim(),
-            completion: {
-              id: `groq-stream-${Date.now()}`,
-              object: "chat.completion",
-              created: Math.floor(Date.now() / 1000),
-              model: activeModel,
-              choices: [
-                {
-                  index: 0,
-                  finish_reason: orderedTools.length > 0 ? "tool_calls" : "stop",
-                  logprobs: null,
-                  message: {
-                    role: "assistant",
-                    content: cleanContent,
-                    ...(orderedTools.length > 0 ? { tool_calls: orderedTools } : {}),
-                  },
-                },
-              ],
-            } as unknown as Groq.Chat.Completions.ChatCompletion,
-          };
-        } catch (err) {
-          if (emittedAnything && !opts.signal?.aborted) {
-            opts.onResetDraft?.();
-          }
-          throw err;
+        const reasoningChunk = delta.reasoning_content ?? delta.reasoning;
+        if (typeof reasoningChunk === "string" && reasoningChunk.length > 0) {
+          emittedAnything = true;
+          thinkingBuf += reasoningChunk;
+          opts.onThinkingDelta?.(reasoningChunk);
         }
-      },
-    });
+
+        if (typeof delta.content === "string" && delta.content.length > 0) {
+          splitter.push(delta.content);
+        }
+
+        if (Array.isArray(delta.tool_calls)) {
+          for (const tc of delta.tool_calls) {
+            const idx = tc.index ?? 0;
+            const existing = toolCallsByIndex.get(idx) ?? {
+              id: tc.id || `call_${idx}`,
+              type: "function" as const,
+              function: { name: "", arguments: "" },
+            };
+            if (tc.id) existing.id = tc.id;
+            if (tc.function?.name) existing.function.name += tc.function.name;
+            if (tc.function?.arguments) existing.function.arguments += tc.function.arguments;
+            toolCallsByIndex.set(idx, existing);
+          }
+        }
+      }
+      splitter.flush();
+
+      const orderedTools = Array.from(toolCallsByIndex.entries())
+        .sort(([a], [b]) => a - b)
+        .map(([, tc]) => tc);
+
+      const cleanContent = contentBuf.trim();
+      if (!cleanContent && orderedTools.length === 0) {
+        throw new Error(`Groq (${activeModel}) returned empty output.`);
+      }
+
+      return {
+        thinking: thinkingBuf.trim(),
+        completion: {
+          id: `groq-stream-${Date.now()}`,
+          object: "chat.completion",
+          created: Math.floor(Date.now() / 1000),
+          model: activeModel,
+          choices: [
+            {
+              index: 0,
+              finish_reason: orderedTools.length > 0 ? "tool_calls" : "stop",
+              logprobs: null,
+              message: {
+                role: "assistant",
+                content: cleanContent,
+                ...(orderedTools.length > 0 ? { tool_calls: orderedTools } : {}),
+              },
+            },
+          ],
+        } as unknown as Groq.Chat.Completions.ChatCompletion,
+      };
+    } catch (err) {
+      if (emittedAnything && !opts.signal?.aborted) {
+        opts.onResetDraft?.();
+      }
+      throw err;
+    }
+  };
+
+  try {
+    const { result, model } = opts.personalGroq
+      ? { result: await execute(models[0]), model: models[0] }
+      : await runWithGroqLoadBalancer({ models, preferredModel: opts.preferredModel, execute });
 
     return { completion: result.completion, model, thinking: result.thinking };
   } catch (err) {
     if (opts.signal?.aborted) throw err;
+    if (opts.personalGroq) throw personalGroqFailure(err);
     if (secondaryExternal.length > 0) {
       const ext = await tryExternalProvidersChatStream(secondaryExternal, opts);
       if (ext) return ext;
@@ -659,7 +663,9 @@ export async function groqChatWithToolsStream(opts: {
 }
 
 export function groqErrorResponse(err: unknown): { status: number; message: string; retryAfterSeconds?: number } {
-  if (err instanceof LocalChatGptError) return { status: err.status, message: err.message };
+  if (err instanceof LocalChatGptError || err instanceof PersonalGroqError) {
+    return { status: err.status, message: err.message };
+  }
   if (err instanceof MissingGroqKeyError) return { status: 500, message: err.message };
   if (err instanceof ProviderHttpError) {
     return { status: err.status >= 400 && err.status < 600 ? err.status : 502, message: err.message };

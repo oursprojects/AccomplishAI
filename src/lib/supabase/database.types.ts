@@ -210,6 +210,24 @@ export type Database = {
         Update: Partial<Database["public"]["Tables"]["prompt_usage_logs"]["Insert"]>;
         Relationships: [];
       };
+      personal_groq_connections: {
+        Row: { user_id: string; encrypted_key: string; key_suffix: string; updated_at: string };
+        Insert: { user_id: string; encrypted_key: string; key_suffix: string; updated_at?: string };
+        Update: Partial<Database["public"]["Tables"]["personal_groq_connections"]["Insert"]>;
+        Relationships: [];
+      };
+      personal_groq_usage: {
+        Row: {
+          id: string;
+          user_id: string;
+          kind: "chat_global" | "chat_report" | "generate_report";
+          model: string;
+          created_at: string;
+        };
+        Insert: Omit<Database["public"]["Tables"]["personal_groq_usage"]["Row"], "id" | "created_at">;
+        Update: Partial<Database["public"]["Tables"]["personal_groq_usage"]["Row"]>;
+        Relationships: [];
+      };
       workspace_drafts: {
         Row: {
           user_id: string;

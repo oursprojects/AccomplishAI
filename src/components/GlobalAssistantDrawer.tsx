@@ -622,7 +622,7 @@ export function GlobalAssistantDrawer({
 
   if (!open) return null;
 
-  const blocked = quota ? !quota.allowed : false;
+  const blocked = quota ? quota.isBlocked || (!quota.allowed && !quota.personalGroq) : false;
   const lastAssistantIdx = messages.reduce(
     (acc, m, idx) => (m.role === "assistant" && m.id !== "global-welcome" ? idx : acc),
     -1,

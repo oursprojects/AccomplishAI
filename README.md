@@ -16,6 +16,12 @@ The default Groq path reads `GROQ_API_KEY` from the server environment. Set the 
 
 Set `ACCOMPLISH_LOCAL_CHATGPT=1` in `.env.local`, run `npm run dev -- --hostname localhost`, and visit **Profile → ChatGPT plan**. Use **Continue with ChatGPT** and allow plan usage on an eligible Plus or Pro account. Once connected, the assistant, report chat, and **Paste Notes** use that plan. Local credentials stay in the ignored `.accomplish-local/` directory and are protected by Windows DPAPI on Windows. Sign out from the same panel or manage grants in ChatGPT settings. Keep the server bound to localhost.
 
+## Personal Groq keys
+
+Apply `0022_personal_groq.sql` and set `PERSONAL_GROQ_ENCRYPTION_KEY` to 32 random bytes encoded as base64url. Use the same server-side encryption key for all app instances sharing the Supabase project. Keep a secure backup of this key. If it changes, users must reconnect.
+
+Members can connect their own key under **Profile → Personal Groq**. Assistant chat, report chat, and **Paste Notes** use that key when connected. This usage appears in Profile and doesn't count toward workspace prompt caps. The Groq organization’s limits and AccomplishAI account access rules still apply.
+
 ## Using the calendar
 
 Open **My Reports → Internship Calendar** or **Profile → Calendar**. Choose **Holidays & events**, then select the date. A holiday marks that day off. An event leaves it on the work schedule. Use **Mark Mon–Fri off** for a full break. A week remains available for a report while it has at least one working weekday.

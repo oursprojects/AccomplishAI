@@ -169,7 +169,7 @@ export function ReportChat({
     });
   }
 
-  const quotaBlocked = !quota.allowed;
+  const quotaBlocked = quota.isBlocked || (!quota.allowed && !quota.personalGroq);
   const contextCount = messages.length;
   const composerDisabled = sending || quotaBlocked || !online || sessionExpired;
   void maxChatMessages;

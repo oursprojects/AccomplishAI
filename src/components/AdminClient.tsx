@@ -15,13 +15,8 @@ import {
   X,
 } from "lucide-react";
 import { AppIcon } from "@/components/icons/AppIcon";
-import {
-  ALLOWED_TEXT_MODELS,
-  type AdminMember,
-  type AiRuntimeSettings,
-  type AllowedTextModel,
-  type ApiUsageMonitor,
-} from "@/lib/admin";
+import { ALLOWED_TEXT_MODELS } from "@/lib/admin-models";
+import type { AdminMember, AiRuntimeSettings, AllowedTextModel, ApiUsageMonitor } from "@/lib/admin";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -35,6 +30,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toast";
+import styles from "./AdminClient.module.css";
 
 export interface PoolSnapshot {
   inFlight: number;
@@ -471,7 +467,7 @@ export function AdminClient({
       </div>
 
       {/* API Usage Monitor */}
-      <Card className="space-y-4 p-4 sm:p-5">
+      <Card className={`${styles.panel} space-y-4 p-4 sm:p-5`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-sm font-medium text-foreground flex items-center gap-2">
@@ -507,18 +503,18 @@ export function AdminClient({
           ))}
         </div>
 
-        <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+        <div className={styles.usageGrid}>
           {/* 7-day chart (wider focal chart + narrower breakdown lists) */}
-          <div className="min-w-0 space-y-2.5 rounded-xl border border-line bg-canvas p-3 sm:p-4 xl:col-span-6">
+          <div className={`${styles.usageChartCard} min-w-0 space-y-2.5 rounded-xl border border-line bg-canvas p-3 sm:p-4`}>
             <p className="text-xs font-medium text-foreground">Last 7 Days Activity (Manila)</p>
-            <div className="flex h-28 items-end gap-1 border-b border-line pt-2 sm:gap-2">
+            <div className={styles.activityChart}>
               {usageMonitor.dailySeries.map((day, idx) => {
-                const heightPct = Math.max(8, Math.round((day.count / maxDayCount) * 100));
+                const heightPct = Math.round((day.count / maxDayCount) * 100);
                 const isLatest = idx === usageMonitor.dailySeries.length - 1;
                 return (
-                  <div key={day.date} className="flex-1 flex flex-col items-center gap-1 min-w-0">
-                    <span className="text-xs font-mono text-secondary-ink tabular-nums">{day.count}</span>
-                    <div className="w-full flex-1 flex items-end">
+                  <div key={day.date} className={styles.activityDay}>
+                    <span className="font-mono text-xs text-secondary-ink tabular-nums" title={`${day.count} requests`}>{day.count}</span>
+                    <div className={styles.activityTrack} aria-hidden="true">
                       <div
                         className={`w-full rounded-t-md transition-[height,background-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                           isLatest ? "bg-brand" : "bg-line"
@@ -527,7 +523,7 @@ export function AdminClient({
                         title={`${day.label}: ${day.count} requests`}
                       />
                     </div>
-                    <span className="max-w-full truncate font-mono text-xs text-muted-ink" title={day.label}>{day.label.split(" ")[1]}</span>
+                    <span className="font-mono text-xs text-muted-ink" title={day.label}>{day.label.split(" ")[1]}</span>
                   </div>
                 );
               })}
@@ -535,15 +531,15 @@ export function AdminClient({
           </div>
 
           {/* Endpoint breakdown */}
-          <div className="min-w-0 space-y-2 rounded-xl border border-line bg-canvas p-3 sm:p-4 xl:col-span-3">
+          <div className="min-w-0 space-y-2 rounded-xl border border-line bg-canvas p-3 sm:p-4">
             <p className="text-xs font-medium text-foreground">Usage by Endpoint</p>
             {usageMonitor.byEndpoint.length === 0 ? (
               <p className="text-xs text-muted-ink">No API requests recorded yet</p>
             ) : (
               <div className="space-y-2">
                 {usageMonitor.byEndpoint.map((ep) => (
-                  <div key={ep.kind} className="flex items-center justify-between gap-2 text-xs">
-                    <span className="text-foreground font-medium truncate">
+                  <div key={ep.kind} className={`${styles.usageRow} text-xs`}>
+                    <span className="font-medium text-foreground">
                       {ENDPOINT_LABELS[ep.kind] ?? ep.kind}
                     </span>
                     <span className="font-mono text-secondary-ink shrink-0 tabular-nums">
@@ -556,15 +552,15 @@ export function AdminClient({
           </div>
 
           {/* Model breakdown */}
-          <div className="min-w-0 space-y-2 rounded-xl border border-line bg-canvas p-3 sm:p-4 xl:col-span-3">
+          <div className="min-w-0 space-y-2 rounded-xl border border-line bg-canvas p-3 sm:p-4">
             <p className="text-xs font-medium text-foreground">Usage by Groq Model</p>
             {usageMonitor.byModel.length === 0 ? (
               <p className="text-xs text-muted-ink">No model telemetry recorded yet</p>
             ) : (
               <div className="space-y-2">
                 {usageMonitor.byModel.map((m) => (
-                  <div key={m.model} className="flex items-center justify-between gap-2 text-xs">
-                    <span className="font-mono text-foreground truncate">{m.model}</span>
+                  <div key={m.model} className={`${styles.usageRow} text-xs`}>
+                    <span className="font-mono text-foreground">{m.model}</span>
                     <span className="font-mono text-secondary-ink shrink-0 tabular-nums">
                       <strong className="font-medium text-foreground">{m.today}</strong> / {m.total}
                     </span>
@@ -670,7 +666,7 @@ export function AdminClient({
       </Card>
 
       {/* Global Default Allowances */}
-      <Card className="p-4 sm:p-5">
+      <Card className={`${styles.panel} p-4 sm:p-5`}>
         <form onSubmit={handleSaveDefault} className="space-y-3">
           <div>
             <h2 className="text-sm font-medium text-foreground flex items-center gap-2">
@@ -682,35 +678,31 @@ export function AdminClient({
             </p>
           </div>
 
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-            <div className="grid min-w-0 grid-cols-1 gap-3 min-[420px]:grid-cols-2 lg:flex">
-              <label className="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-secondary-ink">
-                Daily Prompts:
-                <Input
-                  type="number"
-                  min={0}
-                  max={1000}
-                  value={defaultLimit}
-                  onChange={(e) => setDefaultLimit(Number(e.target.value))}
-                  className="font-medium tabular-nums lg:w-28"
-                />
-              </label>
-
-              <label className="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-secondary-ink">
-                Max Saved Reports:
-                <Input
-                  type="number"
-                  min={1}
-                  max={10000}
-                  placeholder="Unlimited"
-                  value={defaultMaxReports}
-                  onChange={(e) => setDefaultMaxReports(e.target.value)}
-                  className="font-medium tabular-nums lg:w-32"
-                />
-              </label>
-            </div>
-
-            <Button type="submit" size="sm" className="w-full max-sm:min-h-11 lg:w-auto" disabled={savingDefault || !defaultsChanged}>
+          <div className={styles.limitGrid}>
+            <label className={`${styles.limitField} text-xs font-medium text-secondary-ink`}>
+              Daily Prompts
+              <Input
+                type="number"
+                min={0}
+                max={1000}
+                value={defaultLimit}
+                onChange={(e) => setDefaultLimit(Number(e.target.value))}
+                className="font-medium tabular-nums"
+              />
+            </label>
+            <label className={`${styles.limitField} text-xs font-medium text-secondary-ink`}>
+              Max Saved Reports
+              <Input
+                type="number"
+                min={1}
+                max={10000}
+                placeholder="Unlimited"
+                value={defaultMaxReports}
+                onChange={(e) => setDefaultMaxReports(e.target.value)}
+                className="font-medium tabular-nums"
+              />
+            </label>
+            <Button type="submit" size="sm" className={styles.saveLimits} disabled={savingDefault || !defaultsChanged}>
               <Save className="size-3.5" />
               <span>{savingDefault ? "Saving…" : defaultsChanged ? "Save" : "Saved"}</span>
             </Button>

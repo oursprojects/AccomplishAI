@@ -10,6 +10,7 @@ import {
 } from "@/lib/internship-calendar";
 import { groqErrorResponse, stripThinkingTags } from "@/lib/ai/groq";
 import { localChatGptUser } from "@/lib/ai/local-chatgpt-auth";
+import { getPersonalGroqClient, recordTextPrompt } from "@/lib/ai/personal-groq";
 import { groqChatWithToolsStream, type GroqMessage, type GroqTool } from "@/lib/ai/chat-tools";
 import { encodeSseEvent, friendlyToolStatus, sseResponseHeaders } from "@/lib/ai/chat-stream";
 import { runGeminiWebSearch, type WebSearchSource } from "@/lib/ai/web-search";
@@ -100,7 +101,8 @@ export async function POST(request: Request) {
         { status: 403 },
       );
     }
-    if (!quotaBefore.allowed) {
+    const personalGroq = await getPersonalGroqClient(supabase, user.id);
+    if (!personalGroq && !quotaBefore.allowed) {
       return NextResponse.json(
         {
           error: `Daily AI prompt limit reached (${quotaBefore.usedToday}/${quotaBefore.dailyLimit} used today).`,
@@ -110,8 +112,8 @@ export async function POST(request: Request) {
       );
     }
 
-    const burst = await checkBurstRateLimit(supabase, user.id, quotaBefore.isAdmin, aiSettings.globalRpmLimit);
-    if (!burst.allowed) {
+    const burst = personalGroq ? null : await checkBurstRateLimit(supabase, user.id, quotaBefore.isAdmin, aiSettings.globalRpmLimit);
+    if (burst && !burst.allowed) {
       return NextResponse.json(
         {
           error:
@@ -124,7 +126,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const localChatGptUserId = await localChatGptUser(request, user.id);
+    const localChatGptUserId = personalGroq ? undefined : await localChatGptUser(request, user.id);
     const [{ data: profile }, { data: tpl }, { data: reportRows }] = await Promise.all([
       supabase
         .from("profiles")
@@ -393,6 +395,7 @@ Rules:
               preferredModel: usedModel || aiSettings.activeTextModel,
               reasoningEffort: body.data.reasoningMode === "think" ? "medium" : "low",
               signal: request.signal,
+              personalGroq,
               localChatGptUserId,
               onStatus: (status) => sendEvent({ type: "status", status }),
               onThinkingDelta: (delta) => {
@@ -433,11 +436,7 @@ Rules:
               }
               const reply = draftReply || "Done.";
 
-              await supabase.from("prompt_usage_logs").insert({
-                user_id: user.id,
-                kind: "chat_global",
-                model: usedModel,
-              });
+              await recordTextPrompt(supabase, user.id, "chat_global", usedModel, Boolean(personalGroq));
               const quotaAfter = await getUserQuotaStatus(supabase, user.id, user.email);
 
               sendEvent({
@@ -514,11 +513,7 @@ Rules:
             sendEvent({ type: "status", status: "Drafting reply…" });
           }
 
-          await supabase.from("prompt_usage_logs").insert({
-            user_id: user.id,
-            kind: "chat_global",
-            model: usedModel || aiSettings.activeTextModel,
-          });
+          await recordTextPrompt(supabase, user.id, "chat_global", usedModel || aiSettings.activeTextModel, Boolean(personalGroq));
           const quotaAfter = await getUserQuotaStatus(supabase, user.id, user.email);
           const fallbackReply =
             toolActions.length > 0

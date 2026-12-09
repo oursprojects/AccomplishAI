@@ -126,6 +126,14 @@ function NavPendingSpinner() {
 function AllowancePill({ quota }: { quota?: QuotaStatus }) {
   if (!quota) return null;
 
+  if (quota.personalGroq && !quota.isBlocked) {
+    return (
+      <Link href="/profile" aria-label="Personal Groq usage and settings">
+        <Badge variant="success" className="py-1">Personal Groq</Badge>
+      </Link>
+    );
+  }
+
   const variant = quota.isAdmin
     ? "default"
     : quota.isBlocked || quota.remaining === 0

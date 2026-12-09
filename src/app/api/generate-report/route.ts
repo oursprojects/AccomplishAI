@@ -6,6 +6,7 @@ import { normalizeDateToLongFormat } from "@/lib/internship-calendar";
 import { sanitizeAccomplishmentLines } from "@/lib/report-task-format";
 import { groqErrorResponse, groqJson } from "@/lib/ai/groq";
 import { localChatGptUser } from "@/lib/ai/local-chatgpt-auth";
+import { getPersonalGroqClient, recordTextPrompt } from "@/lib/ai/personal-groq";
 import { compactJsonValue } from "@/lib/ai/token-saver";
 import { DAYS, REPORT_FIELD_META, REPORT_KEYS, reportDataSchema, type ReportData } from "@/lib/report-schema";
 
@@ -48,24 +49,6 @@ export async function POST(request: Request) {
       { status: 403 },
     );
   }
-  if (!quotaBefore.allowed) {
-    return NextResponse.json(
-      {
-        error: `Daily AI prompt limit reached (${quotaBefore.usedToday}/${quotaBefore.dailyLimit} used today). Ask your admin to increase your limit.`,
-        quota: quotaBefore,
-      },
-      { status: 429 },
-    );
-  }
-
-  const burst = await checkBurstRateLimit(supabase, user.id, quotaBefore.isAdmin, aiSettings.globalRpmLimit);
-  if (!burst.allowed) {
-    return NextResponse.json(
-      { error: `Too many requests in one minute (${burst.count}/${burst.limit} RPM). Wait a few seconds.` },
-      { status: 429, headers: { "Retry-After": String(burst.retryAfterSeconds) } },
-    );
-  }
-
   const systemPrompt = `You convert a student intern's raw weekly notes into a concise JSON object for a 1-page university "Weekly Accomplishment Report" (Monday to Friday).
 
 Return a single JSON object with ALL of these string keys (no nested objects/arrays):
@@ -104,13 +87,33 @@ STRICT ACCOMPLISHED-TASK, PAST-TENSE & TABLE-FIT RULES (the entire report MUST f
   });
 
   try {
+    const personalGroq = await getPersonalGroqClient(supabase, user.id);
+    if (!personalGroq && !quotaBefore.allowed) {
+      return NextResponse.json(
+        {
+          error: `Daily AI prompt limit reached (${quotaBefore.usedToday}/${quotaBefore.dailyLimit} used today). Ask your admin to increase your limit.`,
+          quota: quotaBefore,
+        },
+        { status: 429 },
+      );
+    }
+
+    const burst = personalGroq ? null : await checkBurstRateLimit(supabase, user.id, quotaBefore.isAdmin, aiSettings.globalRpmLimit);
+    if (burst && !burst.allowed) {
+      return NextResponse.json(
+        { error: `Too many requests in one minute (${burst.count}/${burst.limit} RPM). Wait a few seconds.` },
+        { status: 429, headers: { "Retry-After": String(burst.retryAfterSeconds) } },
+      );
+    }
+
     const { data, usage, model } = await groqJson<unknown>({
       system: systemPrompt,
       user: JSON.stringify(userPayload),
       temperature: 0.2,
       maxTokens: 2048,
       preferredModel: aiSettings.activeTextModel,
-      localChatGptUserId: await localChatGptUser(request, user.id),
+      personalGroq,
+      localChatGptUserId: personalGroq ? undefined : await localChatGptUser(request, user.id),
       signal: request.signal,
     });
 
@@ -149,11 +152,7 @@ STRICT ACCOMPLISHED-TASK, PAST-TENSE & TABLE-FIT RULES (the entire report MUST f
     parsed.date_from = normalizeDateToLongFormat(parsed.date_from);
     parsed.date_to = normalizeDateToLongFormat(parsed.date_to);
 
-    await supabase.from("prompt_usage_logs").insert({
-      user_id: user.id,
-      kind: "generate_report",
-      model,
-    });
+    await recordTextPrompt(supabase, user.id, "generate_report", model, Boolean(personalGroq));
 
     const quotaAfter = await getUserQuotaStatus(supabase, user.id, user.email);
     return NextResponse.json({ structuredData: parsed, usage, model, quota: quotaAfter });
