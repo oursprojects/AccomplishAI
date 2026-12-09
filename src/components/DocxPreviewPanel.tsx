@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { saveAs } from "file-saver";
 import { Download, Loader2, RefreshCw, RotateCcw, X, ZoomIn, ZoomOut } from "lucide-react";
-import { Icons8Icon } from "@/components/icons/Icons8Icon";
+import { AppIcon } from "@/components/icons/AppIcon";
 import { fetchCachedTemplateBytes, invalidateTemplateCache, warmDocxPreview } from "@/lib/docx/client-cache";
 import { enhanceCsuPreviewChrome, PAPER_DIMENSIONS, type PaperSize } from "@/lib/docx/csu-template-chrome";
 import { exportReportToSinglePagePdf } from "@/lib/docx/export-pdf";
@@ -305,44 +305,44 @@ export function DocxPreviewPanel({ templateId, templateVersion, fields, data, re
     <>
       <Card className="overflow-hidden flex flex-col">
         {/* Toolbar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E6DFD3] bg-[#F7F4EE] px-3 sm:px-4 py-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-canvas px-3 sm:px-4 py-2.5">
           <div className="flex items-center gap-2">
-            <Icons8Icon name="document" className="size-4 text-[#1D4ED8]" />
-            <h3 className="text-sm font-medium text-[#1F1B16]">Live Document Preview</h3>
+            <AppIcon name="document" className="size-4 text-brand" />
+            <h3 className="text-sm font-medium text-foreground">Live Document Preview</h3>
             {(loadingTemplate || rendering) && (
-              <span className="inline-flex items-center gap-1.5 rounded-md bg-[#EFF4FF] px-2 py-0.5 text-[11px] font-medium text-[#1E40AF]">
-                <span className="size-1.5 rounded-full bg-[#1D4ED8]" aria-hidden="true" />
+              <span className="inline-flex items-center gap-1.5 rounded-md bg-brand-soft px-2 py-0.5 text-[11px] font-medium text-brand-strong">
+                <span className="size-1.5 rounded-full bg-brand" aria-hidden="true" />
                 {loadingTemplate ? "Loading..." : "Updating..."}
               </span>
             )}
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="hidden sm:inline-flex items-center rounded-lg border border-[#D9D2C5] bg-white px-2.5 h-8 text-xs font-medium text-[#5E554A]">
+            <span className="hidden sm:inline-flex items-center rounded-lg border border-control bg-white px-2.5 h-8 text-xs font-medium text-secondary-ink">
               {dims.label}
             </span>
 
-            <div className="flex items-center rounded-lg border border-[#D9D2C5] bg-white text-xs overflow-hidden h-8">
+            <div className="flex items-center rounded-lg border border-control bg-white text-xs overflow-hidden h-8">
               <button
                 type="button"
                 onClick={() => {
                   setManualZoom(true);
                   setZoom((z) => Math.max(0.28, +(z - 0.08).toFixed(2)));
                 }}
-                className="px-2 h-full text-[#5E554A] hover:bg-[#EFE9DF] cursor-pointer"
+                className="px-2 h-full text-secondary-ink hover:bg-inset cursor-pointer"
                 title="Zoom out"
                 aria-label="Zoom out"
               >
                 <ZoomOut className="h-3.5 w-3.5" />
               </button>
-              <span className="px-1.5 text-[11px] text-[#1F1B16] font-mono tabular-nums">{Math.round(zoom * 100)}%</span>
+              <span className="px-1.5 text-[11px] text-foreground font-mono tabular-nums">{Math.round(zoom * 100)}%</span>
               <button
                 type="button"
                 onClick={() => {
                   setManualZoom(true);
                   setZoom((z) => Math.min(1.25, +(z + 0.08).toFixed(2)));
                 }}
-                className="px-2 h-full text-[#5E554A] hover:bg-[#EFE9DF] cursor-pointer"
+                className="px-2 h-full text-secondary-ink hover:bg-inset cursor-pointer"
                 title="Zoom in"
                 aria-label="Zoom in"
               >
@@ -352,7 +352,7 @@ export function DocxPreviewPanel({ templateId, templateVersion, fields, data, re
                 <button
                   type="button"
                   onClick={() => setManualZoom(false)}
-                  className="border-l border-[#D9D2C5] px-2 h-full text-[11px] font-medium text-[#1E40AF] hover:bg-[#EFE9DF] cursor-pointer"
+                  className="border-l border-control px-2 h-full text-[11px] font-medium text-brand-strong hover:bg-inset cursor-pointer"
                   title="Fit to screen"
                 >
                   Fit
@@ -361,7 +361,7 @@ export function DocxPreviewPanel({ templateId, templateVersion, fields, data, re
             </div>
 
             <Button type="button" size="sm" variant="outline" onClick={() => void handleCopySummaryText()}>
-              {copiedSummary ? <Icons8Icon name="check" className="size-4" /> : <Icons8Icon name="copy" className="size-4" />}
+              {copiedSummary ? <AppIcon name="check" className="size-4" /> : <AppIcon name="copy" className="size-4" />}
               <span>{copiedSummary ? "Copied" : "Copy"}</span>
             </Button>
 
@@ -375,7 +375,7 @@ export function DocxPreviewPanel({ templateId, templateVersion, fields, data, re
               }}
               disabled={loadingTemplate}
             >
-              <Icons8Icon name="preview" className="size-4" />
+              <AppIcon name="preview" className="size-4" />
               <span>Expand</span>
             </Button>
 
@@ -392,7 +392,7 @@ export function DocxPreviewPanel({ templateId, templateVersion, fields, data, re
               disabled={loadingTemplate || exportingPdf}
               title="Export 1-page Letter PDF"
             >
-              {exportingPdf ? <Loader2 className="size-3.5 animate-spin" /> : <Icons8Icon name="pdf" className="size-4" />}
+              {exportingPdf ? <Loader2 className="size-3.5 animate-spin" /> : <AppIcon name="pdf" className="size-4" />}
               <span>.pdf</span>
             </Button>
           </div>
@@ -424,7 +424,7 @@ export function DocxPreviewPanel({ templateId, templateVersion, fields, data, re
         {/* Transform-scaled stage so mobile & desktop render identically */}
         <div
           ref={inlineStageRef}
-          className="docx-preview-stage overflow-auto bg-[#EFE9DF] p-2.5 sm:p-4 flex justify-center min-h-[340px] max-h-[72dvh] xl:max-h-[calc(100dvh-10rem)]"
+          className="docx-preview-stage overflow-auto bg-inset p-2.5 sm:p-4 flex justify-center min-h-[340px] max-h-[72dvh] xl:max-h-[calc(100dvh-10rem)]"
         >
           <div
             className="mx-auto shrink-0"
@@ -447,31 +447,31 @@ export function DocxPreviewPanel({ templateId, templateVersion, fields, data, re
 
       {/* Large Preview Modal */}
       <Dialog open={previewModalOpen} onOpenChange={setPreviewModalOpen}>
-        <DialogContent className="flex h-[94dvh] max-h-[94dvh] w-full max-w-5xl flex-col bg-[#F7F4EE]">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E6DFD3] bg-white px-3 sm:px-4 py-2.5 sm:py-3 shrink-0">
+        <DialogContent label="Document preview" className="flex h-[94dvh] max-h-[94dvh] w-full max-w-5xl flex-col bg-canvas">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-white px-3 sm:px-4 py-2.5 sm:py-3 shrink-0">
             <div className="flex items-center gap-2 min-w-0">
-              <Icons8Icon name="document" className="size-4 text-[#1D4ED8]" />
-              <h2 className="text-xs sm:text-sm font-medium text-[#1F1B16] truncate">Document Preview</h2>
+              <AppIcon name="document" className="size-4 text-brand" />
+              <h2 className="text-xs sm:text-sm font-medium text-foreground truncate">Document Preview</h2>
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-              <span className="hidden sm:inline-flex items-center rounded-lg border border-[#D9D2C5] bg-white px-2.5 h-8 text-xs font-medium text-[#5E554A]">
+              <span className="hidden sm:inline-flex items-center rounded-lg border border-control bg-white px-2.5 h-8 text-xs font-medium text-secondary-ink">
                 {dims.label}
               </span>
 
-              <div className="flex items-center rounded-lg border border-[#D9D2C5] bg-white text-xs overflow-hidden h-8">
+              <div className="flex items-center rounded-lg border border-control bg-white text-xs overflow-hidden h-8">
                 <button
                   type="button"
                   onClick={() => {
                     setModalManualZoom(true);
                     setModalZoom((z) => Math.max(0.3, +(z - 0.1).toFixed(2)));
                   }}
-                  className="px-2 h-full text-[#5E554A] hover:bg-[#EFE9DF] cursor-pointer"
+                  className="px-2 h-full text-secondary-ink hover:bg-inset cursor-pointer"
                   aria-label="Zoom out"
                 >
                   <ZoomOut className="h-3.5 w-3.5" />
                 </button>
-                <span className="px-1.5 sm:px-2 text-[11px] font-mono tabular-nums text-[#1F1B16]">
+                <span className="px-1.5 sm:px-2 text-[11px] font-mono tabular-nums text-foreground">
                   {Math.round(modalZoom * 100)}%
                 </span>
                 <button
@@ -480,7 +480,7 @@ export function DocxPreviewPanel({ templateId, templateVersion, fields, data, re
                     setModalManualZoom(true);
                     setModalZoom((z) => Math.min(1.4, +(z + 0.1).toFixed(2)));
                   }}
-                  className="px-2 h-full text-[#5E554A] hover:bg-[#EFE9DF] cursor-pointer"
+                  className="px-2 h-full text-secondary-ink hover:bg-inset cursor-pointer"
                   aria-label="Zoom in"
                 >
                   <ZoomIn className="h-3.5 w-3.5" />
@@ -489,7 +489,7 @@ export function DocxPreviewPanel({ templateId, templateVersion, fields, data, re
                   <button
                     type="button"
                     onClick={() => setModalManualZoom(false)}
-                    className="border-l border-[#D9D2C5] px-2 h-full text-[11px] font-medium text-[#1E40AF] hover:bg-[#EFE9DF] cursor-pointer"
+                    className="border-l border-control px-2 h-full text-[11px] font-medium text-brand-strong hover:bg-inset cursor-pointer"
                   >
                     <RotateCcw className="h-3 w-3 inline mr-0.5" />
                     Fit
@@ -510,7 +510,7 @@ export function DocxPreviewPanel({ templateId, templateVersion, fields, data, re
                 disabled={loadingTemplate || exportingPdf}
                 title="Export 1-page Letter PDF"
               >
-                {exportingPdf ? <Loader2 className="size-3.5 animate-spin" /> : <Icons8Icon name="pdf" className="size-4" />}
+                {exportingPdf ? <Loader2 className="size-3.5 animate-spin" /> : <AppIcon name="pdf" className="size-4" />}
                 <span>.pdf</span>
               </Button>
 
@@ -528,7 +528,7 @@ export function DocxPreviewPanel({ templateId, templateVersion, fields, data, re
 
           <div
             ref={modalStageRef}
-            className="docx-preview-stage flex-1 min-h-0 overflow-auto bg-[#EFE9DF] p-2.5 sm:p-4 flex justify-center"
+            className="docx-preview-stage flex-1 min-h-0 overflow-auto bg-inset p-2.5 sm:p-4 flex justify-center"
           >
             <div
               style={{
@@ -557,7 +557,7 @@ export function DocxPreviewPanel({ templateId, templateVersion, fields, data, re
             <DialogHeader>
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-center gap-2.5">
-                  <Icons8Icon name={downloadFormat === "pdf" ? "pdf" : "download"} className="size-6 shrink-0" />
+                  <AppIcon name={downloadFormat === "pdf" ? "pdf" : "download"} className="size-6 shrink-0" />
                   <div>
                     <DialogTitle>
                       {downloadFormat === "pdf" ? "Export Single-Page PDF" : "Download Word Document"}
@@ -583,15 +583,15 @@ export function DocxPreviewPanel({ templateId, templateVersion, fields, data, re
             </DialogHeader>
 
             <div className="px-5 py-2 space-y-3">
-              <div className="grid grid-cols-2 gap-2 rounded-xl border border-[#E6DFD3] bg-[#F7F4EE] p-1 text-xs font-medium">
+              <div className="grid grid-cols-2 gap-2 rounded-xl border border-line bg-canvas p-1 text-xs font-medium">
                 <button
                   type="button"
                   disabled={exportingPdf}
                   onClick={() => setDownloadFormat("docx")}
                   className={`rounded-lg py-1.5 transition-colors cursor-pointer ${
                     downloadFormat === "docx"
-                      ? "bg-white text-[#1F1B16] border border-[#E6DFD3] shadow-2xs"
-                      : "text-[#5E554A] hover:text-[#1F1B16]"
+                      ? "bg-white text-foreground border border-line shadow-2xs"
+                      : "text-secondary-ink hover:text-foreground"
                   }`}
                 >
                   Word (.docx)
@@ -602,8 +602,8 @@ export function DocxPreviewPanel({ templateId, templateVersion, fields, data, re
                   onClick={() => setDownloadFormat("pdf")}
                   className={`rounded-lg py-1.5 transition-colors cursor-pointer ${
                     downloadFormat === "pdf"
-                      ? "bg-white text-[#1F1B16] border border-[#E6DFD3] shadow-2xs"
-                      : "text-[#5E554A] hover:text-[#1F1B16]"
+                      ? "bg-white text-foreground border border-line shadow-2xs"
+                      : "text-secondary-ink hover:text-foreground"
                   }`}
                 >
                   PDF (.pdf · 1 Page)
@@ -611,10 +611,10 @@ export function DocxPreviewPanel({ templateId, templateVersion, fields, data, re
               </div>
 
               <div>
-                <label htmlFor="docx-filename" className="block text-xs font-medium text-[#5E554A] mb-1.5">
+                <label htmlFor="docx-filename" className="block text-xs font-medium text-secondary-ink mb-1.5">
                   File name
                 </label>
-                <div className="flex items-center rounded-xl border border-[#D9D2C5] bg-[#F7F4EE] focus-within:border-[#1D4ED8] focus-within:bg-white overflow-hidden">
+                <div className="flex items-center rounded-xl border border-control bg-canvas focus-within:border-brand focus-within:bg-white overflow-hidden">
                   <Input
                     id="docx-filename"
                     type="text"
@@ -624,7 +624,7 @@ export function DocxPreviewPanel({ templateId, templateVersion, fields, data, re
                     placeholder="Weekly-Accomplishment-Report"
                     className="border-0 bg-transparent focus:bg-transparent"
                   />
-                  <span className="border-l border-[#D9D2C5] bg-[#EFE9DF] px-3 py-2 text-xs font-mono text-[#7B7266]">
+                  <span className="border-l border-control bg-inset px-3 py-2 text-xs font-mono text-muted-ink">
                     .{downloadFormat}
                   </span>
                 </div>

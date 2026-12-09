@@ -12,9 +12,9 @@ import {
   Loader2,
   Plus,
 } from "lucide-react";
-import { Icons8Icon } from "@/components/icons/Icons8Icon";
-import { BlurFade } from "@/components/magicui/blur-fade";
-import { NumberTicker } from "@/components/magicui/number-ticker";
+import { AppIcon } from "@/components/icons/AppIcon";
+import { PageHeading } from "@/components/ui/page-heading";
+import { Progress } from "@/components/ui/progress";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import type { QuotaStatus } from "@/lib/admin";
 import {
@@ -224,30 +224,22 @@ export function DashboardClient({
   const needsProfileSetup = !profile.name_last_first?.trim() || !profile.name_first_last?.trim();
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6 pb-8">
-      {/* Page header & primary action */}
-      <div className="workspace-surface flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-4 sm:p-6">
-        <div className="min-w-0">
-          <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-[#1F1B16] text-balance">
-            Internship Overview
-          </h1>
-          <p className="mt-1 text-sm text-[#5E554A] text-pretty">
-            {displayName}
-            {profile.office ? ` · ${profile.office}` : ""}
-            {profile.internship_start_date
-              ? ` · Week 1 began ${normalizeDateToLongFormat(profile.internship_start_date)}`
-              : ""}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+    <div className="workspace-page">
+      <PageHeading
+        title="Internship Overview"
+        description={[
+          displayName,
+          profile.office,
+          profile.internship_start_date ? `Week 1 began ${normalizeDateToLongFormat(profile.internship_start_date)}` : null,
+        ].filter(Boolean).join(" · ")}
+        actions={<>
           <Button
             asChild
             variant="outline"
             className={isBusy ? "pointer-events-none opacity-50" : undefined}
           >
             <Link href="/" aria-disabled={isBusy}>
-              <Icons8Icon name="document" className="size-4.5" />
+              <AppIcon name="document" className="size-4.5" />
               <span>My Reports</span>
             </Link>
           </Button>
@@ -281,8 +273,8 @@ export function DashboardClient({
                   : "New Report"}
             </span>
           </Button>
-        </div>
-      </div>
+        </>}
+      />
 
       {isBusy && <RequestProgress label="Preparing your report…" slowLabel="Still preparing your report. Keep this page open while it loads." />}
 
@@ -292,12 +284,12 @@ export function DashboardClient({
           {needsProfileSetup && (
             <Alert variant="warning" className="items-center justify-between gap-3 p-4">
               <div className="flex items-center gap-2.5 min-w-0">
-                <Icons8Icon name="user" className="size-5 shrink-0" />
+                <AppIcon name="user" className="size-5 shrink-0" />
                 <div className="min-w-0">
-                  <AlertTitle className="text-xs font-medium text-[#1F1B16]">
+                  <AlertTitle className="text-xs font-medium text-foreground">
                     Complete Intern Profile
                   </AlertTitle>
-                  <AlertDescription className="text-xs text-[#6B4E16] truncate opacity-100">
+                  <AlertDescription className="text-xs text-warning truncate opacity-100">
                     Save your full name &amp; verifier to prefill weekly sheets
                   </AlertDescription>
                 </div>
@@ -314,12 +306,12 @@ export function DashboardClient({
           {templateStatus !== "confirmed" && (
             <Alert variant="accent" className="items-center justify-between gap-3 p-4">
               <div className="flex items-center gap-2.5 min-w-0">
-                <Icons8Icon name="template" className="size-5 shrink-0" />
+                <AppIcon name="template" className="size-5 shrink-0" />
                 <div className="min-w-0">
-                  <AlertTitle className="text-xs font-medium text-[#1F1B16]">
+                  <AlertTitle className="text-xs font-medium text-foreground">
                     {templateStatus === "pending_review" ? "Confirm Word Template" : "Scan Word Template"}
                   </AlertTitle>
-                  <AlertDescription className="text-xs text-[#5E554A] truncate opacity-100">
+                  <AlertDescription className="text-xs text-secondary-ink truncate opacity-100">
                     {templateName ?? "2026-Weekly-Accomplishment-Report.docx"}
                   </AlertDescription>
                 </div>
@@ -335,119 +327,72 @@ export function DashboardClient({
         </div>
       )}
 
-      {/* 4 KPI cards (numbers, labels, and clear reference comparisons) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        <BlurFade delay={0.02}>
-          <Card className="p-5 space-y-2 h-full">
-            <div className="flex items-center justify-between text-xs font-medium text-[#5E554A]">
-              <span>OJT Hours Completed</span>
-              <Icons8Icon name="goal" className="size-5" />
-            </div>
-            <p className="text-3xl font-medium leading-none tracking-tight text-[#1F1B16] tabular-nums">
-              <NumberTicker value={stats.completedHours} />{" "}
-              <span className="text-xs font-normal text-[#7B7266]">/ {stats.target} hrs</span>
-            </p>
-            <p className="text-xs text-[#5E554A] tabular-nums pt-0.5">
-              {stats.remainingHours === 0
-                ? "Target hours completed"
-                : `${stats.ojtPct}% · ${stats.remainingHours} hrs left (~${stats.estWeeksLeft} wk${stats.estWeeksLeft === 1 ? "" : "s"})`}
-            </p>
-          </Card>
-        </BlurFade>
-
-        <BlurFade delay={0.06}>
-          <Card className="p-5 space-y-2 h-full">
-            <div className="flex items-center justify-between text-xs font-medium text-[#5E554A]">
-              <span>Saved Reports</span>
-              <Icons8Icon name="document" className="size-5" />
-            </div>
-            <p className="text-3xl font-medium leading-none tracking-tight text-[#1F1B16] tabular-nums">
-              <NumberTicker value={reports.length} />
-              {quota.maxReports !== null && (
-                <span className="text-xs font-normal text-[#7B7266]"> / {quota.maxReports}</span>
-              )}
-            </p>
-            <p className="text-xs text-[#5E554A] tabular-nums pt-0.5">
-              <span className="text-[#14532D] font-medium">{stats.readyCount} ready</span>
-              {" · "}
-              <span className="text-[#6B4E16] font-medium">{stats.draftCount} draft</span>
-            </p>
-          </Card>
-        </BlurFade>
-
-        <BlurFade delay={0.1}>
-          <Card className="p-5 space-y-2 h-full">
-            <div className="flex items-center justify-between text-xs font-medium text-[#5E554A]">
-              <span>AI Prompts Today</span>
-              <Icons8Icon name="analytics" className="size-5" />
-            </div>
-            <p className="text-3xl font-medium leading-none tracking-tight text-[#1F1B16] tabular-nums">
-              {quota.isAdmin ? "Unlimited" : <NumberTicker value={quota.remaining} />}
-              {!quota.isAdmin && (
-                <span className="text-xs font-normal text-[#7B7266]"> / {quota.dailyLimit}</span>
-              )}
-            </p>
-            <p className="text-xs text-[#5E554A] pt-0.5 tabular-nums">
-              {quota.isBlocked
-                ? "AI access paused by admin"
-                : quota.isAdmin
-                  ? "Admin unlimited access"
-                  : `${quota.usedToday} used today · resets 12 AM Manila`}
-            </p>
-          </Card>
-        </BlurFade>
-
-        <BlurFade delay={0.14}>
-          <Card className="p-5 space-y-2 h-full">
-            <div className="flex items-center justify-between text-xs font-medium text-[#5E554A]">
-              <span>Next Report Week</span>
-              <Icons8Icon name="calendar" className="size-5" />
-            </div>
+      <Card className="overflow-hidden">
+        <h2 className="sr-only">Internship summary</h2>
+        <dl className="grid grid-cols-1 gap-px bg-line min-[380px]:grid-cols-2 xl:grid-cols-4">
+          <div className="min-w-0 bg-surface p-4 sm:p-5">
+            <dt className="text-sm font-semibold text-secondary-ink">Hours logged</dt>
+            <dd className="mt-2 flex items-baseline gap-1.5 font-heading text-2xl font-semibold tabular-nums sm:text-3xl">
+              {stats.completedHours}
+              <span className="font-sans text-sm font-medium text-secondary-ink">/ {stats.target} hrs</span>
+            </dd>
+            <dd className="mt-3 space-y-2 text-xs text-secondary-ink">
+              <Progress aria-label="Internship hours completed" value={stats.ojtPct} className="h-1.5" />
+              <span>{stats.remainingHours === 0 ? "Target reached" : `${stats.remainingHours} hrs left · about ${stats.estWeeksLeft} wk`}</span>
+            </dd>
+          </div>
+          <div className="min-w-0 bg-surface p-4 sm:p-5">
+            <dt className="text-sm font-semibold text-secondary-ink">Saved reports</dt>
+            <dd className="mt-2 font-heading text-2xl font-semibold tabular-nums sm:text-3xl">
+              {reports.length}{quota.maxReports !== null && <span className="ml-1 font-sans text-sm text-secondary-ink">/ {quota.maxReports}</span>}
+            </dd>
+            <dd className="mt-2 text-xs text-secondary-ink">{stats.readyCount} ready · {stats.draftCount} draft</dd>
+          </div>
+          <div className="min-w-0 bg-surface p-4 sm:p-5">
+            <dt className="text-sm font-semibold text-secondary-ink">AI prompts left today</dt>
+            <dd className="mt-2 font-heading text-2xl font-semibold tabular-nums sm:text-3xl">
+              {quota.isBlocked ? "Paused" : quota.isAdmin ? "Unlimited" : quota.remaining}
+            </dd>
+            {!quota.isAdmin && !quota.isBlocked && <dd className="mt-2 text-xs text-secondary-ink">{quota.usedToday} used · {quota.dailyLimit} daily limit</dd>}
+          </div>
+          <div className="min-w-0 bg-surface p-4 sm:p-5">
+            <dt className="text-sm font-semibold text-secondary-ink">Next report</dt>
             {nextWeekPreview ? (
               <>
-                <p className="text-2xl font-medium leading-none tracking-tight text-[#1F1B16] tabular-nums">
-                  Week {nextWeekPreview.weekNumber}
-                </p>
-                <p className="text-xs text-[#5E554A] pt-0.5 tabular-nums">
-                  {nextWeekPreview.fromText} – {nextWeekPreview.toText}
-                </p>
+                <dd className="mt-2 font-heading text-2xl font-semibold">Week {nextWeekPreview.weekNumber}</dd>
+                <dd className="mt-2 text-xs leading-relaxed text-secondary-ink">{nextWeekPreview.fromText} – {nextWeekPreview.toText}</dd>
               </>
             ) : (
-              <>
-                <p className="text-lg font-medium text-[#1F1B16]">No start date set</p>
-                <Link href="/profile" className="inline-block text-xs font-medium text-[#1E40AF] hover:underline">
-                  Set Week 1 date in Profile →
-                </Link>
-              </>
+              <dd className="mt-3"><Link href="/profile" className="text-sm font-semibold text-brand-strong underline underline-offset-4">Set internship start date</Link></dd>
             )}
-          </Card>
-        </BlurFade>
-      </div>
+          </div>
+        </dl>
+      </Card>
 
       {/* Main data section: two-thirds Weekly Hours chart + one-third Week Tracker list */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <Card className="lg:col-span-8 p-5 flex flex-col justify-between space-y-4">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+        <Card className="xl:col-span-8 p-5 flex flex-col justify-between space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-sm font-medium text-[#1F1B16]">Weekly Hours Logged</h2>
-              <p className="text-xs text-[#5E554A]">Click a week column to open its report</p>
+              <h2 className="text-lg font-semibold text-foreground">Weekly hours</h2>
+              <p className="text-xs text-secondary-ink">Click a week column to open its report</p>
             </div>
-            <span className="inline-flex items-center gap-1.5 font-mono text-xs text-[#5E554A] tabular-nums">
-              <Icons8Icon name="clock" className="size-4" />
+            <span className="inline-flex items-center gap-1.5 font-mono text-xs text-secondary-ink tabular-nums">
+              <AppIcon name="clock" className="size-4" />
               <span>Total {stats.completedHours} hrs</span>
             </span>
           </div>
 
           {weeklyChartItems.length === 0 ? (
-            <div className="h-56 rounded-xl border border-dashed border-[#D9D2C5] bg-[#F7F4EE] flex flex-col items-center justify-center text-center p-5">
-              <p className="text-sm font-medium text-[#1F1B16]">No weekly hours logged yet</p>
-              <p className="mt-1 text-xs text-[#5E554A]">
+            <div className="h-56 rounded-xl border border-dashed border-control bg-canvas flex flex-col items-center justify-center text-center p-5">
+              <p className="text-sm font-medium text-foreground">No weekly hours logged yet</p>
+              <p className="mt-1 text-xs text-secondary-ink">
                 Create a Weekly Accomplishment Report to see weekly hours charted here
               </p>
             </div>
           ) : (
             <div
-              className={`relative flex items-end gap-2 sm:gap-3 h-56 pt-6 pb-1 px-2 border-b border-[#E6DFD3] overflow-x-auto ${isBusy ? "pointer-events-none opacity-60" : ""}`}
+              className={`relative flex items-end gap-2 sm:gap-3 h-56 pt-6 pb-1 px-2 border-b border-line overflow-x-auto ${isBusy ? "pointer-events-none opacity-60" : ""}`}
             >
               {weeklyChartItems.map((item, idx) => {
                 const heightPct = Math.max(10, Math.round((item.hours / maxChartHours) * 100));
@@ -459,22 +404,22 @@ export function DashboardClient({
                     title={`${item.fullLabel}: ${item.hours} hrs`}
                     className="group flex-1 min-w-[44px] h-full flex flex-col items-center gap-2"
                   >
-                    <span className="text-xs font-mono text-[#5E554A] group-hover:text-[#1F1B16] tabular-nums">
+                    <span className="text-xs font-mono text-secondary-ink group-hover:text-foreground tabular-nums">
                       {item.hours}h
                     </span>
                     <div className="w-full flex-1 flex items-end justify-center">
                       <div
                         className={`w-full max-w-[44px] rounded-t-md transition-[height,background-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                           isLatestWeek
-                            ? "bg-[#1D4ED8] group-hover:bg-[#1E40AF]"
+                            ? "bg-brand group-hover:bg-brand-strong"
                             : item.ready
-                              ? "bg-[#CFC7B9] group-hover:bg-[#A69C8B]"
-                              : "bg-[#E6DFD3] group-hover:bg-[#CFC7B9]"
+                              ? "bg-line group-hover:bg-muted-ink"
+                              : "bg-line group-hover:bg-line"
                         }`}
                         style={{ height: `${heightPct}%` }}
                       />
                     </div>
-                    <span className="text-xs font-mono text-[#5E554A] group-hover:text-[#1E40AF] truncate max-w-full">
+                    <span className="text-xs font-mono text-secondary-ink group-hover:text-brand-strong truncate max-w-full">
                       {item.label}
                     </span>
                   </Link>
@@ -484,26 +429,26 @@ export function DashboardClient({
           )}
         </Card>
 
-        <Card className="lg:col-span-4 p-5 space-y-3">
+        <Card className="xl:col-span-4 p-5 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <h2 className="text-sm font-medium text-[#1F1B16]">Week Tracker</h2>
-              <p className="text-xs text-[#5E554A]">One sheet per Monday–Friday week</p>
+              <h2 className="text-lg font-semibold text-foreground">Week tracker</h2>
+              <p className="text-xs text-secondary-ink">One sheet per Monday–Friday week</p>
             </div>
-            <Link href="/" className="text-xs font-medium text-[#1E40AF] hover:underline shrink-0">
+            <Link href="/" className="text-xs font-medium text-brand-strong hover:underline shrink-0">
               Calendar
             </Link>
           </div>
 
           {scheduleWeeks.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-[#D9D2C5] bg-[#F7F4EE] p-4 space-y-2">
-              <p className="text-xs font-medium text-[#1F1B16]">Set internship start date</p>
-              <p className="text-xs text-[#5E554A]">
+            <div className="rounded-xl border border-dashed border-control bg-canvas p-4 space-y-2">
+              <p className="text-xs font-medium text-foreground">Set internship start date</p>
+              <p className="text-xs text-secondary-ink">
                 Pick Week 1 Monday in Profile so weekly ranges calculate automatically
               </p>
               <Link
                 href="/profile"
-                className="inline-flex items-center gap-1 text-xs font-medium text-[#1E40AF] hover:underline"
+                className="inline-flex items-center gap-1 text-xs font-medium text-brand-strong hover:underline"
               >
                 <span>Open Profile</span>
                 <ArrowRight className="size-3.5" />
@@ -519,16 +464,16 @@ export function DashboardClient({
                   <Link
                     key={wk.weekNumber}
                     href={`/reports/${existing.id}`}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-[#E6DFD3] bg-[#F7F4EE] px-3 py-2 text-xs hover:bg-white hover:border-[#D9D2C5] transition-colors"
+                    className="flex items-center justify-between gap-2 rounded-lg border border-line bg-canvas px-3 py-2 text-xs hover:bg-white hover:border-control transition-colors"
                   >
                     <div className="min-w-0 flex items-center gap-2">
-                      <span className="size-1.5 rounded-full bg-[#16A34A] shrink-0" />
-                      <span className="font-medium text-[#1F1B16] shrink-0 tabular-nums">W{wk.weekNumber}</span>
-                      <span className="text-[#5E554A] truncate tabular-nums">
+                      <span className="size-1.5 rounded-full bg-positive shrink-0" />
+                      <span className="font-medium text-foreground shrink-0 tabular-nums">W{wk.weekNumber}</span>
+                      <span className="text-secondary-ink truncate tabular-nums">
                         {wk.fromText} – {wk.toText}
                       </span>
                     </div>
-                    <span className="inline-flex items-center gap-1 text-xs font-medium text-[#14532D] shrink-0">
+                    <span className="inline-flex items-center gap-1 text-xs font-medium text-positive shrink-0">
                       <CheckCircle2 className="size-3.5" />
                       <span>Open</span>
                     </span>
@@ -536,12 +481,12 @@ export function DashboardClient({
                 ) : (
                   <div
                     key={wk.weekNumber}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-[#EFE9DF] bg-[#FDFBF7] px-3 py-2 text-xs"
+                    className="flex items-center justify-between gap-2 rounded-lg border border-inset bg-canvas px-3 py-2 text-xs"
                   >
                     <div className="min-w-0 flex items-center gap-2">
-                      <span className="size-1.5 rounded-full bg-[#1D4ED8]/60 shrink-0" />
-                      <span className="font-medium text-[#1F1B16] shrink-0 tabular-nums">W{wk.weekNumber}</span>
-                      <span className="text-[#7B7266] truncate tabular-nums">
+                      <span className="size-1.5 rounded-full bg-brand/60 shrink-0" />
+                      <span className="font-medium text-foreground shrink-0 tabular-nums">W{wk.weekNumber}</span>
+                      <span className="text-muted-ink truncate tabular-nums">
                         {wk.fromText} – {wk.toText}
                       </span>
                     </div>
@@ -556,7 +501,7 @@ export function DashboardClient({
                           sourceKey: weekKey,
                         })
                       }
-                      className="inline-flex items-center gap-1 text-xs font-medium text-[#1E40AF] hover:underline cursor-pointer disabled:pointer-events-none disabled:opacity-50 shrink-0"
+                      className="inline-flex items-center gap-1 text-xs font-medium text-brand-strong hover:underline cursor-pointer disabled:pointer-events-none disabled:opacity-50 shrink-0"
                     >
                       {creatingThisWeek && <Loader2 className="size-3 animate-spin" />}
                       <span>{creatingThisWeek ? "Creating…" : "Create"}</span>
@@ -571,17 +516,17 @@ export function DashboardClient({
 
       {/* Recent Reports */}
       <Card className="overflow-hidden">
-        <div className="border-b border-[#E6DFD3] px-5 py-3.5 flex items-center justify-between gap-2">
-          <h2 className="text-sm font-medium text-[#1F1B16]">Recent Reports</h2>
-          <Link href="/" className="text-xs font-medium text-[#1E40AF] hover:underline">
+        <div className="border-b border-line px-5 py-3.5 flex items-center justify-between gap-2">
+          <h2 className="text-lg font-semibold text-foreground">Recent reports</h2>
+          <Link href="/" className="text-xs font-medium text-brand-strong hover:underline">
             View all ({reports.length}) →
           </Link>
         </div>
 
         {reports.length === 0 ? (
           <div className="p-6 text-center space-y-1.5">
-            <p className="text-sm font-medium text-[#1F1B16]">No reports created yet</p>
-            <p className="text-xs text-[#5E554A]">Click New Week 1 above to start your first report</p>
+            <p className="text-sm font-medium text-foreground">No reports created yet</p>
+            <p className="text-xs text-secondary-ink">Click New Week 1 above to start your first report</p>
           </div>
         ) : (
           <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -601,23 +546,23 @@ export function DashboardClient({
               return (
                 <div
                   key={r.id}
-                  className="rounded-xl border border-[#E6DFD3] bg-[#F7F4EE]/60 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 hover:border-[#D9D2C5] hover:bg-white transition-colors duration-150"
+                  className="rounded-xl border border-line bg-canvas/60 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 hover:border-control hover:bg-white transition-colors duration-150"
                 >
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span
-                        className={`size-1.5 rounded-full shrink-0 ${ready ? "bg-[#16A34A]" : "bg-[#1D4ED8]"}`}
+                        className={`size-1.5 rounded-full shrink-0 ${ready ? "bg-positive" : "bg-brand"}`}
                       />
-                      <span className="text-sm font-medium text-[#1F1B16] truncate">{titleText}</span>
-                      <span className="font-mono text-xs text-[#7B7266] tabular-nums">
+                      <span className="text-sm font-medium text-foreground truncate">{titleText}</span>
+                      <span className="font-mono text-xs text-muted-ink tabular-nums">
                         {showWeekInMeta ? `Week ${cat.weekNumber} · ` : ""}
                         {ready ? "Ready" : "Draft"}
                         {d.hours_this_week ? ` · ${d.hours_this_week}h` : ""}
                       </span>
                     </div>
                     {showRangeLine && (
-                      <p className="inline-flex items-center gap-1.5 text-xs text-[#5E554A] pl-3.5">
-                        <Calendar className="size-3.5 text-[#7B7266] shrink-0" />
+                      <p className="inline-flex items-center gap-1.5 text-xs text-secondary-ink pl-3.5">
+                        <Calendar className="size-3.5 text-muted-ink shrink-0" />
                         <span className="truncate">{cat.rangeText}</span>
                       </p>
                     )}

@@ -5,9 +5,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useClerk, useSignIn } from "@clerk/nextjs";
-import { ArrowLeft, ArrowRight, CalendarDays, Check, EyeOff, FileText, Loader2 } from "lucide-react";
+import { ArrowLeft, EyeOff, Loader2 } from "lucide-react";
 import type { AntiBotChallenge } from "@/lib/anti-bot";
-import { Icons8Icon } from "@/components/icons/Icons8Icon";
+import { AppIcon } from "@/components/icons/AppIcon";
 import { RequestProgress, useOnline } from "@/components/ConnectionStatus";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -534,13 +534,13 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
   }
 
   const mathChallengeBlock = (
-    <div className="rounded-xl border border-[#E6DFD3] bg-[#F7F4EE]/90 px-3 py-2 flex items-center gap-2.5">
-      <Icons8Icon name="math" className="size-5 shrink-0" />
+    <div className="rounded-xl border border-line bg-canvas/90 px-3 py-2 flex items-center gap-2.5">
+      <AppIcon name="math" className="size-5 shrink-0" />
       <div className="min-w-0 flex-1">
-        <span className="block text-[10px] font-medium uppercase tracking-wider text-[#7B7266]">
+        <span className="block text-[10px] font-medium uppercase tracking-wider text-muted-ink">
           Human Check
         </span>
-        <span className="font-mono text-sm font-semibold text-[#1F1B16]">{challenge.question}</span>
+        <span className="font-mono text-sm font-semibold text-foreground">{challenge.question}</span>
       </div>
       <Input
         type="text"
@@ -557,9 +557,9 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
         disabled={refreshingMath || isBusy}
         title="New math question"
         aria-label="New math question"
-        className="inline-flex size-8 items-center justify-center rounded-lg border border-[#D9D2C5] bg-white hover:bg-[#EFE9DF] transition-colors cursor-pointer shrink-0"
+        className="inline-flex size-8 items-center justify-center rounded-lg border border-control bg-white hover:bg-inset transition-colors cursor-pointer shrink-0"
       >
-        <Icons8Icon name="refresh" className={`size-4 ${refreshingMath ? "animate-spin" : ""}`} />
+        <AppIcon name="refresh" className={`size-4 ${refreshingMath ? "animate-spin" : ""}`} />
       </button>
     </div>
   );
@@ -573,73 +573,39 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
             <span>Accomplish AI</span>
           </Link>
           <div className="auth-story-copy">
-            <h2>Your internship, in one place.</h2>
-            <p>Turn daily work into weekly reports and see how close you are to completing your hours.</p>
+            <h2>From daily work to weekly reports.</h2>
+            <p>Record what you worked on, track internship hours, and export your weekly report.</p>
           </div>
-          <div className="auth-document" aria-hidden="true">
-            <div className="auth-document-heading"><FileText className="size-5" /> Weekly Accomplishment Report</div>
-            <div className="auth-document-date"><CalendarDays className="size-4" /> Monday – Friday</div>
-            <div className="auth-document-line"><Check className="size-4" /><span /></div>
-            <div className="auth-document-line"><Check className="size-4" /><span /></div>
-            <div className="auth-document-line"><Check className="size-4" /><span /></div>
-            <div className="auth-document-footer">Word <span>PDF</span></div>
-          </div>
+          <figure className="auth-document workspace-surface">
+            <figcaption>Example weekly accomplishment report</figcaption>
+            <table>
+              <thead><tr><th scope="col">Day</th><th scope="col">Accomplishments</th><th scope="col">Hours</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Mon</th><td>Catalogued equipment and updated the inventory.</td><td className="tabular-nums">8</td></tr>
+                <tr><th scope="row">Tue</th><td>Tested lab workstations and logged repairs.</td><td className="tabular-nums">8</td></tr>
+              </tbody>
+            </table>
+            <p>Report downloads are available in Word and PDF.</p>
+          </figure>
         </div>
       </aside>
       <div className="auth-main">
-        <div className="auth-panel">
+        <div className="auth-panel workspace-surface">
             {step === "credentials" && (
-              <div
-                role="tablist"
-                aria-label="Authentication mode"
-                className="grid grid-cols-2 rounded-xl border border-[#DCE3EE] bg-[#EFF3F9] p-1 text-sm font-medium"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={mode === "signin"}
-                  onClick={() => resetToCredentials("signin")}
-                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2.5 transition-colors cursor-pointer ${
-                    mode === "signin"
-                      ? "bg-white text-[#1F1B16] shadow-[0_1px_2px_rgba(31,27,22,0.08)] border border-[#E6DFD3]"
-                      : "text-[#5E554A] hover:text-[#1F1B16]"
-                  }`}
-                >
-                  <Icons8Icon name="sign" className="size-4" />
-                  <span>Sign in</span>
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={mode === "signup"}
-                  onClick={() => resetToCredentials("signup")}
-                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2.5 transition-colors cursor-pointer ${
-                    mode === "signup"
-                      ? "bg-white text-[#1F1B16] shadow-[0_1px_2px_rgba(31,27,22,0.08)] border border-[#E6DFD3]"
-                      : "text-[#5E554A] hover:text-[#1F1B16]"
-                  }`}
-                >
-                  <Icons8Icon name="profile" className="size-4" />
-                  <span>Request account</span>
-                </button>
+              <div role="group" aria-label="Account access" className="grid grid-cols-2 gap-1 rounded-panel border border-line bg-inset p-1">
+                <Button type="button" aria-pressed={mode === "signin"} onClick={() => resetToCredentials("signin")}
+                  variant={mode === "signin" ? "outline" : "ghost"} className="min-w-0 whitespace-normal px-2">
+                  Sign in
+                </Button>
+                <Button type="button" aria-pressed={mode === "signup"} onClick={() => resetToCredentials("signup")}
+                  variant={mode === "signup" ? "outline" : "ghost"} className="min-w-0 whitespace-normal px-2">
+                  Request account
+                </Button>
               </div>
             )}
 
             <div className="space-y-2">
-              <div className="flex items-center gap-2">
-                <Icons8Icon
-                  name={
-                    step === "reset_password" || step === "forgot_math"
-                      ? "lock"
-                      : step !== "credentials"
-                        ? "mail"
-                        : mode === "signup"
-                          ? "approval"
-                          : "sign"
-                  }
-                  className="size-6 shrink-0"
-                />
-                <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-[#16233F]">
+              <h1 className="page-title">
                   {step === "forgot_math"
                     ? "Reset password"
                     : step === "reset_password"
@@ -649,9 +615,8 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
                         : mode === "signup"
                           ? "Request intern access"
                           : "Welcome back"}
-                </h1>
-              </div>
-              <p className="text-sm leading-relaxed text-[#485771]">
+              </h1>
+              <p className="text-sm leading-relaxed text-secondary-ink">
                 {step === "forgot_math"
                   ? "Verify you're human to receive a reset code"
                   : step !== "credentials"
@@ -672,16 +637,16 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
             {error && (
               <Alert variant="destructive" role="alert" className="py-2 text-xs">
                 <AlertDescription className="flex items-center gap-2">
-                  <Icons8Icon name="warning" className="size-4 shrink-0" />
+                  <AppIcon name="warning" className="size-4 shrink-0" />
                   <span>{error}</span>
                 </AlertDescription>
               </Alert>
             )}
 
             {notice && step === "credentials" && !error && (
-              <Alert role="status" className="py-2 text-xs border-[#BCE3CA] bg-[#EEF8F2] text-[#14532D]">
+              <Alert role="status" className="py-2 text-xs border-positive-line bg-positive-soft text-positive">
                 <AlertDescription className="flex items-center gap-2">
-                  <Icons8Icon name="approval" className="size-4 shrink-0" />
+                  <AppIcon name="approval" className="size-4 shrink-0" />
                   <span>{notice}</span>
                 </AlertDescription>
               </Alert>
@@ -697,22 +662,22 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
                       size="lg"
                       onClick={() => void handleGoogleAuth()}
                       disabled={isBusy}
-                      className="w-full min-h-11 bg-white border-[#D9D2C5] hover:bg-[#EFE9DF] font-medium justify-center gap-2"
+                      className="w-full min-h-11 bg-white border-control hover:bg-inset font-medium justify-center gap-2"
                     >
                       {busyAction === "google" ? (
                         <Loader2 className="size-4 animate-spin" />
                       ) : (
-                        <Icons8Icon name="google" className="size-4" />
+                        <AppIcon name="google" className="size-4" />
                       )}
                       <span>Continue with Google</span>
                     </Button>
 
                     <div className="relative flex items-center">
-                      <div className="flex-1 border-t border-[#E6DFD3]" />
-                      <span className="px-2.5 font-mono text-[10px] uppercase tracking-wider text-[#7B7266]">
+                      <div className="flex-1 border-t border-line" />
+                      <span className="px-2.5 font-mono text-[10px] uppercase tracking-wider text-muted-ink">
                         or email
                       </span>
-                      <div className="flex-1 border-t border-[#E6DFD3]" />
+                      <div className="flex-1 border-t border-line" />
                     </div>
                   </>
                 )}
@@ -721,11 +686,11 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
                   {mode === "signup" && (
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                       <div className="sm:col-span-2 space-y-1">
-                        <label htmlFor="auth-fullname" className="block text-xs font-medium text-[#1F1B16]">
+                        <label htmlFor="auth-fullname" className="block text-xs font-medium text-foreground">
                           Full name
                         </label>
                         <div className="relative">
-                          <Icons8Icon
+                          <AppIcon
                             name="profile"
                             className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 size-4"
                           />
@@ -736,12 +701,12 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
                             value={fullName}
                             onChange={(e) => setFullName(e.target.value)}
                             placeholder="Juan Dela Cruz"
-                            className="pl-8 h-11 bg-[#F7F9FD] focus:bg-white text-sm"
+                            className="pl-8 h-11 bg-canvas focus:bg-white text-sm"
                           />
                         </div>
                       </div>
                       <div className="space-y-1">
-                        <label htmlFor="auth-office" className="block text-xs font-medium text-[#1F1B16]">
+                        <label htmlFor="auth-office" className="block text-xs font-medium text-foreground">
                           Office
                         </label>
                         <Input
@@ -750,18 +715,18 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
                           value={office}
                           onChange={(e) => setOffice(e.target.value)}
                           placeholder="DNX"
-                          className="h-11 bg-[#F7F9FD] focus:bg-white text-sm"
+                          className="h-11 bg-canvas focus:bg-white text-sm"
                         />
                       </div>
                     </div>
                   )}
 
                   <div className="space-y-1">
-                    <label htmlFor="auth-email" className="block text-xs font-medium text-[#1F1B16]">
+                    <label htmlFor="auth-email" className="block text-xs font-medium text-foreground">
                       Email address
                     </label>
                     <div className="relative">
-                      <Icons8Icon
+                      <AppIcon
                         name="mail"
                         className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 size-4"
                       />
@@ -776,7 +741,7 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
                         aria-describedby={emailError ? "auth-email-error" : undefined}
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder="you@domain.com"
-                        className="pl-8 h-11 bg-[#F7F9FD] focus:bg-white text-sm"
+                        className="pl-8 h-11 bg-canvas focus:bg-white text-sm"
                       />
                     </div>
                     {emailError && <p id="auth-email-error" className="text-xs text-red-700">{emailError}</p>}
@@ -785,7 +750,7 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
                   {(mode === "signup" || !useEmailCodeSignIn) && (
                     <div className="space-y-1">
                       <div className="flex items-center justify-between gap-2">
-                        <label htmlFor="auth-password" className="block text-xs font-medium text-[#1F1B16]">
+                        <label htmlFor="auth-password" className="block text-xs font-medium text-foreground">
                           Password
                         </label>
                         {mode === "signin" && (
@@ -796,7 +761,7 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
                                 setError(null);
                                 setUseEmailCodeSignIn(true);
                               }}
-                              className="text-[#5E554A] hover:text-[#1F1B16] underline-offset-4 hover:underline cursor-pointer"
+                              className="text-secondary-ink hover:text-foreground underline-offset-4 hover:underline cursor-pointer"
                             >
                               Use code
                             </button>
@@ -807,7 +772,7 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
                                 setNotice(null);
                                 setStep("forgot_math");
                               }}
-                              className="text-[#1D4ED8] hover:underline underline-offset-4 cursor-pointer"
+                              className="text-brand hover:underline underline-offset-4 cursor-pointer"
                             >
                               Forgot password?
                             </button>
@@ -815,7 +780,7 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
                         )}
                       </div>
                       <div className="relative">
-                        <Icons8Icon
+                        <AppIcon
                           name="lock"
                           className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 size-4"
                         />
@@ -828,18 +793,18 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
                           value={password}
                           onChange={(e) => setPassword(e.target.value)}
                           placeholder={mode === "signup" ? "At least 8 characters" : "Enter password"}
-                          className="pl-8 pr-10 h-11 bg-[#F7F9FD] focus:bg-white text-sm"
+                          className="pl-8 pr-10 h-11 bg-canvas focus:bg-white text-sm"
                         />
                         <button
                           type="button"
                           onClick={() => setShowPassword((v) => !v)}
                           aria-label={showPassword ? "Hide password" : "Show password"}
-                          className="absolute right-0 top-1/2 -translate-y-1/2 inline-flex size-9 items-center justify-center rounded-lg text-[#7B7266] hover:text-[#1F1B16] cursor-pointer"
+                          className="absolute right-0 top-1/2 -translate-y-1/2 inline-flex size-9 items-center justify-center rounded-lg text-muted-ink hover:text-foreground cursor-pointer"
                         >
                           {showPassword ? (
                             <EyeOff className="size-4 stroke-[1.5]" />
                           ) : (
-                            <Icons8Icon name="eye" className="size-4" />
+                            <AppIcon name="eye" className="size-4" />
                           )}
                         </button>
                       </div>
@@ -848,11 +813,11 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
 
                   {mode === "signin" && useEmailCodeSignIn && (
                     <div className="flex items-center justify-between text-xs pt-0.5">
-                      <span className="text-[#5E554A]">Send a 6-digit login code to your inbox.</span>
+                      <span className="text-secondary-ink">Send a 6-digit login code to your inbox.</span>
                       <button
                         type="button"
                         onClick={() => setUseEmailCodeSignIn(false)}
-                        className="text-[#1D4ED8] hover:underline cursor-pointer"
+                        className="text-brand hover:underline cursor-pointer"
                       >
                         Use password
                       </button>
@@ -875,7 +840,6 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
                       </>
                     ) : (
                       <>
-                        <Icons8Icon name={mode === "signup" ? "approval" : "sign"} className="size-4" />
                         <span>
                           {mode === "signup"
                             ? "Submit access request"
@@ -883,7 +847,6 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
                               ? "Email me a sign-in code"
                               : "Sign in to workspace"}
                         </span>
-                        <ArrowRight className="size-4 stroke-[1.5]" />
                       </>
                     )}
                   </Button>
@@ -895,33 +858,29 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
                       size="lg"
                       onClick={() => void handleGoogleAuth()}
                       disabled={isBusy}
-                      className="w-full h-9 bg-white border-[#D9D2C5] hover:bg-[#EFE9DF] font-medium justify-center gap-2 text-xs"
+                      className="w-full h-9 bg-white border-control hover:bg-inset font-medium justify-center gap-2 text-xs"
                     >
                       {busyAction === "google" ? (
                         <Loader2 className="size-4 animate-spin" />
                       ) : (
-                        <Icons8Icon name="google" className="size-4" />
+                        <AppIcon name="google" className="size-4" />
                       )}
                       <span>Request Access with Google</span>
                     </Button>
                   )}
                 </form>
 
-                <div className="flex items-center justify-center gap-1.5 pt-1 border-t border-[#E6DFD3] text-[11px] text-[#7B7266]">
-                  <Icons8Icon name="shield" className="size-3.5 shrink-0" />
-                  <span>Admin-approved access · Weekly OJT documentation</span>
-                </div>
               </>
             )}
 
             {step === "forgot_math" && (
               <form onSubmit={handleStartPasswordReset} className="space-y-3">
                 <div className="space-y-1">
-                  <label htmlFor="reset-email" className="block text-xs font-medium text-[#1F1B16]">
+                  <label htmlFor="reset-email" className="block text-xs font-medium text-foreground">
                     Workspace email
                   </label>
                   <div className="relative">
-                    <Icons8Icon
+                    <AppIcon
                       name="mail"
                       className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 size-4"
                     />
@@ -935,7 +894,7 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
                         aria-describedby={emailError ? "auth-email-error" : undefined}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="you@domain.com"
-                      className="pl-8 h-11 bg-[#F7F9FD] focus:bg-white text-sm"
+                      className="pl-8 h-11 bg-canvas focus:bg-white text-sm"
                     />
                   </div>
                   {emailError && <p id="auth-email-error" className="text-xs text-red-700">{emailError}</p>}
@@ -964,7 +923,6 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
                     ) : (
                       <>
                         <span>Send reset code</span>
-                        <ArrowRight className="size-4 stroke-[1.5]" />
                       </>
                     )}
                   </Button>
@@ -975,11 +933,11 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
             {(step === "verify_email_code" || step === "verify_mfa_code" || step === "reset_code") && (
               <form onSubmit={handleVerifyCodeSubmit} className="space-y-3">
                 <div className="space-y-1">
-                  <label htmlFor="auth-code" className="block text-xs font-medium text-[#1F1B16]">
+                  <label htmlFor="auth-code" className="block text-xs font-medium text-foreground">
                     6-digit verification code
                   </label>
                   <div className="relative">
-                    <Icons8Icon
+                    <AppIcon
                       name="key"
                       className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-4"
                     />
@@ -992,7 +950,7 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
                       value={code}
                       onChange={(e) => setCode(e.target.value)}
                       placeholder="123456"
-                      className="pl-9 h-10 bg-[#F7F4EE] focus:bg-white tracking-[0.22em] font-mono text-base"
+                      className="pl-9 h-10 bg-canvas focus:bg-white tracking-[0.22em] font-mono text-base"
                     />
                   </div>
                 </div>
@@ -1018,7 +976,6 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
                     ) : (
                       <>
                         <span>Verify &amp; continue</span>
-                        <ArrowRight className="size-4 stroke-[1.5]" />
                       </>
                     )}
                   </Button>
@@ -1029,11 +986,11 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
             {step === "reset_password" && (
               <form onSubmit={handleResetPasswordSubmit} className="space-y-3">
                 <div className="space-y-1">
-                  <label htmlFor="new-password" className="block text-xs font-medium text-[#1F1B16]">
+                  <label htmlFor="new-password" className="block text-xs font-medium text-foreground">
                     New password
                   </label>
                   <div className="relative">
-                    <Icons8Icon
+                    <AppIcon
                       name="lock"
                       className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-4"
                     />
@@ -1047,18 +1004,18 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
                       placeholder="At least 8 characters"
-                      className="pl-9 pr-11 h-10 bg-[#F7F4EE] focus:bg-white"
+                      className="pl-9 pr-11 h-10 bg-canvas focus:bg-white"
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword((v) => !v)}
                       aria-label={showPassword ? "Hide password" : "Show password"}
-                      className="absolute right-0 top-1/2 -translate-y-1/2 inline-flex size-10 items-center justify-center rounded-lg text-[#7B7266] hover:text-[#1F1B16] cursor-pointer"
+                      className="absolute right-0 top-1/2 -translate-y-1/2 inline-flex size-10 items-center justify-center rounded-lg text-muted-ink hover:text-foreground cursor-pointer"
                     >
                       {showPassword ? (
                         <EyeOff className="size-4 stroke-[1.5]" />
                       ) : (
-                        <Icons8Icon name="eye" className="size-4" />
+                        <AppIcon name="eye" className="size-4" />
                       )}
                     </button>
                   </div>
@@ -1085,7 +1042,6 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
                     ) : (
                       <>
                         <span>Save &amp; sign in</span>
-                        <ArrowRight className="size-4 stroke-[1.5]" />
                       </>
                     )}
                   </Button>

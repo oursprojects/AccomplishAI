@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { Code2, Loader2 } from "lucide-react";
-import { Icons8Icon } from "@/components/icons/Icons8Icon";
+import { AppIcon } from "@/components/icons/AppIcon";
 
 let mermaidInitialized = false;
 
@@ -55,7 +55,7 @@ export function ChatMermaid({ code }: { code: string }) {
             securityLevel: "strict",
             theme: "base",
             themeVariables: {
-              fontFamily: "var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif",
+              fontFamily: "var(--font-body), ui-sans-serif, system-ui, sans-serif",
               primaryColor: "#EFF4FF",
               primaryBorderColor: "#1D4ED8",
               primaryTextColor: "#1F1B16",
@@ -118,20 +118,20 @@ export function ChatMermaid({ code }: { code: string }) {
   }
 
   return (
-    <div className="my-2.5 overflow-hidden rounded-xl border border-[#E6DFD3] bg-[#F7F4EE]">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E6DFD3] bg-white px-3 py-2 text-[11px]">
-        <span className="inline-flex items-center gap-1.5 font-medium text-[#1F1B16]">
-          <Icons8Icon name="flowchart" className="size-4" />
+    <div className="my-2.5 overflow-hidden rounded-xl border border-line bg-canvas">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-white px-3 py-2 text-[11px]">
+        <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+          <AppIcon name="flowchart" className="size-4" />
           <span>Mermaid Diagram</span>
         </span>
 
         <div className="flex items-center gap-1">
-          <div className="inline-flex rounded-md border border-[#D9D2C5] bg-[#F7F4EE] p-0.5 text-[10px] font-medium">
+          <div className="inline-flex rounded-md border border-control bg-canvas p-0.5 text-[10px] font-medium">
             <button
               type="button"
               onClick={() => setView("diagram")}
               className={`rounded px-2 py-0.5 transition-colors duration-150 cursor-pointer ${
-                view === "diagram" ? "bg-[#1F1B16] text-[#F7F4EE]" : "text-[#5E554A] hover:bg-white"
+                view === "diagram" ? "bg-foreground text-canvas" : "text-secondary-ink hover:bg-white"
               }`}
             >
               Diagram
@@ -140,7 +140,7 @@ export function ChatMermaid({ code }: { code: string }) {
               type="button"
               onClick={() => setView("code")}
               className={`inline-flex items-center gap-1 rounded px-2 py-0.5 transition-colors duration-150 cursor-pointer ${
-                view === "code" ? "bg-[#1F1B16] text-[#F7F4EE]" : "text-[#5E554A] hover:bg-white"
+                view === "code" ? "bg-foreground text-canvas" : "text-secondary-ink hover:bg-white"
               }`}
             >
               <Code2 className="size-3" />
@@ -153,9 +153,9 @@ export function ChatMermaid({ code }: { code: string }) {
               type="button"
               onClick={handleDownloadSvg}
               title="Download SVG"
-              className="inline-flex items-center gap-1 rounded-md border border-[#D9D2C5] bg-white px-2 py-1 text-[10px] font-medium text-[#5E554A] hover:bg-[#EFE9DF] cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-md border border-control bg-white px-2 py-1 text-[10px] font-medium text-secondary-ink hover:bg-inset cursor-pointer"
             >
-              <Icons8Icon name="download" className="size-3.5" />
+              <AppIcon name="download" className="size-3.5" />
               <span>SVG</span>
             </button>
           )}
@@ -164,9 +164,9 @@ export function ChatMermaid({ code }: { code: string }) {
             type="button"
             onClick={() => void handleCopy()}
             title="Copy Mermaid source"
-            className="inline-flex items-center gap-1 rounded-md border border-[#D9D2C5] bg-white px-2 py-1 text-[10px] font-medium text-[#5E554A] hover:bg-[#EFE9DF] cursor-pointer"
+            className="inline-flex items-center gap-1 rounded-md border border-control bg-white px-2 py-1 text-[10px] font-medium text-secondary-ink hover:bg-inset cursor-pointer"
           >
-            {copied ? <Icons8Icon name="check" className="size-3.5" /> : <Icons8Icon name="copy" className="size-3.5" />}
+            {copied ? <AppIcon name="check" className="size-3.5" /> : <AppIcon name="copy" className="size-3.5" />}
             <span>{copied ? "Copied" : "Copy"}</span>
           </button>
         </div>
@@ -179,15 +179,15 @@ export function ChatMermaid({ code }: { code: string }) {
               Could not render Mermaid diagram: {renderError}
             </p>
           )}
-          <pre className="overflow-x-auto rounded-lg bg-[#1F1B16] p-3 font-mono text-[12px] leading-relaxed text-[#F7F4EE]">
+          <pre className="overflow-x-auto rounded-lg bg-foreground p-3 font-mono text-[12px] leading-relaxed text-canvas">
             <code>{code}</code>
           </pre>
         </div>
       ) : (
         <div className="overflow-x-auto p-3 flex justify-center min-h-24 items-center">
           {loading ? (
-            <div className="inline-flex items-center gap-2 text-xs text-[#5E554A]">
-              <Loader2 className="size-3.5 animate-spin text-[#1D4ED8]" />
+            <div className="inline-flex items-center gap-2 text-xs text-secondary-ink">
+              <Loader2 className="size-3.5 animate-spin text-brand" />
               <span>Rendering Mermaid diagram…</span>
             </div>
           ) : (

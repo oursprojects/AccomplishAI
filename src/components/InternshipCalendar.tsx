@@ -1,8 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { Icons8Icon } from "@/components/icons/Icons8Icon";
+import { AppIcon } from "@/components/icons/AppIcon";
 import {
   addDays,
   buildInternshipWeeks,
@@ -95,6 +95,7 @@ export function InternshipCalendar({
     return fromD ? toIsoDate(addDays(fromD, 4)) : "";
   }, [selectedToText, defaultFromIso]);
 
+  const customRangeId = useId();
   const [customFromIso, setCustomFromIso] = useState(defaultFromIso);
   const [customToIso, setCustomToIso] = useState(defaultToIso);
 
@@ -232,8 +233,8 @@ export function InternshipCalendar({
       {/* Calendar Header */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Icons8Icon name="calendar" className="size-4.5" />
-          <span aria-live="polite" className="text-base font-semibold text-[#16233F]">{monthTitle}</span>
+          <AppIcon name="calendar" className="size-4.5" />
+          <span aria-live="polite" className="text-base font-semibold text-foreground">{monthTitle}</span>
         </div>
         <div className="flex items-center gap-1">
           <Button type="button" size="icon" variant="outline" disabled={saving} onClick={prevMonth} aria-label="Previous month">
@@ -256,11 +257,11 @@ export function InternshipCalendar({
                 setCustomRangeOpen((v) => !v);
               }}
               className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${customRangeOpen && !editingHolidays
-                ? "border-[#1F1B16] bg-[#1F1B16] text-[#F7F4EE]"
-                : "border-[#D9D2C5] bg-white text-[#5E554A] hover:bg-[#F3EFE7]"
+                ? "border-foreground bg-foreground text-canvas"
+                : "border-control bg-white text-secondary-ink hover:bg-inset"
                 }`}
             >
-              <Icons8Icon name="calendar" className="size-4" />
+              <AppIcon name="calendar" className="size-4" />
               <span>Custom</span>
             </button>
           )}
@@ -274,11 +275,11 @@ export function InternshipCalendar({
                 setDraftDay(null);
               }}
               className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${editingHolidays
-                ? "border-[#EAD39C] bg-[#FDF7E8] text-[#6B4E16]"
-                : "border-[#D9D2C5] bg-white text-[#5E554A] hover:bg-[#F3EFE7]"
+                ? "border-warning-line bg-warning-soft text-warning"
+                : "border-control bg-white text-secondary-ink hover:bg-inset"
                 }`}
             >
-              <Icons8Icon name="warning" className="size-4" />
+              <AppIcon name="warning" className="size-4" />
               <span>{editingHolidays ? "Done" : "Holidays & events"}</span>
             </button>
           )}
@@ -286,30 +287,32 @@ export function InternshipCalendar({
       )}
 
       {editingHolidays && (
-        <div className="rounded-xl border border-[#EAD39C] bg-[#FDF7E8] px-3 py-2 text-xs text-[#6B4E16]">
+        <div className="rounded-xl border border-warning-line bg-warning-soft px-3 py-2 text-xs text-warning">
           Select a date to add a holiday or event. Holidays are days off. Events keep the day on your work schedule.
         </div>
       )}
 
       {customRangeOpen && !editingHolidays && mode === "week" && (
-        <div className="rounded-xl border border-[#E6DFD3] bg-[#F7F4EE] p-3 space-y-2">
-          <p className="text-xs font-medium text-[#5E554A]">
+        <div className="rounded-xl border border-line bg-canvas p-3 space-y-2">
+          <p className="text-xs font-medium text-secondary-ink">
             Select custom From and To dates for partial or holiday-adjusted weeks
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <div>
-              <label className="block text-xs font-medium text-[#5E554A] mb-1">From date</label>
+              <label htmlFor={`${customRangeId}-from`} className="block text-sm font-semibold text-secondary-ink mb-1">From date</label>
               <Input
                 type="date"
+                id={`${customRangeId}-from`}
                 value={customFromIso}
                 onChange={(e) => setCustomFromIso(e.target.value)}
                 className="h-8 bg-white text-xs"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-[#5E554A] mb-1">To date</label>
+              <label htmlFor={`${customRangeId}-to`} className="block text-sm font-semibold text-secondary-ink mb-1">To date</label>
               <Input
                 type="date"
+                id={`${customRangeId}-to`}
                 value={customToIso}
                 onChange={(e) => setCustomToIso(e.target.value)}
                 className="h-8 bg-white text-xs"
@@ -331,19 +334,19 @@ export function InternshipCalendar({
       )}
 
       {draftDay && editingHolidays && onChangeDay && (
-        <div className="rounded-xl border border-[#C7D7FE] bg-white p-3 sm:p-4">
-          <p className="font-semibold text-[#1F1B16]">{formatLongDate(parseIsoDate(draftDay.date)!)}</p>
+        <div className="rounded-xl border border-brand-line bg-white p-3 sm:p-4">
+          <p className="font-semibold text-foreground">{formatLongDate(parseIsoDate(draftDay.date)!)}</p>
           <div className="mt-3 grid gap-3 sm:grid-cols-[10rem_minmax(0,1fr)]">
-            <label className="text-xs font-medium text-[#5E554A]">
+            <label className="text-xs font-medium text-secondary-ink">
               Type
-              <select className="mt-1 block h-9 w-full rounded-lg border border-[#D9D2C5] bg-white px-2 text-sm"
+              <select className="ui-field mt-1 min-h-10 text-base sm:text-sm"
                 value={draftDay.kind} disabled={saving}
                 onChange={(e) => setDraftDay({ ...draftDay, kind: e.target.value === "event" ? "event" : "holiday" })}>
                 <option value="holiday">Holiday / day off</option>
                 <option value="event">Event / workday</option>
               </select>
             </label>
-            <label className="text-xs font-medium text-[#5E554A]">
+            <label className="text-xs font-medium text-secondary-ink">
               Name (optional)
               <Input className="mt-1 bg-white" value={draftDay.label} maxLength={80} disabled={saving}
                 placeholder={draftDay.kind === "holiday" ? "Public holiday" : "Team orientation"}
@@ -371,9 +374,9 @@ export function InternshipCalendar({
       )}
 
       {/* Weekday columns */}
-      <div className="grid grid-cols-7 gap-1 text-center text-xs font-medium text-[#5E554A]">
+      <div className="grid grid-cols-7 gap-1 text-center text-xs font-medium text-secondary-ink">
         {WEEKDAY_HEADERS.map((h, i) => (
-          <div key={h} className={i >= 5 ? "text-[#7B7266]" : ""}>
+          <div key={h} className={i >= 5 ? "text-muted-ink" : ""}>
             {h}
           </div>
         ))}
@@ -410,33 +413,33 @@ export function InternshipCalendar({
               aria-current={isToday ? "date" : undefined}
               aria-pressed={editingHolidays ? draftDay?.date === iso : undefined}
               title={accessibleDate}
-              className={`relative flex flex-col items-center justify-center min-h-10 rounded-lg py-1 text-xs transition-colors cursor-pointer aria-pressed:ring-2 aria-pressed:ring-[#1D4ED8] disabled:opacity-60 ${isSelectedDay
-                ? "bg-[#1D4ED8] text-white font-medium"
+              className={`relative flex flex-col items-center justify-center min-h-10 rounded-lg py-1 text-xs transition-colors cursor-pointer aria-pressed:ring-2 aria-pressed:ring-brand disabled:opacity-60 ${isSelectedDay
+                ? "bg-brand text-white font-medium"
                 : isDayOff
-                  ? "bg-[#FDF7E8] text-[#6B4E16] border border-dashed border-[#EAD39C] font-medium"
+                  ? "bg-warning-soft text-warning border border-dashed border-warning-line font-medium"
                   : entry?.kind === "event"
-                    ? "bg-[#EEF4FF] text-[#1E40AF] border border-[#C7D7FE]"
+                    ? "bg-brand-soft text-brand-strong border border-brand-line"
                     : isSelectedWorkweek
-                    ? "bg-[#EEF4FF] text-[#1E40AF] font-medium border border-[#C7D7FE]"
+                    ? "bg-brand-soft text-brand-strong font-medium border border-brand-line"
                     : isCoveredWorkweek
-                      ? "bg-[#EEF8F2] text-[#14532D] border border-[#BCE3CA] font-medium"
+                      ? "bg-positive-soft text-positive border border-positive-line font-medium"
                       : isWeekend
-                        ? "text-[#7B7266] hover:bg-[#EFE9DF]/60"
+                        ? "text-muted-ink hover:bg-inset/60"
                         : inCurrentMonth
-                          ? "text-[#1F1B16] hover:bg-[#EFE9DF]"
-                          : "text-[#7B7266]/70 hover:bg-[#EFE9DF]/60"
+                          ? "text-foreground hover:bg-inset"
+                          : "text-muted-ink/70 hover:bg-inset/60"
                 }`}
             >
               <span className="tabular-nums">{d.getDate()}</span>
               {entry ? (
                 <span className="text-[9px] leading-tight">{entry.kind === "holiday" ? "Off" : "Event"}</span>
               ) : d.getDay() === 1 && isHolidayWeek ? (
-                <span className="font-mono text-[10px] leading-none font-medium text-[#6B4E16]">Hol</span>
+                <span className="font-mono text-[10px] leading-none font-medium text-warning">Hol</span>
               ) : d.getDay() === 1 && weekMeta ? (
-                <span className="font-mono text-[10px] leading-none font-medium text-[#1E40AF]">W{weekMeta.weekNumber}</span>
+                <span className="font-mono text-[10px] leading-none font-medium text-brand-strong">W{weekMeta.weekNumber}</span>
               ) : null}
               {isToday && !isSelectedDay && (
-                <span className="absolute top-1 right-1 size-1.5 rounded-full bg-[#1D4ED8]" />
+                <span className="absolute top-1 right-1 size-1.5 rounded-full bg-brand" />
               )}
             </button>
           );
@@ -444,7 +447,7 @@ export function InternshipCalendar({
       </div>
 
       {visibleEntries.length > 0 && (
-        <ul className="divide-y divide-[#E6DFD3] border-y border-[#E6DFD3]">
+        <ul className="divide-y divide-line border-y border-line">
           {visibleEntries.map((entry) => (
             <li key={entry.date} className="flex items-center justify-between gap-2 py-2 text-xs">
               <span className="min-w-0 break-words"><strong>{formatShortDate(parseIsoDate(entry.date)!)}</strong> · {entry.label || (entry.kind === "holiday" ? "Holiday" : "Event")}</span>
@@ -457,14 +460,14 @@ export function InternshipCalendar({
       {/* Holiday summary chips */}
       {normalizedHolidays.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-          <span className="text-xs font-medium text-[#6B4E16]">Holiday weeks:</span>
+          <span className="text-xs font-medium text-warning">Holiday weeks:</span>
           {normalizedHolidays.map((monIso) => {
             const monD = parseIsoDate(monIso);
             const label = monD ? `${formatShortDate(monD)}–${formatShortDate(addDays(monD, 4))}` : monIso;
             return (
               <span
                 key={monIso}
-                className="inline-flex items-center gap-1 rounded-md border border-[#EAD39C] bg-[#FDF7E8] px-2 py-0.5 text-xs font-medium text-[#6B4E16]"
+                className="inline-flex items-center gap-1 rounded-md border border-warning-line bg-warning-soft px-2 py-0.5 text-xs font-medium text-warning"
               >
                 <span>{label}</span>
                 {onRemoveHolidayWeek && (
@@ -472,7 +475,7 @@ export function InternshipCalendar({
                     type="button"
                     disabled={saving}
                     onClick={() => onRemoveHolidayWeek(monIso)}
-                    className="ml-0.5 font-medium hover:text-[#DC2626] cursor-pointer"
+                    className="ml-0.5 font-medium hover:text-danger cursor-pointer"
                     aria-label={`Remove holiday week ${label}`}
                   >
                     ×
@@ -486,10 +489,10 @@ export function InternshipCalendar({
 
       {/* Helpful legend + quick week pills */}
       {mode === "anchor" ? (
-        <div className="rounded-xl bg-[#F7F4EE] border border-[#E6DFD3] px-3 py-2 text-xs text-[#5E554A]">
+        <div className="rounded-xl bg-canvas border border-line px-3 py-2 text-xs text-secondary-ink">
           {anchorPreview ? (
             <span>
-              <strong className="font-medium text-[#1F1B16]">Week 1 (Mon–Fri):</strong> {anchorPreview.fromText} – {anchorPreview.toText}
+              <strong className="font-medium text-foreground">Week 1 (Mon–Fri):</strong> {anchorPreview.fromText} – {anchorPreview.toText}
             </span>
           ) : (
             <span>Select the date your internship began</span>
@@ -498,7 +501,7 @@ export function InternshipCalendar({
       ) : (
         internshipWeeks.length > 0 && (
           <div className="space-y-1.5 pt-1">
-            <p className="text-xs font-medium text-[#5E554A]">Active schedule quick pick (holidays skipped)</p>
+            <p className="text-xs font-medium text-secondary-ink">Active schedule quick pick (holidays skipped)</p>
             <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
               {internshipWeeks.slice(0, 10).map((wk) => {
                 const active = selectedMondayIso === wk.mondayIso;
@@ -522,10 +525,10 @@ export function InternshipCalendar({
                       });
                     }}
                     className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer tabular-nums ${active
-                      ? "bg-[#1D4ED8] text-white border-[#1D4ED8]"
+                      ? "bg-brand text-white border-brand"
                       : covered
                         ? "bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100/70"
-                        : "bg-white text-[#5E554A] border-[#D9D2C5] hover:bg-[#EFE9DF]"
+                        : "bg-white text-secondary-ink border-control hover:bg-inset"
                       }`}
                   >
                     <span>W{wk.weekNumber}:</span>

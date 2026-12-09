@@ -1,5 +1,5 @@
 // Accomplish AI Service Worker — enables real PWA installation & offline shell resilience
-const CACHE_NAME = "accomplish-ai-static-v2";
+const CACHE_NAME = "accomplish-ai-static-v3";
 const PRECACHE_ASSETS = [
   "/offline.html",
   "/logo.png",

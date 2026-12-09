@@ -58,12 +58,14 @@ async function ProfileContent() {
 
   return (
     <AppShell userEmail={user.email ?? ""} quota={quota}>
-      <ProfileForm initial={initial} />
-      <AccountSecurityPanel
-        connectedGoogle={connectedGoogle}
-        userEmail={user.email ?? ""}
-        isAdmin={quota.isAdmin}
-      />
+      <div className="workspace-page">
+        <ProfileForm initial={initial} />
+        <AccountSecurityPanel
+          connectedGoogle={connectedGoogle}
+          userEmail={user.email ?? ""}
+          isAdmin={quota.isAdmin}
+        />
+      </div>
     </AppShell>
   );
 }

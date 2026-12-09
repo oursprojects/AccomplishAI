@@ -12,11 +12,11 @@ interface PageTransitionLoaderProps {
 export function PageTransitionLoader({ label = "Loading workspace…" }: PageTransitionLoaderProps) {
   return (
     <div
-      className="relative min-h-dvh flex flex-col items-center justify-center bg-[#F7F4EE] px-4 text-[#1F1B16]"
+      className="relative min-h-dvh flex flex-col items-center justify-center bg-canvas px-4 text-foreground"
     >
       {/* Top hairline progress bar */}
-      <div className="fixed inset-x-0 top-0 z-50 h-0.5 overflow-hidden bg-[#E6DFD3]">
-        <div className="archival-progress-bar h-full w-1/3 rounded-full bg-[#1D4ED8]" />
+      <div className="fixed inset-x-0 top-0 z-50 h-0.5 overflow-hidden bg-line">
+        <div className="archival-progress-bar h-full w-1/3 rounded-full bg-brand" />
       </div>
 
       <div className="flex flex-col items-center gap-4 text-center">

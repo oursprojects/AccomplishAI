@@ -14,7 +14,7 @@ import {
 import { useClerk } from "@clerk/nextjs";
 import type { QuotaStatus } from "@/lib/admin";
 import { QuotaGaugeIcon } from "@/components/icons/AccomplishIcons";
-import { Icons8Icon, type Icons8IconName } from "@/components/icons/Icons8Icon";
+import { AppIcon, type AppIconName } from "@/components/icons/AppIcon";
 import { GlobalAssistantDrawer } from "@/components/GlobalAssistantDrawer";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -27,13 +27,12 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Separator } from "@/components/ui/separator";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { toast } from "@/components/ui/toast";
 
 interface NavItem {
   href: string;
   label: string;
-  iconName: Icons8IconName;
+  iconName: AppIconName;
   matchPrefix?: string;
 }
 
@@ -109,10 +108,10 @@ function HeaderClock({ compact = false }: { compact?: boolean }) {
   if (!text) return null;
   return (
     <span
-      className="inline-flex items-center gap-1.5 font-mono text-xs text-[#5E554A] tabular-nums"
+      className="inline-flex items-center gap-1.5 font-mono text-xs text-secondary-ink tabular-nums"
       title="Current local date and time"
     >
-      <Icons8Icon name="clock" className="size-3.5 text-[#7B7266]" />
+      <AppIcon name="clock" className="size-3.5 text-muted-ink" />
       <span>{text}</span>
     </span>
   );
@@ -121,7 +120,7 @@ function HeaderClock({ compact = false }: { compact?: boolean }) {
 function NavPendingSpinner() {
   const { pending } = useLinkStatus();
   if (!pending) return null;
-  return <Loader2 className="ml-auto size-3.5 animate-spin text-[#5E554A] shrink-0" />;
+  return <Loader2 className="ml-auto size-3.5 animate-spin text-secondary-ink shrink-0" />;
 }
 
 function AllowancePill({ quota }: { quota?: QuotaStatus }) {
@@ -141,14 +140,14 @@ function AllowancePill({ quota }: { quota?: QuotaStatus }) {
       title="Remaining AI prompts today (resets 12:00 AM Manila time)"
       className="py-1"
     >
-      <QuotaGaugeIcon className="size-3.5 text-[#5E554A] shrink-0" />
+      <QuotaGaugeIcon className="size-3.5 text-secondary-ink shrink-0" />
       {quota.isAdmin ? (
         <span>Admin · Unlimited</span>
       ) : quota.isBlocked ? (
         <span>AI Paused</span>
       ) : (
         <span>
-          <strong className="font-medium text-[#1F1B16]">{quota.remaining}</strong>/{quota.dailyLimit} left
+          <strong className="font-medium text-foreground">{quota.remaining}</strong>/{quota.dailyLimit} left
         </span>
       )}
     </Badge>
@@ -183,11 +182,12 @@ export function AppShell({
 
   useEffect(() => {
     if (!mobileOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMobileOpen(false);
+    const wideViewport = window.matchMedia("(min-width: 64rem)");
+    const closeAtDesktop = () => {
+      if (wideViewport.matches) setMobileOpen(false);
     };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    wideViewport.addEventListener("change", closeAtDesktop);
+    return () => wideViewport.removeEventListener("change", closeAtDesktop);
   }, [mobileOpen]);
 
   useEffect(() => {
@@ -256,10 +256,10 @@ export function AppShell({
     navItems.find((i) => isNavActive(i))?.label ?? "Accomplish AI";
 
   return (
-    <div className="relative min-h-dvh flex flex-col md:flex-row bg-[#F5F7FB] text-[#1F1B16] overflow-x-clip">
+    <div className="relative min-h-dvh flex flex-col lg:flex-row bg-canvas text-foreground overflow-x-clip">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 rounded-lg bg-[#1F1B16] px-3 py-2 text-xs font-medium text-[#F7F4EE] shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 rounded-lg bg-foreground px-3 py-2 text-xs font-medium text-canvas shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
       >
         Skip to main content
       </a>
@@ -269,33 +269,35 @@ export function AppShell({
         <div
           role="progressbar"
           aria-label="Loading page"
-          className="fixed top-0 left-0 right-0 z-50 h-0.5 bg-[#DCE5F6] overflow-hidden"
+          className="fixed top-0 left-0 right-0 z-50 h-0.5 bg-brand-line overflow-hidden"
         >
-          <div className="archival-progress-bar h-full w-1/3 bg-[#1D4ED8]" />
+          <div className="archival-progress-bar h-full w-1/3 bg-brand" />
         </div>
       )}
 
       {/* Mobile top bar */}
-      <header className="md:hidden sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-[#E6DFD3] bg-[#F7F4EE]/95 px-4 py-2.5">
+      <header className="lg:hidden sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-line bg-surface px-4 h-16">
         <div className="flex items-center gap-2 min-w-0">
           <button
             type="button"
             onClick={() => setMobileOpen(true)}
             aria-label="Open navigation menu"
-            className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-[#D9D2C5] bg-white text-[#1F1B16] hover:bg-[#EFE9DF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 cursor-pointer"
+            aria-haspopup="dialog"
+            aria-expanded={mobileOpen}
+            className="flex size-11 shrink-0 items-center justify-center rounded-lg border border-control bg-white text-foreground hover:bg-inset focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 cursor-pointer"
           >
             <Menu className="size-4" />
           </button>
           <Link
             href="/"
-            className="flex items-center gap-2 min-w-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40"
+            className="flex items-center gap-2 min-w-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
           >
             <Image
               src="/logo.png"
               alt="Accomplish AI"
               width={32}
               height={32}
-              className="size-8 rounded-lg object-contain shrink-0"
+              className="size-8 rounded-ui object-contain shrink-0"
             />
             <span className="text-sm font-medium tracking-tight truncate">{currentLabel}</span>
           </Link>
@@ -310,55 +312,44 @@ export function AppShell({
             type="button"
             variant="outline"
             size="icon"
-            disabled={signingOut}
-            onClick={() => setSignOutModalOpen(true)}
-            title="Sign out"
-            aria-label="Sign out"
-            className="size-10 sm:size-8"
+            onClick={() => setGlobalAiOpen(true)}
+            aria-label="Open AI assistant"
+            aria-haspopup="dialog"
+            aria-keyshortcuts="Control+K Meta+K"
+            title="AI assistant"
+            className="size-11 sm:size-10"
           >
-            <Icons8Icon name="logout" className="size-4" />
+            <AppIcon name="assistant" />
           </Button>
         </div>
       </header>
 
-      {/* Mobile slide-over drawer */}
-      {mobileOpen && (
-        <div className="md:hidden fixed inset-0 z-50 flex">
-          <div
-            aria-hidden="true"
-            className="fixed inset-0 bg-[#1F1B16]/40"
-            onClick={() => setMobileOpen(false)}
-          />
-          <aside
-            role="dialog"
-            aria-modal="true"
-            aria-label="Workspace navigation"
-            className="relative z-10 flex w-72 max-w-[82vw] flex-col justify-between border-r border-[#E6DFD3] bg-[#EFE9DF] p-4 shadow-[0_8px_24px_rgba(31,27,22,0.08)]"
-          >
+      <Dialog open={mobileOpen} onOpenChange={setMobileOpen} placement="start">
+        <DialogContent label="Workspace navigation" className="flex h-dvh max-h-dvh w-[min(21rem,calc(100%-3rem))] flex-col justify-between gap-8 rounded-none border-y-0 border-l-0 bg-surface p-4">
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <Link
                   href="/"
                   onClick={() => setMobileOpen(false)}
-                  className="flex items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40"
+                  className="flex items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
                 >
                   <Image
                     src="/logo.png"
                     alt="Accomplish AI"
                     width={36}
                     height={36}
-                    className="size-9 rounded-lg object-contain shrink-0"
+                    className="size-9 rounded-ui object-contain shrink-0"
                   />
                   <div>
-                    <span className="block text-base font-medium leading-none text-[#1F1B16]">Accomplish AI</span>
-                    <span className="mt-1 block text-xs text-[#7B7266]">Weekly Report Workspace</span>
+                    <span className="block font-heading text-lg font-semibold leading-none text-foreground">Accomplish AI</span>
+                    <span className="mt-1 block text-xs text-muted-ink">Weekly Report Workspace</span>
                   </div>
                 </Link>
                 <button
                   type="button"
                   onClick={() => setMobileOpen(false)}
                   aria-label="Close menu"
-                  className="flex size-10 items-center justify-center rounded-lg text-[#5E554A] hover:bg-[#E5DEC9] hover:text-[#1F1B16] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 cursor-pointer"
+                  className="flex size-10 items-center justify-center rounded-lg text-secondary-ink hover:bg-hover-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 cursor-pointer"
                 >
                   <X className="size-4" />
                 </button>
@@ -374,7 +365,7 @@ export function AppShell({
                 {creatingReport || isNavTransition ? (
                   <Loader2 className="size-4 animate-spin" />
                 ) : (
-                  <Icons8Icon name="add-file" className="size-4" />
+                  <AppIcon name="add-file" className="size-4" />
                 )}
                 <span>{creatingReport || isNavTransition ? "Creating…" : "New Report"}</span>
               </Button>
@@ -388,14 +379,13 @@ export function AppShell({
                       href={item.href}
                       aria-current={active ? "page" : undefined}
                       onClick={() => setMobileOpen(false)}
-                      className={`flex min-h-[44px] items-center gap-2.5 rounded-lg px-3 text-sm font-medium transition-[color,background-color,border-color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 ${active
-                        ? "bg-white text-[#1F1B16] border border-[#E6DFD3]"
-                        : "text-[#5E554A] hover:bg-[#E5DEC9]/70 hover:text-[#1F1B16]"
+                      className={`flex min-h-[44px] items-center gap-2.5 rounded-lg px-3 text-sm font-medium transition-[color,background-color,border-color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 ${active
+                        ? "bg-brand-soft text-brand-strong border border-brand-line"
+                        : "text-secondary-ink hover:bg-hover-surface/70 hover:text-foreground"
                         }`}
                     >
-                      <Icons8Icon name={item.iconName} className="size-4.5" />
+                      <AppIcon name={item.iconName} className="size-4.5" />
                       <span className="flex-1">{item.label}</span>
-                      {active && <span className="size-1.5 rounded-full bg-[#1D4ED8] shrink-0" />}
                       <NavPendingSpinner />
                     </Link>
                   );
@@ -403,12 +393,12 @@ export function AppShell({
               </nav>
             </div>
 
-            <div className="border-t border-[#E6DFD3] pt-3 space-y-2.5">
-              <div className="rounded-lg bg-white border border-[#E6DFD3] px-3 py-2">
+            <div className="border-t border-line pt-3 space-y-2.5">
+              <div className="rounded-lg bg-white border border-line px-3 py-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-medium text-[#1F1B16] truncate">{userEmail}</span>
+                  <span className="text-xs font-medium text-foreground truncate">{userEmail}</span>
                   {isAdmin && (
-                    <span className="font-mono text-xs text-[#1E40AF] shrink-0">Admin</span>
+                    <span className="font-mono text-xs text-brand-strong shrink-0">Admin</span>
                   )}
                 </div>
               </div>
@@ -422,30 +412,29 @@ export function AppShell({
                 }}
                 className="w-full min-h-[44px]"
               >
-                <Icons8Icon name="logout" className="size-4" />
+                <AppIcon name="logout" className="size-4" />
                 <span>{signingOut ? "Signing out…" : "Sign out"}</span>
               </Button>
-              <div className="flex flex-col items-center gap-1 pt-0.5 text-center text-xs text-[#7B7266]">
+              <div className="flex flex-col items-center gap-1 pt-0.5 text-center text-xs text-muted-ink">
                 <span>Created by Mike Ryno Santiago — DNX Intern</span>
                 <a
                   href="https://www.facebook.com/Itsmike.santiago/"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 rounded-full border border-[#D9D2C5] bg-white px-2.5 py-0.5 text-[11px] font-medium text-[#1F1B16] hover:bg-[#F7F4EE] transition-colors"
+                  className="inline-flex items-center gap-1 rounded-full border border-control bg-white px-2.5 py-0.5 text-[11px] font-medium text-foreground hover:bg-canvas transition-colors"
                 >
-                  <Icons8Icon name="facebook" className="size-3.5" />
+                  <AppIcon name="facebook" className="size-3.5" />
                   <span>Facebook</span>
                 </a>
               </div>
             </div>
-          </aside>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
 
       {/* Desktop sticky sidebar */}
       <aside
         aria-label="Sidebar navigation"
-        className={`relative z-20 hidden md:flex sticky top-0 h-dvh shrink-0 flex-col justify-between border-r border-[#E6DFD3] bg-[#EFE9DF] transition-[width,padding] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] ${collapsed ? "w-[72px] p-3" : "w-64 p-4"
+        className={`relative z-20 hidden lg:flex sticky top-0 h-dvh shrink-0 flex-col justify-between border-r border-line bg-surface ${collapsed ? "w-[72px] p-3" : "w-60 p-4"
           }`}
       >
         <div className="space-y-4">
@@ -453,20 +442,20 @@ export function AppShell({
             {!collapsed && (
               <Link
                 href="/"
-                className="flex items-center gap-2.5 min-w-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40"
+                className="flex items-center gap-2.5 min-w-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
               >
                 <Image
                   src="/logo.png"
                   alt="Accomplish AI"
                   width={36}
                   height={36}
-                  className="size-9 shrink-0 rounded-lg object-contain"
+                  className="size-9 shrink-0 rounded-ui object-contain"
                 />
                 <div className="min-w-0">
-                  <span className="block text-base font-medium leading-none tracking-tight text-[#1F1B16] truncate">
+                  <span className="block font-heading text-lg font-semibold leading-none tracking-tight text-foreground truncate">
                     Accomplish AI
                   </span>
-                  <span className="mt-1 block text-xs text-[#7B7266] truncate">Weekly Report</span>
+                  <span className="mt-1 block text-xs text-muted-ink truncate">Weekly Report</span>
                 </div>
               </Link>
             )}
@@ -475,7 +464,7 @@ export function AppShell({
               onClick={() => setCollapsed((c) => !c)}
               title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
               aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-              className="flex size-8 items-center justify-center rounded-lg text-[#5E554A] hover:bg-[#E5DEC9] hover:text-[#1F1B16] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 transition-colors cursor-pointer"
+              className="flex size-8 items-center justify-center rounded-lg text-secondary-ink hover:bg-hover-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 transition-colors cursor-pointer"
             >
               {collapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
             </button>
@@ -487,12 +476,13 @@ export function AppShell({
             disabled={isShellBusy || (quota ? !quota.canCreateReport : false)}
             onClick={() => void handleCreateReport()}
             title="Create a new Weekly Accomplishment Report"
+            aria-label={collapsed ? "New report" : undefined}
             className={`w-full ${collapsed ? "px-0" : ""}`}
           >
             {creatingReport || isNavTransition ? (
               <Loader2 className="size-4 animate-spin shrink-0" />
             ) : (
-              <Icons8Icon name="add-file" className="size-4" />
+              <AppIcon name="add-file" className="size-4" />
             )}
             {!collapsed && <span>{creatingReport || isNavTransition ? "Creating…" : "New Report"}</span>}
           </Button>
@@ -505,16 +495,16 @@ export function AppShell({
                   key={item.href}
                   href={item.href}
                   aria-current={active ? "page" : undefined}
+                  aria-label={collapsed ? item.label : undefined}
                   title={collapsed ? item.label : undefined}
                   className={`flex h-9 items-center ${collapsed ? "justify-center px-2" : "gap-2.5 px-3"
-                    } rounded-lg text-sm font-medium transition-[color,background-color,border-color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 ${active
-                      ? "bg-white text-[#1F1B16] border border-[#E6DFD3]"
-                      : "text-[#5E554A] hover:bg-[#E5DEC9]/70 hover:text-[#1F1B16]"
+                    } rounded-lg text-sm font-medium transition-[color,background-color,border-color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 ${active
+                      ? "bg-brand-soft text-brand-strong border border-brand-line"
+                      : "text-secondary-ink hover:bg-hover-surface/70 hover:text-foreground"
                     }`}
                 >
-                  <Icons8Icon name={item.iconName} className="size-4.5" />
+                  <AppIcon name={item.iconName} className="size-4.5" />
                   {!collapsed && <span className="flex-1 truncate">{item.label}</span>}
-                  {!collapsed && active && <span className="size-1.5 rounded-full bg-[#1D4ED8] shrink-0" />}
                   {!collapsed && <NavPendingSpinner />}
                 </Link>
               );
@@ -525,11 +515,11 @@ export function AppShell({
         <div className="pt-3 space-y-2">
           <Separator />
           {!collapsed && (
-            <div className="rounded-lg bg-white border border-[#E6DFD3] px-3 py-2">
+            <div className="rounded-lg bg-white border border-line px-3 py-2">
               <div className="flex items-center justify-between gap-1.5">
-                <span className="text-xs font-medium text-[#1F1B16] truncate">{userEmail}</span>
+                <span className="text-xs font-medium text-foreground truncate">{userEmail}</span>
                 {isAdmin && (
-                  <span className="font-mono text-xs text-[#1E40AF] shrink-0">Admin</span>
+                  <span className="font-mono text-xs text-brand-strong shrink-0">Admin</span>
                 )}
               </div>
             </div>
@@ -543,20 +533,20 @@ export function AppShell({
             title="Sign out"
             className="w-full"
           >
-            <Icons8Icon name="logout" className="size-4" />
+            <AppIcon name="logout" className="size-4" />
             {!collapsed && <span>{signingOut ? "Signing out…" : "Sign out"}</span>}
           </Button>
 
           {!collapsed && (
-            <div className="flex flex-col items-center gap-1 pt-1 text-center text-xs leading-snug text-[#7B7266]">
+            <div className="flex flex-col items-center gap-1 pt-1 text-center text-xs leading-snug text-muted-ink">
               <span>Mike Ryno Santiago · DNX Intern</span>
               <a
                 href="https://www.facebook.com/Itsmike.santiago/"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 rounded-full border border-[#D9D2C5] bg-white px-2.5 py-0.5 text-[11px] font-medium text-[#1F1B16] hover:bg-[#F7F4EE] transition-colors"
+                className="inline-flex items-center gap-1 rounded-full border border-control bg-white px-2.5 py-0.5 text-[11px] font-medium text-foreground hover:bg-canvas transition-colors"
               >
-                <Icons8Icon name="facebook" className="size-3.5" />
+                <AppIcon name="facebook" className="size-3.5" />
                 <span>Facebook</span>
               </a>
             </div>
@@ -566,11 +556,11 @@ export function AppShell({
 
       {/* Main workspace canvas */}
       <div className="relative z-10 flex-1 min-w-0 flex flex-col">
-        <header className="hidden md:flex sticky top-0 z-20 h-14 items-center justify-between border-b border-[#E6DFD3] bg-[#F7F4EE]/95 px-6">
+        <header className="hidden lg:flex sticky top-0 z-20 h-14 items-center justify-between border-b border-line bg-surface px-[var(--page-inline)]">
           <div className="flex items-center gap-3">
-            <span className="text-sm font-medium text-[#1F1B16]">{currentLabel}</span>
+            <span className="text-sm font-medium text-foreground">{currentLabel}</span>
             {quota && !quota.isAdmin && (
-              <span className="font-mono text-xs text-[#7B7266] tabular-nums">
+              <span className="font-mono text-xs text-muted-ink tabular-nums">
                 {quota.reportsCount}
                 {quota.maxReports === null ? " reports" : `/${quota.maxReports} reports`}
               </span>
@@ -579,42 +569,30 @@ export function AppShell({
           <div className="flex items-center gap-3">
             <HeaderClock />
             <AllowancePill quota={quota} />
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setGlobalAiOpen(true)}
+              aria-haspopup="dialog"
+              aria-keyshortcuts="Control+K Meta+K"
+            >
+              <AppIcon name="assistant" />
+              AI assistant
+            </Button>
           </div>
         </header>
 
         <main
           id="main-content"
           tabIndex={-1}
-          className="flex-1 min-w-0 px-4 sm:px-6 lg:px-8 py-5 sm:py-7 pb-[max(5rem,env(safe-area-inset-bottom))] focus:outline-none"
+          className="flex-1 min-w-0 px-[var(--page-inline)] py-6 sm:py-8 pb-[max(2rem,env(safe-area-inset-bottom))] focus:outline-none"
         >
           <div className="mx-auto w-full max-w-[1360px]">
             {children}
           </div>
         </main>
       </div>
-
-      {/* Persistent Floating AI Chat Launcher */}
-      {!globalAiOpen && (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <button
-              type="button"
-              onClick={() => setGlobalAiOpen(true)}
-              aria-label="Open Overall Accomplish AI"
-              className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-4 sm:right-6 z-40 inline-flex items-center justify-center gap-2 rounded-2xl bg-[#1F1B16] text-[#F7F4EE] h-12 px-3.5 sm:h-11 sm:px-4 shadow-[0_8px_24px_rgba(31,27,22,0.16)] border border-[#352F27] hover:bg-[#352F27] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2 transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer"
-            >
-              <span className="flex size-6 items-center justify-center rounded-lg bg-white/95 shrink-0">
-                <Icons8Icon name="clawd" className="size-4.5" />
-              </span>
-              <span className="text-xs font-medium">Overall AI</span>
-              <kbd className="hidden lg:inline-flex items-center rounded border border-white/15 bg-white/10 px-1.5 py-0.5 font-mono text-[11px] text-[#F7F4EE]/90">
-                Ctrl K
-              </kbd>
-            </button>
-          </TooltipTrigger>
-          <TooltipContent side="left">Open Overall AI (Ctrl+K)</TooltipContent>
-        </Tooltip>
-      )}
 
       <GlobalAssistantDrawer
         open={globalAiOpen}
@@ -634,13 +612,13 @@ export function AppShell({
           <DialogHeader>
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-2.5">
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[#EFE9DF] text-[#5E554A] border border-[#E6DFD3]">
-                  <Icons8Icon name="logout" className="size-4" />
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-inset text-secondary-ink border border-line">
+                  <AppIcon name="logout" className="size-4" />
                 </span>
                 <div>
                   <DialogTitle>Sign out</DialogTitle>
                   <DialogDescription>
-                    Signed in as <strong className="font-medium text-[#1F1B16]">{userEmail}</strong>
+                    Signed in as <strong className="font-medium text-foreground">{userEmail}</strong>
                   </DialogDescription>
                 </div>
               </div>
@@ -672,7 +650,7 @@ export function AppShell({
               disabled={signingOut}
               onClick={() => void handleSignOut()}
             >
-              {signingOut ? <Loader2 className="size-4 animate-spin" /> : <Icons8Icon name="logout" className="size-4" />}
+              {signingOut ? <Loader2 className="size-4 animate-spin" /> : <AppIcon name="logout" className="size-4" />}
               <span>{signingOut ? "Signing out…" : "Confirm sign out"}</span>
             </Button>
           </DialogFooter>

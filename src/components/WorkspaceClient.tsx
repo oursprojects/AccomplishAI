@@ -16,8 +16,7 @@ import { parseHoursNumber, type CalendarDay } from "@/lib/internship-calendar";
 import type { Profile } from "@/lib/supabase/database.types";
 import type { TemplateReview } from "@/lib/templates/pipeline";
 import type { QuotaStatus } from "@/lib/admin";
-import { AnimatedCheckIcon } from "@/components/icons/AnimatedIcons";
-import { Icons8Icon } from "@/components/icons/Icons8Icon";
+import { AppIcon } from "@/components/icons/AppIcon";
 import { RequestProgress, useOnline } from "@/components/ConnectionStatus";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -449,10 +448,10 @@ export function WorkspaceClient({
   if (!review) {
     return (
       <div className="mx-auto max-w-3xl space-y-4">
-        <div className="rounded-2xl border border-[#1D4ED8]/25 bg-[#EFF4FF] p-4 text-sm text-[#1F1B16]">
+        <div className="rounded-2xl border border-brand/25 bg-brand-soft p-4 text-sm text-foreground">
           <p className="font-medium">Template Setup</p>
-          <p className="mt-1 text-xs sm:text-sm text-[#5E554A]">
-            Click <strong className="font-medium text-[#1F1B16]">Auto-Scan 2026 Template</strong> to initialize your personal{" "}
+          <p className="mt-1 text-xs sm:text-sm text-secondary-ink">
+            Click <strong className="font-medium text-foreground">Auto-Scan 2026 Template</strong> to initialize your personal{" "}
             <code className="font-mono text-xs">2026-Weekly-Accomplishment-Report.docx</code>
           </p>
         </div>
@@ -473,13 +472,13 @@ export function WorkspaceClient({
         <div className="flex items-center gap-2 min-w-0 flex-1">
           <Link
             href="/"
-            className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#D9D2C5] bg-[#F7F4EE] px-2.5 text-xs font-medium text-[#5E554A] hover:bg-[#EFE9DF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/45 active:scale-[0.98] transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] shrink-0"
+            className="inline-flex h-8 items-center gap-1 rounded-lg border border-control bg-canvas px-2.5 text-xs font-medium text-secondary-ink hover:bg-inset focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/45 transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] shrink-0"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">Reports</span>
           </Link>
 
-          <Icons8Icon name="document" className="size-4 text-[#1D4ED8]" />
+          <AppIcon name="document" className="size-4 text-brand" />
           <div className="min-w-0 flex-1">
             <input
               type="text"
@@ -488,11 +487,11 @@ export function WorkspaceClient({
               onChange={(e) => handleTitleChange(e.target.value)}
               placeholder={fallbackTitle}
               aria-label="Report title"
-              className="w-full max-w-md bg-transparent text-base sm:text-sm font-medium text-[#1F1B16] placeholder:text-[#7B7266] border-b border-transparent focus:border-[#1D4ED8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/25 rounded-xs py-0.5 transition-colors duration-150"
+              className="w-full max-w-md bg-transparent text-base sm:text-sm font-medium text-foreground placeholder:text-muted-ink border-b border-transparent focus:border-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/25 rounded-xs py-0.5 transition-colors duration-150"
             />
           </div>
 
-          <span className="inline-flex items-center gap-1.5 text-xs text-[#5E554A] shrink-0 whitespace-nowrap">
+          <span className="inline-flex items-center gap-1.5 text-xs text-secondary-ink shrink-0 whitespace-nowrap">
             <span
               className={`size-1.5 rounded-full ${hasChanges ? "bg-amber-600" : "bg-emerald-600"}`}
               aria-hidden="true"
@@ -510,12 +509,12 @@ export function WorkspaceClient({
             onClick={() => setQuickNotesOpen(true)}
             title="Paste a whole week of raw notes and fill the report in 1 prompt"
           >
-            <Icons8Icon name="paste" className="size-4" />
+            <AppIcon name="paste" className="size-4" />
             <span>Paste Notes</span>
           </Button>
           {undoStack.length > 0 && (
             <Button type="button" size="sm" variant="outline" onClick={handleUndo} disabled={workspaceBusy}>
-              <Icons8Icon name="undo" className="size-4" />
+              <AppIcon name="undo" className="size-4" />
               <span>Undo</span>
             </Button>
           )}
@@ -526,7 +525,7 @@ export function WorkspaceClient({
             </Button>
           )}
           <Button type="button" size="sm" onClick={handleSave} disabled={workspaceBusy || !hasChanges || !online || sessionExpired}>
-            {hasChanges ? <Save className="size-3.5" /> : <AnimatedCheckIcon className="h-3.5 w-3.5" />}
+            {hasChanges ? <Save className="size-3.5" /> : <AppIcon name="check" />}
             <span>{saving ? "Saving..." : !hasChanges ? "Saved" : "Save"}</span>
           </Button>
         </div>
@@ -553,20 +552,20 @@ export function WorkspaceClient({
           <Button type="button" variant="outline" onClick={handleSave} disabled={saving || !online || !hasChanges}>Save report</Button>
         </Alert>
       )}
-      {!online && hasChanges && !sessionExpired && <p role="status" className="text-sm text-[#5E554A]">{draftStored ? "Your edits are saved on this device. We’ll try to sync when you reconnect." : "Keep this tab open to protect your edits until you reconnect."}</p>}
+      {!online && hasChanges && !sessionExpired && <p role="status" className="text-sm text-secondary-ink">{draftStored ? "Your edits are saved on this device. We’ll try to sync when you reconnect." : "Keep this tab open to protect your edits until you reconnect."}</p>}
       {saving && <RequestProgress label="Syncing report changes…" slowLabel="Sync is taking longer than usual. You can keep editing." />}
 
       {review.template.status === "pending_review" && (
         <Alert variant="accent" className="flex-wrap items-center justify-between gap-2 rounded-2xl px-4 py-2.5">
           <span className="inline-flex items-center gap-2 text-xs sm:text-sm">
-            <Icons8Icon name="approval" className="size-4.5 shrink-0" />
+            <AppIcon name="approval" className="size-4.5 shrink-0" />
             <span>
               Auto-detected <strong className="font-medium">{review.fields.length} fields</strong> from{" "}
               <code className="font-mono text-xs">{review.template.name}</code> — original design preserved
             </span>
           </span>
           <div className="flex items-center gap-3 shrink-0">
-            <Link href="/template" className="text-xs sm:text-sm font-medium underline underline-offset-4 text-[#1E40AF]">
+            <Link href="/template" className="text-xs sm:text-sm font-medium underline underline-offset-4 text-brand-strong">
               Review Fields
             </Link>
             <Button type="button" size="sm" variant="accent" disabled={confirming} onClick={handleQuickConfirm}>
@@ -591,19 +590,19 @@ export function WorkspaceClient({
       <Tabs
         value={tab}
         onValueChange={(value) => setTab(value as WorkspaceTab)}
-        className="xl:hidden sticky top-[61px] md:top-[56px] z-20"
+        className="xl:hidden sticky top-16 lg:top-14 z-20"
       >
-        <TabsList className="grid w-full grid-cols-3 gap-1 rounded-xl bg-white/95 backdrop-blur p-1 h-auto">
+        <TabsList className="grid w-full grid-cols-3 gap-1 rounded-panel bg-surface p-1 h-auto">
           <TabsTrigger value="preview" className="min-h-[40px] rounded-lg py-2 font-medium">
-            <Icons8Icon name="eye" className="size-3.5" />
+            <AppIcon name="eye" className="size-3.5" />
             <span>Document</span>
           </TabsTrigger>
           <TabsTrigger value="chat" className="min-h-[40px] rounded-lg py-2 font-medium">
-            <Icons8Icon name="chat" className="size-3.5" />
+            <AppIcon name="chat" className="size-3.5" />
             <span>AI Chat</span>
           </TabsTrigger>
           <TabsTrigger value="edit" className="min-h-[40px] rounded-lg py-2 font-medium">
-            <Icons8Icon name="edit" className="size-3.5" />
+            <AppIcon name="edit" className="size-3.5" />
             <span>Edit Fields</span>
           </TabsTrigger>
         </TabsList>
@@ -633,11 +632,11 @@ export function WorkspaceClient({
           >
             <TabsList className="grid w-full grid-cols-2 rounded-xl bg-white p-1 h-auto">
               <TabsTrigger value="chat" className="gap-2 rounded-lg py-2 font-medium">
-                <Icons8Icon name="chat" className="size-3.5" />
+                <AppIcon name="chat" className="size-3.5" />
                 <span>AI Assistant</span>
               </TabsTrigger>
               <TabsTrigger value="edit" className="gap-2 rounded-lg py-2 font-medium">
-                <Icons8Icon name="edit" className="size-3.5" />
+                <AppIcon name="edit" className="size-3.5" />
                 <span>Manual Edit</span>
               </TabsTrigger>
             </TabsList>

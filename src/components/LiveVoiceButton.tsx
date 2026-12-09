@@ -516,7 +516,7 @@ export function LiveVoiceButton({ disabled, onAppendText, onSendLiveNotes }: Liv
         className={`inline-flex size-9 sm:size-8 items-center justify-center rounded-md border transition-colors cursor-pointer disabled:opacity-50 ${
           dictating || dictatingFallback
             ? "border-red-300 bg-red-50 text-red-700 animate-pulse"
-            : "border-[#D9D2C5] bg-white text-[#5E554A] hover:bg-[#EFE9DF] hover:text-[#1F1B16]"
+            : "border-control bg-white text-secondary-ink hover:bg-inset hover:text-foreground"
         }`}
       >
         {connecting ? (
@@ -536,22 +536,22 @@ export function LiveVoiceButton({ disabled, onAppendText, onSendLiveNotes }: Liv
         aria-label="Live Voice Chat"
         className={`inline-flex size-9 sm:size-8 items-center justify-center rounded-md border transition-colors cursor-pointer disabled:opacity-50 ${
           liveActive
-            ? "border-[#1D4ED8] bg-[#EEF4FF] text-[#1D4ED8] animate-pulse"
-            : "border-[#D9D2C5] bg-white text-[#5E554A] hover:bg-[#EFE9DF] hover:text-[#1F1B16]"
+            ? "border-brand bg-brand-soft text-brand animate-pulse"
+            : "border-control bg-white text-secondary-ink hover:bg-inset hover:text-foreground"
         }`}
       >
         <AudioLines className="size-3.5" />
       </button>
 
       {liveModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-2xl border border-[#E6DFD3] bg-white p-5 shadow-xl space-y-4">
-            <div className="flex items-center justify-between gap-2 border-b border-[#E6DFD3] pb-3">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-md rounded-2xl border border-line bg-white p-5 shadow-xl space-y-4">
+            <div className="flex items-center justify-between gap-2 border-b border-line pb-3">
               <div className="flex items-center gap-2 min-w-0">
-                <AudioLines className={`size-5 shrink-0 text-[#1D4ED8] ${liveActive ? "animate-pulse" : ""}`} />
+                <AudioLines className={`size-5 shrink-0 text-brand ${liveActive ? "animate-pulse" : ""}`} />
                 <div className="min-w-0">
-                  <h3 className="text-sm font-medium text-[#1F1B16]">Gemini Live Voice (Unlimited)</h3>
-                  <p className="text-xs text-[#5E554A] truncate">{liveStatus}</p>
+                  <h3 className="text-sm font-medium text-foreground">Gemini Live Voice (Unlimited)</h3>
+                  <p className="text-xs text-secondary-ink truncate">{liveStatus}</p>
                 </div>
               </div>
               <Button
@@ -582,23 +582,23 @@ export function LiveVoiceButton({ disabled, onAppendText, onSendLiveNotes }: Liv
               </div>
             )}
 
-            <div className="max-h-56 overflow-y-auto rounded-xl border border-[#E6DFD3] bg-[#F7F4EE] p-3 space-y-2 text-xs">
+            <div className="max-h-56 overflow-y-auto rounded-xl border border-line bg-canvas p-3 space-y-2 text-xs">
               {liveUserNotes.length === 0 && liveAiReplies.length === 0 ? (
-                <p className="text-[#7B7266]">
+                <p className="text-muted-ink">
                   Speak what you did this week — your spoken notes appear here and can be sent directly into your report chat.
                 </p>
               ) : (
                 <>
                   {liveUserNotes.length > 0 && (
                     <div>
-                      <span className="font-medium text-[#1F1B16]">You said:</span>
-                      <p className="text-[#5E554A] mt-0.5">{liveUserNotes.join(" ")}</p>
+                      <span className="font-medium text-foreground">You said:</span>
+                      <p className="text-secondary-ink mt-0.5">{liveUserNotes.join(" ")}</p>
                     </div>
                   )}
                   {liveAiReplies.length > 0 && (
-                    <div className="pt-2 border-t border-[#E6DFD3]">
-                      <span className="font-medium text-[#1D4ED8]">Live AI:</span>
-                      <p className="text-[#5E554A] mt-0.5">{liveAiReplies.join(" ")}</p>
+                    <div className="pt-2 border-t border-line">
+                      <span className="font-medium text-brand">Live AI:</span>
+                      <p className="text-secondary-ink mt-0.5">{liveAiReplies.join(" ")}</p>
                     </div>
                   )}
                 </>

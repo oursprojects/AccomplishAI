@@ -9,7 +9,7 @@ import {
   X,
 } from "lucide-react";
 import { useOnline } from "@/components/ConnectionStatus";
-import { Icons8Icon } from "@/components/icons/Icons8Icon";
+import { AppIcon } from "@/components/icons/AppIcon";
 import type { QuotaStatus } from "@/lib/admin";
 import { consumeChatSseStream } from "@/lib/ai/chat-stream";
 import {
@@ -19,7 +19,6 @@ import {
 } from "@/lib/chat-file-reader";
 import { parseJsonResponse } from "@/lib/client-json";
 import { DAYS, type ReportData, type ReportKey } from "@/lib/report-schema";
-import { AnimatedCheckIcon } from "@/components/icons/AnimatedIcons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -479,14 +478,14 @@ export function ReportChat({
   return (
     <Card className="overflow-hidden flex flex-col">
       {/* Header */}
-      <div className="border-b border-[#E6DFD3] px-3.5 sm:px-4 py-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-2 bg-[#EFE9DF]">
+      <div className="border-b border-line px-3.5 sm:px-4 py-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-2 bg-inset">
         <div className="flex items-center gap-2.5 min-w-0">
-          <span className="flex size-7 items-center justify-center rounded-lg border border-[#D9D2C5] bg-white shrink-0">
-            <Icons8Icon name="bot" className="size-5" />
+          <span className="flex size-7 items-center justify-center rounded-lg border border-control bg-white shrink-0">
+            <AppIcon name="bot" className="size-5" />
           </span>
           <div className="min-w-0">
-            <h2 className="text-sm font-medium text-[#1F1B16] leading-tight">Report Assistant</h2>
-            <p className="text-xs text-[#5E554A] truncate">
+            <h2 className="text-sm font-medium text-foreground leading-tight">Report Assistant</h2>
+            <p className="text-xs text-secondary-ink truncate">
               {missing.length === 0
                 ? "Main sections complete — ask anytime for refinements"
                 : "Share notes in English or Tagalog to build your weekly preview"}
@@ -497,7 +496,7 @@ export function ReportChat({
         <div className="flex items-center gap-1.5 shrink-0">
           <span
             title="Full conversation history with automatic sliding context window"
-            className="hidden sm:inline font-mono text-xs text-[#7B7266] tabular-nums pr-0.5"
+            className="hidden sm:inline font-mono text-xs text-muted-ink tabular-nums pr-0.5"
           >
             {contextCount} msg{contextCount === 1 ? "" : "s"}
           </span>
@@ -511,7 +510,7 @@ export function ReportChat({
               disabled={sending}
               title="Undo last change made to the report"
             >
-              <Icons8Icon name="undo" className="size-4" />
+              <AppIcon name="undo" className="size-4" />
               <span>Undo</span>
             </Button>
           )}
@@ -525,7 +524,7 @@ export function ReportChat({
               disabled={sending}
               title="Clear chat messages only — keeps your filled .docx document intact"
             >
-              <Eraser className="size-3.5 text-[#5E554A]" />
+              <Eraser className="size-3.5 text-secondary-ink" />
               <span className="hidden xs:inline">Clear</span>
             </Button>
           )}
@@ -538,15 +537,15 @@ export function ReportChat({
         role="log"
         aria-live="polite"
         aria-label="Accomplish AI conversation"
-        className="flex-1 h-[calc(100dvh-17rem)] min-h-[320px] sm:h-[calc(100dvh-16rem)] xl:h-[calc(100dvh-13.5rem)] xl:max-h-[740px] overflow-y-auto px-3 sm:px-4 py-3.5 space-y-4 bg-[#F7F4EE]"
+        className="flex-1 h-[calc(100dvh-17rem)] min-h-[320px] sm:h-[calc(100dvh-16rem)] xl:h-[calc(100dvh-13.5rem)] xl:max-h-[740px] overflow-y-auto px-3 sm:px-4 py-3.5 space-y-4 bg-canvas"
       >
         {messages.map((m, mIdx) => (
           <div key={m.id} className={`flex flex-col ${m.role === "user" ? "items-end" : "items-start"}`}>
             <div
               className={`rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
                 m.role === "user"
-                  ? "max-w-[88%] bg-[#1F1B16] text-[#F7F4EE] rounded-br-sm whitespace-pre-wrap shadow-xs"
-                  : "w-full max-w-[96%] bg-white border border-[#E6DFD3] text-[#1F1B16] rounded-bl-sm shadow-[0_1px_3px_rgba(31,27,22,0.04)]"
+                  ? "max-w-[88%] bg-foreground text-canvas rounded-br-sm whitespace-pre-wrap shadow-xs"
+                  : "w-full max-w-[96%] bg-white border border-line text-foreground rounded-bl-sm shadow-[0_1px_3px_rgba(31,27,22,0.04)]"
               }`}
             >
               {m.role === "assistant" ? (
@@ -580,7 +579,7 @@ export function ReportChat({
               <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                 {Array.from(new Set(m.toolActions ?? [])).map((act, idx) => (
                   <Badge key={idx} variant="success" className="font-medium">
-                    <AnimatedCheckIcon className="size-3" />
+                    <AppIcon name="check" className="size-3.5" />
                     {act}
                   </Badge>
                 ))}
@@ -590,10 +589,10 @@ export function ReportChat({
                     <button
                       type="button"
                       onClick={() => void handleCopyReply(m.id, m.content)}
-                      className="inline-flex items-center gap-1 rounded-md border border-[#D9D2C5] bg-white px-2 py-0.5 text-xs font-medium text-[#5E554A] hover:bg-[#EFE9DF] hover:text-[#1F1B16] transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-md border border-control bg-white px-2 py-0.5 text-xs font-medium text-secondary-ink hover:bg-inset hover:text-foreground transition-colors cursor-pointer"
                       title="Copy reply"
                     >
-                      {copiedId === m.id ? <Icons8Icon name="check" className="size-3.5" /> : <Icons8Icon name="copy" className="size-3.5" />}
+                      {copiedId === m.id ? <AppIcon name="check" className="size-3.5" /> : <AppIcon name="copy" className="size-3.5" />}
                       <span>{copiedId === m.id ? "Copied" : "Copy"}</span>
                     </button>
                   </>
@@ -603,9 +602,9 @@ export function ReportChat({
                     type="button"
                     disabled={quotaBlocked}
                     onClick={() => void handleRegenerate()}
-                    className="inline-flex items-center gap-1 rounded-md border border-[#D9D2C5] bg-white px-2 py-0.5 text-xs font-medium text-[#5E554A] hover:bg-[#EFE9DF] hover:text-[#1F1B16] transition-colors cursor-pointer disabled:opacity-50"
+                    className="inline-flex items-center gap-1 rounded-md border border-control bg-white px-2 py-0.5 text-xs font-medium text-secondary-ink hover:bg-inset hover:text-foreground transition-colors cursor-pointer disabled:opacity-50"
                   >
-                    <Icons8Icon name="refresh" className="size-3.5" />
+                    <AppIcon name="refresh" className="size-3.5" />
                     <span>Regenerate</span>
                   </button>
                 )}
@@ -613,9 +612,9 @@ export function ReportChat({
                   <button
                     type="button"
                     onClick={onOpenPreview}
-                    className="xl:hidden inline-flex items-center gap-1 rounded-md bg-[#1F1B16] px-2.5 py-0.5 text-xs font-medium text-[#F7F4EE] cursor-pointer"
+                    className="xl:hidden inline-flex items-center gap-1 rounded-md bg-foreground px-2.5 py-0.5 text-xs font-medium text-canvas cursor-pointer"
                   >
-                    <Icons8Icon name="eye" className="size-3.5" />
+                    <AppIcon name="eye" className="size-3.5" />
                     <span>View Preview</span>
                   </button>
                 )}
@@ -637,7 +636,7 @@ export function ReportChat({
       </div>
 
       {error && (
-        <div className="mx-3.5 mb-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-[#991B1B] flex items-center justify-between gap-2">
+        <div className="mx-3.5 mb-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-danger flex items-center justify-between gap-2">
           <span>{error}</span>
           {failedRetryPayload && (
             <Button type="button" size="sm" variant="destructive" onClick={() => void retryLastFailed()}>
@@ -653,7 +652,7 @@ export function ReportChat({
           e.preventDefault();
           void sendMessage();
         }}
-        className="border-t border-[#E6DFD3] bg-white px-3 py-2.5 space-y-2"
+        className="border-t border-line bg-white px-3 py-2.5 space-y-2"
       >
         {quickPrompts.length > 0 && (
           <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
@@ -663,7 +662,7 @@ export function ReportChat({
                 type="button"
                 disabled={composerDisabled}
                 onClick={() => void sendMessage(item.prompt)}
-                className="shrink-0 rounded-lg border border-[#D9D2C5] bg-[#F7F4EE] px-2.5 py-1 text-xs font-medium text-[#1F1B16] hover:border-[#C7D7FE] hover:bg-[#EEF4FF] hover:text-[#1E40AF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 transition-colors cursor-pointer disabled:opacity-50"
+                className="shrink-0 rounded-lg border border-control bg-canvas px-2.5 py-1 text-xs font-medium text-foreground hover:border-brand-line hover:bg-brand-soft hover:text-brand-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 transition-colors cursor-pointer disabled:opacity-50"
               >
                 {item.label}
               </button>
@@ -676,7 +675,7 @@ export function ReportChat({
             {attachedImages.map((img) => (
               <span
                 key={img.id}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#D9D2C5] bg-[#F7F4EE] px-2 py-1 text-[11px] font-medium text-[#1F1B16]"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-control bg-canvas px-2 py-1 text-[11px] font-medium text-foreground"
               >
                 {img.imageDataUrl && (
                   <Image
@@ -689,12 +688,12 @@ export function ReportChat({
                   />
                 )}
                 <span className="max-w-28 truncate">{img.name}</span>
-                <span className="text-[10px] text-[#7B7266] tabular-nums">{formatFileSize(img.sizeBytes)}</span>
+                <span className="text-[10px] text-muted-ink tabular-nums">{formatFileSize(img.sizeBytes)}</span>
                 <button
                   type="button"
                   onClick={() => setAttachedImages((prev) => prev.filter((a) => a.id !== img.id))}
                   aria-label={`Remove ${img.name}`}
-                  className="rounded p-0.5 text-[#7B7266] hover:bg-[#EFE9DF] hover:text-[#1F1B16] cursor-pointer"
+                  className="rounded p-0.5 text-muted-ink hover:bg-inset hover:text-foreground cursor-pointer"
                 >
                   <X className="size-3" />
                 </button>
@@ -715,7 +714,7 @@ export function ReportChat({
           }}
         />
 
-        <div className="rounded-2xl border border-[#D9D2C5] bg-[#F7F4EE] px-3 py-2 focus-within:border-[#1D4ED8] focus-within:bg-white transition-colors duration-150">
+        <div className="rounded-2xl border border-control bg-canvas px-3 py-2 focus-within:border-brand focus-within:bg-white transition-colors duration-150">
           <textarea
             ref={inputRef}
             rows={1}
@@ -756,10 +755,10 @@ export function ReportChat({
             disabled={sending}
             aria-label="Report message"
             placeholder="Ask AI, paste notes, or paste screenshots"
-            className="w-full bg-transparent py-1 text-base sm:text-sm leading-snug text-[#1F1B16] placeholder:text-[#7B7266] outline-none resize-none overflow-hidden max-h-[120px] disabled:opacity-60"
+            className="w-full bg-transparent py-1 text-base sm:text-sm leading-snug text-foreground placeholder:text-muted-ink outline-none resize-none overflow-hidden max-h-[120px] disabled:opacity-60"
           />
 
-          <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-[#E6DFD3]/80 pt-1.5">
+          <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-line/80 pt-1.5">
             <div className="flex items-center gap-1 sm:gap-1.5">
               <button
                 type="button"
@@ -772,11 +771,11 @@ export function ReportChat({
                 }
                 className={`inline-flex h-8 items-center gap-1 rounded-lg border px-2 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50 ${
                   reasoningMode === "think"
-                    ? "border-[#1D4ED8] bg-[#EFF4FF] text-[#1E40AF]"
-                    : "border-[#D9D2C5] bg-white text-[#5E554A] hover:bg-[#EFE9DF]"
+                    ? "border-brand bg-brand-soft text-brand-strong"
+                    : "border-control bg-white text-secondary-ink hover:bg-inset"
                 }`}
               >
-                <Icons8Icon name={reasoningMode === "think" ? "ai-sparkles" : "goal"} className="size-3.5" />
+                <AppIcon name={reasoningMode === "think" ? "assistant" : "goal"} className="size-3.5" />
                 <span>{reasoningMode === "think" ? "Think" : "Fast"}</span>
               </button>
 
@@ -786,9 +785,9 @@ export function ReportChat({
                 onClick={() => imageInputRef.current?.click()}
                 title="Attach notes photo or screenshot"
                 aria-label="Attach image"
-                className="inline-flex size-8 items-center justify-center rounded-lg border border-[#D9D2C5] bg-white text-[#5E554A] hover:bg-[#EFE9DF] hover:text-[#1F1B16] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 transition-colors cursor-pointer disabled:opacity-50"
+                className="inline-flex size-8 items-center justify-center rounded-lg border border-control bg-white text-secondary-ink hover:bg-inset hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 transition-colors cursor-pointer disabled:opacity-50"
               >
-                <Icons8Icon name="attach" className="size-4" />
+                <AppIcon name="attach" className="size-4" />
               </button>
             </div>
 
@@ -809,7 +808,7 @@ export function ReportChat({
                 title="View document preview"
                 aria-label="View document preview"
               >
-                <Icons8Icon name="eye" className="size-4" />
+                <AppIcon name="eye" className="size-4" />
               </Button>
               {sending ? (
                 <Button type="button" size="sm" variant="destructive" onClick={handleStop} className="h-8 px-3 rounded-lg">

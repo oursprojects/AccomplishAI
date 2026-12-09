@@ -109,12 +109,12 @@ export function ChatListenButton({ text }: ChatListenButtonProps) {
       type="button"
       onClick={() => void handleToggle()}
       title={state === "idle" ? "Read reply aloud" : "Stop reading"}
-      className="inline-flex items-center gap-1 rounded-md border border-[#D9D2C5] bg-white px-2 py-0.5 text-[11px] font-medium text-[#5E554A] hover:bg-[#EFE9DF] hover:text-[#1F1B16] cursor-pointer"
+      className="inline-flex items-center gap-1 rounded-md border border-control bg-white px-2 py-0.5 text-[11px] font-medium text-secondary-ink hover:bg-inset hover:text-foreground cursor-pointer"
     >
       {state === "loading" ? (
-        <Loader2 className="size-3 animate-spin text-[#1D4ED8]" />
+        <Loader2 className="size-3 animate-spin text-brand" />
       ) : state === "playing" ? (
-        <Square className="size-3 fill-current text-[#1D4ED8]" />
+        <Square className="size-3 fill-current text-brand" />
       ) : (
         <Volume2 className="size-3.5" />
       )}

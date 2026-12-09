@@ -120,7 +120,7 @@ export function PwaInstallBanner() {
     <div
       role="region"
       aria-label="Install Accomplish AI app"
-      className="fixed bottom-3 left-3 right-3 z-40 mx-auto max-w-md rounded-2xl border border-[#D9D2C5] bg-white/95 backdrop-blur-md p-3.5 shadow-[0_12px_32px_rgba(31,27,22,0.16)]"
+      className="fixed bottom-3 left-3 right-3 z-40 mx-auto max-w-md rounded-2xl border border-control bg-surface p-3.5 shadow-[0_12px_32px_rgba(31,27,22,0.16)]"
     >
       <div className="flex items-start gap-3">
         <Image
@@ -128,13 +128,13 @@ export function PwaInstallBanner() {
           alt="Accomplish AI"
           width={40}
           height={40}
-          className="size-10 rounded-xl border border-[#E6DFD3] bg-[#F7F4EE] p-1 object-contain shrink-0"
+          className="size-10 rounded-xl border border-line bg-canvas p-1 object-contain shrink-0"
         />
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <p className="text-xs font-semibold text-[#1F1B16]">Install Accomplish AI</p>
-              <p className="text-[11px] text-[#5E554A] leading-snug">
+              <p className="text-xs font-semibold text-foreground">Install Accomplish AI</p>
+              <p className="text-[11px] text-secondary-ink leading-snug">
                 {iosGuide
                   ? "Add Accomplish AI to your home screen for full-screen app access."
                   : "Install as a real standalone app on your phone for quick OJT logging."}
@@ -144,15 +144,15 @@ export function PwaInstallBanner() {
               type="button"
               onClick={handleDismiss}
               aria-label="Dismiss install prompt"
-              className="rounded-md p-1 text-[#7B7266] hover:bg-[#EFE9DF] hover:text-[#1F1B16] cursor-pointer shrink-0"
+              className="rounded-md p-1 text-muted-ink hover:bg-inset hover:text-foreground cursor-pointer shrink-0"
             >
               <X className="size-3.5" />
             </button>
           </div>
 
           {iosGuide ? (
-            <div className="flex items-center gap-1.5 rounded-lg border border-[#E6DFD3] bg-[#F7F4EE] px-2.5 py-1.5 text-[11px] text-[#1F1B16]">
-              <Share className="size-3.5 text-[#1D4ED8] shrink-0" />
+            <div className="flex items-center gap-1.5 rounded-lg border border-line bg-canvas px-2.5 py-1.5 text-[11px] text-foreground">
+              <Share className="size-3.5 text-brand shrink-0" />
               <span>
                 Tap <strong>Share</strong> in Safari, then choose <strong>Add to Home Screen</strong>.
               </span>
@@ -175,7 +175,7 @@ export function PwaInstallBanner() {
                 size="sm"
                 variant="ghost"
                 onClick={handleDismiss}
-                className="h-8 px-2.5 text-xs text-[#5E554A]"
+                className="h-8 px-2.5 text-xs text-secondary-ink"
               >
                 Not now
               </Button>

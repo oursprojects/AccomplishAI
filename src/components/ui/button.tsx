@@ -3,23 +3,25 @@ import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
+const primary = "bg-brand text-white hover:bg-brand-strong";
+
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-medium transition-[color,background-color,border-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 disabled:pointer-events-none disabled:opacity-50 cursor-pointer shrink-0",
+  "ui-button inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-ui text-sm font-semibold transition-colors duration-150 disabled:pointer-events-none disabled:opacity-50 cursor-pointer",
   {
     variants: {
       variant: {
-        default: "bg-[#1F1B16] text-[#F7F4EE] hover:bg-[#352F27]",
-        accent: "bg-[#1D4ED8] text-white hover:bg-[#1E40AF]",
-        outline: "border border-[#D9D2C5] bg-white text-[#1F1B16] hover:bg-[#F3EFE7]",
-        secondary: "border border-[#E6DFD3] bg-[#EFE9DF] text-[#1F1B16] hover:bg-[#E7E0D3]",
-        ghost: "text-[#5E554A] hover:bg-[#EFE9DF]/70 hover:text-[#1F1B16]",
-        destructive: "border border-red-200 bg-white text-[#DC2626] hover:bg-red-50",
+        default: primary,
+        accent: primary,
+        outline: "border border-control bg-surface text-foreground hover:bg-inset",
+        secondary: "border border-line bg-inset text-foreground hover:bg-hover-surface",
+        ghost: "text-secondary-ink hover:bg-inset hover:text-foreground",
+        destructive: "border border-danger-line bg-surface text-danger hover:bg-danger-soft",
       },
       size: {
-        default: "h-9 px-4 text-xs sm:text-sm",
-        sm: "h-8 rounded-md px-3 text-xs",
-        lg: "h-11 rounded-lg px-5 text-sm",
-        icon: "size-8 rounded-lg p-0",
+        default: "min-h-11 px-4",
+        sm: "min-h-9 px-3 text-xs",
+        lg: "min-h-12 px-5",
+        icon: "size-10 p-0",
       },
     },
     defaultVariants: {

@@ -2,12 +2,12 @@
 
 import { useState } from "react";
 import { Download, Loader2 } from "lucide-react";
-import { Icons8Icon, type Icons8IconName } from "@/components/icons/Icons8Icon";
+import { AppIcon, type AppIconName } from "@/components/icons/AppIcon";
 import { exportChatFile, type ChatFileSpec, type ExportFileFormat, type MessageVisualBlock } from "@/lib/chat-file-export";
 
 const FORMAT_META: Record<
   ExportFileFormat,
-  { label: string; ext: string; badgeClass: string; iconName: Icons8IconName }
+  { label: string; ext: string; badgeClass: string; iconName: AppIconName }
 > = {
   docx: {
     label: "Word Document",
@@ -60,18 +60,18 @@ export function ChatFileExport({
   }
 
   return (
-    <div className="my-2.5 rounded-xl border border-[#E6DFD3] bg-[#F7F4EE] p-3.5 space-y-2.5">
+    <div className="my-2.5 rounded-xl border border-line bg-canvas p-3.5 space-y-2.5">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex items-start gap-2.5 min-w-0">
-          <Icons8Icon name={primary.iconName} className="size-7 shrink-0 mt-0.5" />
+          <AppIcon name={primary.iconName} className="size-7 shrink-0 mt-0.5" />
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5">
-              <h4 className="text-xs sm:text-sm font-medium text-[#1F1B16] truncate">{spec.title}</h4>
+              <h4 className="text-xs sm:text-sm font-medium text-foreground truncate">{spec.title}</h4>
               <span className={`rounded-md border px-1.5 py-0.5 text-[10px] font-medium ${primary.badgeClass}`}>
                 {primary.ext.toUpperCase()}
               </span>
             </div>
-            <p className="text-[11px] text-[#5E554A] tabular-nums truncate">
+            <p className="text-[11px] text-secondary-ink tabular-nums truncate">
               {spec.filename}
               {primary.ext}
               {spec.sheets.length > 0 ? ` · ${spec.sheets.length} sheet${spec.sheets.length === 1 ? "" : "s"}` : ""}
@@ -84,7 +84,7 @@ export function ChatFileExport({
         </div>
       </div>
 
-      {spec.subtitle && <p className="text-xs text-[#5E554A] text-pretty leading-relaxed">{spec.subtitle}</p>}
+      {spec.subtitle && <p className="text-xs text-secondary-ink text-pretty leading-relaxed">{spec.subtitle}</p>}
 
       {error && (
         <p className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-[11px] text-red-700">{error}</p>
@@ -95,7 +95,7 @@ export function ChatFileExport({
           type="button"
           disabled={downloadingFormat !== null}
           onClick={() => void handleDownload(spec.format)}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#1E40AF] active:scale-[0.98] transition-[background-color,transform] duration-150 cursor-pointer disabled:opacity-60"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-strong transition-colors duration-150 cursor-pointer disabled:opacity-60"
         >
           {downloadingFormat === spec.format ? (
             <Loader2 className="size-3.5 animate-spin" />
@@ -114,12 +114,12 @@ export function ChatFileExport({
               disabled={downloadingFormat !== null}
               onClick={() => void handleDownload(fmt)}
               title={`Also download as ${meta.label}`}
-              className="inline-flex items-center gap-1 rounded-lg border border-[#D9D2C5] bg-white px-2.5 py-1.5 text-[11px] font-medium text-[#5E554A] hover:bg-[#EFE9DF] transition-colors duration-150 cursor-pointer disabled:opacity-60"
+              className="inline-flex items-center gap-1 rounded-lg border border-control bg-white px-2.5 py-1.5 text-[11px] font-medium text-secondary-ink hover:bg-inset transition-colors duration-150 cursor-pointer disabled:opacity-60"
             >
               {downloadingFormat === fmt ? (
-                <Loader2 className="size-3 animate-spin text-[#1D4ED8]" />
+                <Loader2 className="size-3 animate-spin text-brand" />
               ) : (
-                <Icons8Icon name={meta.iconName} className="size-3.5" />
+                <AppIcon name={meta.iconName} className="size-3.5" />
               )}
               <span>{meta.ext.toUpperCase()}</span>
             </button>

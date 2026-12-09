@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { saveAs } from "file-saver";
 import { Download, Loader2, RotateCcw, X, ZoomIn, ZoomOut } from "lucide-react";
-import { Icons8Icon } from "@/components/icons/Icons8Icon";
+import { AppIcon } from "@/components/icons/AppIcon";
 import { fetchCachedTemplateBytes, warmDocxPreview } from "@/lib/docx/client-cache";
 import { enhanceCsuPreviewChrome, PAPER_DIMENSIONS, type PaperSize } from "@/lib/docx/csu-template-chrome";
 import { exportReportToSinglePagePdf } from "@/lib/docx/export-pdf";
@@ -156,41 +156,41 @@ export function QuickDocxPreviewModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex h-[94dvh] max-h-[94dvh] w-full max-w-5xl flex-col bg-[#F7F4EE]">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E6DFD3] bg-white px-3 sm:px-4 py-2.5 sm:py-3 shrink-0">
+      <DialogContent label="Document preview" className="flex h-[94dvh] max-h-[94dvh] w-full max-w-5xl flex-col bg-canvas">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-white px-3 sm:px-4 py-2.5 sm:py-3 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
-            <Icons8Icon name="document" className="size-4.5 shrink-0" />
-            <h2 className="text-xs sm:text-sm font-medium text-[#1F1B16] truncate">
+            <AppIcon name="document" className="size-4.5 shrink-0" />
+            <h2 className="text-xs sm:text-sm font-medium text-foreground truncate">
               {reportTitle ? `Preview — ${reportTitle}` : "Document Preview"}
             </h2>
-            {loading && <Loader2 className="h-3.5 w-3.5 animate-spin text-[#1D4ED8] shrink-0" />}
+            {loading && <Loader2 className="h-3.5 w-3.5 animate-spin text-brand shrink-0" />}
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-            <span className="hidden sm:inline-flex items-center rounded-lg border border-[#D9D2C5] bg-white px-2.5 h-8 text-xs font-medium text-[#5E554A]">
+            <span className="hidden sm:inline-flex items-center rounded-lg border border-control bg-white px-2.5 h-8 text-xs font-medium text-secondary-ink">
               {dims.label}
             </span>
 
-            <div className="flex items-center rounded-lg border border-[#D9D2C5] bg-white text-xs overflow-hidden h-8">
+            <div className="flex items-center rounded-lg border border-control bg-white text-xs overflow-hidden h-8">
               <button
                 type="button"
                 onClick={() => {
                   setManualZoom(true);
                   setZoom((z) => Math.max(0.3, +(z - 0.1).toFixed(2)));
                 }}
-                className="px-2 h-full text-[#5E554A] hover:bg-[#EFE9DF] cursor-pointer"
+                className="px-2 h-full text-secondary-ink hover:bg-inset cursor-pointer"
                 aria-label="Zoom out"
               >
                 <ZoomOut className="h-3.5 w-3.5" />
               </button>
-              <span className="px-1.5 sm:px-2 text-[11px] font-mono tabular-nums text-[#1F1B16]">{Math.round(zoom * 100)}%</span>
+              <span className="px-1.5 sm:px-2 text-[11px] font-mono tabular-nums text-foreground">{Math.round(zoom * 100)}%</span>
               <button
                 type="button"
                 onClick={() => {
                   setManualZoom(true);
                   setZoom((z) => Math.min(1.4, +(z + 0.1).toFixed(2)));
                 }}
-                className="px-2 h-full text-[#5E554A] hover:bg-[#EFE9DF] cursor-pointer"
+                className="px-2 h-full text-secondary-ink hover:bg-inset cursor-pointer"
                 aria-label="Zoom in"
               >
                 <ZoomIn className="h-3.5 w-3.5" />
@@ -199,7 +199,7 @@ export function QuickDocxPreviewModal({
                 <button
                   type="button"
                   onClick={() => setManualZoom(false)}
-                  className="border-l border-[#D9D2C5] px-2 h-full text-[11px] font-medium text-[#1E40AF] hover:bg-[#EFE9DF] cursor-pointer"
+                  className="border-l border-control px-2 h-full text-[11px] font-medium text-brand-strong hover:bg-inset cursor-pointer"
                 >
                   <RotateCcw className="h-3 w-3 inline mr-0.5" />
                   Fit
@@ -220,7 +220,7 @@ export function QuickDocxPreviewModal({
               onClick={() => void handleDownloadPdf()}
               title="Export 1-page Letter PDF"
             >
-              {exportingPdf ? <Loader2 className="size-3.5 animate-spin" /> : <Icons8Icon name="pdf" className="size-4" />}
+              {exportingPdf ? <Loader2 className="size-3.5 animate-spin" /> : <AppIcon name="pdf" className="size-4" />}
               <span>{exportingPdf ? "PDF..." : ".pdf"}</span>
             </Button>
 
@@ -238,7 +238,7 @@ export function QuickDocxPreviewModal({
 
         <div
           ref={stageRef}
-          className="docx-preview-stage flex-1 min-h-0 overflow-auto bg-[#ECEAE2] p-2.5 sm:p-4 flex justify-center"
+          className="docx-preview-stage flex-1 min-h-0 overflow-auto bg-inset p-2.5 sm:p-4 flex justify-center"
         >
           <div
             style={{

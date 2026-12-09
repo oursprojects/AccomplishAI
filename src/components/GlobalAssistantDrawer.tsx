@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import type { QuotaStatus } from "@/lib/admin";
 import { consumeChatSseStream } from "@/lib/ai/chat-stream";
-import { Icons8Icon, type Icons8IconName } from "@/components/icons/Icons8Icon";
+import { AppIcon, type AppIconName } from "@/components/icons/AppIcon";
 import { LiveVoiceButton } from "@/components/LiveVoiceButton";
 import {
   ACCEPTED_CHAT_FILE_EXTENSIONS,
@@ -86,7 +86,7 @@ const SLASH_COMMANDS: ReadonlyArray<{
   label: string;
   desc: string;
   template: string;
-  iconName: Icons8IconName;
+  iconName: AppIconName;
 }> = [
     {
       cmd: "/analytics",
@@ -637,7 +637,7 @@ export function GlobalAssistantDrawer({
     <div className="fixed inset-0 z-50 flex justify-end">
       <div
         aria-hidden="true"
-        className="fixed inset-0 bg-[#1F1B16]/40"
+        className="fixed inset-0 bg-foreground/40"
         onClick={() => onOpenChange(false)}
       />
       <aside
@@ -654,26 +654,26 @@ export function GlobalAssistantDrawer({
           setDraggingFile(false);
           void handleFilesSelected(e.dataTransfer.files);
         }}
-        className={`relative z-10 flex h-dvh w-full flex-col border-l border-[#E6DFD3] bg-[#F7F4EE] shadow-[0_8px_24px_rgba(31,27,22,0.1)] transition-[max-width] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] ${wideMode ? "max-w-3xl" : "max-w-lg"
+        className={`relative z-10 flex h-dvh w-full flex-col border-l border-line bg-canvas shadow-[0_8px_24px_rgba(31,27,22,0.1)] transition-[max-width] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] ${wideMode ? "max-w-3xl" : "max-w-lg"
           }`}
       >
         {/* Drag overlay */}
         {draggingFile && (
-          <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center bg-[#1D4ED8]/10 border-2 border-dashed border-[#1D4ED8] m-2 rounded-xl">
-            <div className="inline-flex items-center gap-2 rounded-lg bg-white border border-[#E6DFD3] px-4 py-2.5 text-xs font-medium text-[#1F1B16] shadow-md">
-              <Icons8Icon name="attach" className="size-4" />
+          <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center bg-brand/10 border-2 border-dashed border-brand m-2 rounded-xl">
+            <div className="inline-flex items-center gap-2 rounded-lg bg-white border border-line px-4 py-2.5 text-xs font-medium text-foreground shadow-md">
+              <AppIcon name="attach" className="size-4" />
               <span>Drop image, .docx, .csv, .json, .txt, or code file</span>
             </div>
           </div>
         )}
 
         {/* Header */}
-        <div className="flex items-center justify-between gap-2 border-b border-[#E6DFD3] bg-white px-3.5 sm:px-4 py-2.5 sm:py-3 shrink-0">
+        <div className="flex items-center justify-between gap-2 border-b border-line bg-white px-3.5 sm:px-4 py-2.5 sm:py-3 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
-            <Icons8Icon name="clawd" className="size-6 shrink-0" />
+            <AppIcon name="assistant" className="size-6 shrink-0" />
             <div className="min-w-0">
-              <h2 className="text-sm font-medium text-[#1F1B16] truncate">Overall Accomplish AI</h2>
-              <p className="text-xs text-[#5E554A] truncate">
+              <h2 className="text-sm font-medium text-foreground truncate">Overall Accomplish AI</h2>
+              <p className="text-xs text-secondary-ink truncate">
                 General &amp; OJT workspace assistant
               </p>
             </div>
@@ -689,7 +689,7 @@ export function GlobalAssistantDrawer({
               }}
               title="Saved chat history"
             >
-              {historyOpen ? <History className="size-3.5" /> : <Icons8Icon name="history" className="size-4" />}
+              {historyOpen ? <History className="size-3.5" /> : <AppIcon name="history" className="size-4" />}
               <span className="hidden sm:inline text-xs tabular-nums">{threads.length}</span>
             </Button>
 
@@ -701,7 +701,7 @@ export function GlobalAssistantDrawer({
               onClick={handleNewChat}
               title="Start new chat thread"
             >
-              <Icons8Icon name="add-file" className="size-4" />
+              <AppIcon name="add-file" className="size-4" />
               <span className="hidden sm:inline text-xs">New</span>
             </Button>
 
@@ -730,15 +730,15 @@ export function GlobalAssistantDrawer({
 
         {/* Saved Threads Switcher Panel */}
         {historyOpen && (
-          <div className="border-b border-[#E6DFD3] bg-[#EFE9DF] px-4 py-2.5 space-y-2 max-h-56 overflow-y-auto shrink-0">
+          <div className="border-b border-line bg-inset px-4 py-2.5 space-y-2 max-h-56 overflow-y-auto shrink-0">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-[#5E554A]">
+              <span className="text-xs font-medium text-secondary-ink">
                 Saved Conversations ({threads.length})
               </span>
               <button
                 type="button"
                 onClick={handleNewChat}
-                className="text-xs font-medium text-[#1E40AF] hover:underline cursor-pointer"
+                className="text-xs font-medium text-brand-strong hover:underline cursor-pointer"
               >
                 + New Chat
               </button>
@@ -749,7 +749,7 @@ export function GlobalAssistantDrawer({
                 return (
                   <div
                     key={t.id}
-                    className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-xs transition-colors ${isActive ? "border-[#1D4ED8] bg-white" : "border-[#E6DFD3] bg-white/80 hover:bg-white"
+                    className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-xs transition-colors ${isActive ? "border-brand bg-white" : "border-line bg-white/80 hover:bg-white"
                       }`}
                   >
                     <button
@@ -761,8 +761,8 @@ export function GlobalAssistantDrawer({
                       }}
                       className="flex-1 min-w-0 text-left cursor-pointer"
                     >
-                      <span className="block font-medium text-[#1F1B16] truncate">{t.title}</span>
-                      <span className="block font-mono text-xs text-[#7B7266] tabular-nums">
+                      <span className="block font-medium text-foreground truncate">{t.title}</span>
+                      <span className="block font-mono text-xs text-muted-ink tabular-nums">
                         {t.messages.length - 1} msg{t.messages.length - 1 === 1 ? "" : "s"} ·{" "}
                         {new Date(t.updatedAt).toLocaleDateString()}
                       </span>
@@ -773,9 +773,9 @@ export function GlobalAssistantDrawer({
                       onClick={() => handleDeleteThread(t.id)}
                       title="Delete conversation"
                       aria-label="Delete conversation"
-                      className="rounded-md p-1.5 text-[#7B7266] hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 cursor-pointer disabled:opacity-40"
+                      className="rounded-md p-1.5 text-muted-ink hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 cursor-pointer disabled:opacity-40"
                     >
-                      <Icons8Icon name="trash" className="size-3.5" />
+                      <AppIcon name="trash" className="size-3.5" />
                     </button>
                   </div>
                 );
@@ -786,8 +786,8 @@ export function GlobalAssistantDrawer({
 
         {/* Starter suggestions when thread is fresh */}
         {messages.length === 1 && (
-          <div className="border-b border-[#E6DFD3] bg-[#EFE9DF]/70 px-3.5 sm:px-4 py-2.5 space-y-1.5 shrink-0">
-            <p className="text-xs font-medium text-[#5E554A]">
+          <div className="border-b border-line bg-inset/70 px-3.5 sm:px-4 py-2.5 space-y-1.5 shrink-0">
+            <p className="text-xs font-medium text-secondary-ink">
               Suggested prompts
             </p>
             <div className="flex items-stretch gap-1.5 overflow-x-auto pb-1 sm:grid sm:grid-cols-2 sm:overflow-visible sm:pb-0">
@@ -796,7 +796,7 @@ export function GlobalAssistantDrawer({
                   ? ["Review my currently open report & fill missing sections", ...STARTER_PROMPTS.slice(0, 5)]
                   : STARTER_PROMPTS
               ).map((q) => {
-                const iconName: Icons8IconName = q.includes("chart")
+                const iconName: AppIconName = q.includes("chart")
                   ? "chart"
                   : q.includes("Excel")
                     ? "excel"
@@ -806,16 +806,16 @@ export function GlobalAssistantDrawer({
                         ? "search"
                         : q.includes("report")
                           ? "document"
-                          : "ai-sparkles";
+                          : "assistant";
                 return (
                   <button
                     key={q}
                     type="button"
                     disabled={sending || blocked}
                     onClick={() => void submitPrompt(q)}
-                    className="inline-flex shrink-0 sm:shrink items-center gap-2 rounded-xl border border-[#D9D2C5] bg-white px-3 py-2 text-left text-xs font-medium text-[#5E554A] hover:bg-[#EFF4FF] hover:border-[#C7D7FE] hover:text-[#1D4ED8] transition-colors duration-150 cursor-pointer disabled:opacity-50 max-w-[230px] sm:max-w-none"
+                    className="inline-flex shrink-0 sm:shrink items-center gap-2 rounded-xl border border-control bg-white px-3 py-2 text-left text-xs font-medium text-secondary-ink hover:bg-brand-soft hover:border-brand-line hover:text-brand transition-colors duration-150 cursor-pointer disabled:opacity-50 max-w-[230px] sm:max-w-none"
                   >
-                    <Icons8Icon name={iconName} className="size-4 shrink-0" />
+                    <AppIcon name={iconName} className="size-4 shrink-0" />
                     <span className="line-clamp-2 leading-snug">{q}</span>
                   </button>
                 );
@@ -830,13 +830,13 @@ export function GlobalAssistantDrawer({
           {messages.map((m, mIdx) => (
             <div key={m.id} className={`group flex flex-col ${m.role === "user" ? "items-end" : "items-start"}`}>
               {m.role === "user" && editingId === m.id ? (
-                <div className="w-full max-w-[90%] rounded-2xl border border-[#1D4ED8] bg-white p-2.5 space-y-2">
+                <div className="w-full max-w-[90%] rounded-2xl border border-brand bg-white p-2.5 space-y-2">
                   <textarea
                     rows={3}
                     value={editingText}
                     onChange={(e) => setEditingText(e.target.value)}
                     aria-label="Edit message"
-                    className="w-full bg-[#F7F4EE] rounded-lg border border-[#D9D2C5] p-2 text-base sm:text-sm text-[#1F1B16] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/35 focus:border-[#1D4ED8]"
+                    className="w-full bg-canvas rounded-lg border border-control p-2 text-base sm:text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/35 focus:border-brand"
                   />
                   <div className="flex justify-end gap-1.5">
                     <Button type="button" size="sm" variant="outline" onClick={() => setEditingId(null)}>
@@ -856,8 +856,8 @@ export function GlobalAssistantDrawer({
               ) : (
                 <div
                   className={`rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${m.role === "user"
-                    ? "max-w-[85%] bg-[#1F1B16] text-[#F7F4EE] rounded-br-sm whitespace-pre-wrap shadow-xs"
-                    : "w-full max-w-[96%] bg-white border border-[#E6DFD3] text-[#1F1B16] rounded-bl-sm shadow-[0_1px_3px_rgba(31,27,22,0.04)]"
+                    ? "max-w-[85%] bg-foreground text-canvas rounded-br-sm whitespace-pre-wrap shadow-xs"
+                    : "w-full max-w-[96%] bg-white border border-line text-foreground rounded-bl-sm shadow-[0_1px_3px_rgba(31,27,22,0.04)]"
                     }`}
                 >
                   {m.role === "assistant" ? (
@@ -884,7 +884,7 @@ export function GlobalAssistantDrawer({
                             ) : (
                               <span
                                 key={aIdx}
-                                className="inline-flex items-center gap-1 rounded bg-white/15 px-2 py-0.5 text-[11px] font-medium text-[#F7F4EE]"
+                                className="inline-flex items-center gap-1 rounded bg-white/15 px-2 py-0.5 text-[11px] font-medium text-canvas"
                               >
                                 <Paperclip className="size-3" />
                                 <span>{att.name}</span>
@@ -907,9 +907,9 @@ export function GlobalAssistantDrawer({
                     setEditingId(m.id);
                     setEditingText(m.content);
                   }}
-                  className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-[#7B7266] hover:text-[#1F1B16] opacity-75 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity duration-150 cursor-pointer"
+                  className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-muted-ink hover:text-foreground opacity-75 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity duration-150 cursor-pointer"
                 >
-                  <Icons8Icon name="pencil" className="size-3" />
+                  <AppIcon name="pencil" className="size-3" />
                   <span>Edit</span>
                 </button>
               )}
@@ -918,7 +918,7 @@ export function GlobalAssistantDrawer({
                 <div className="mt-1.5 space-y-1.5">
                   {m.sources && m.sources.length > 0 && (
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-[10px] font-medium uppercase tracking-wide text-[#7B7266]">
+                      <span className="text-[10px] font-medium uppercase tracking-wide text-muted-ink">
                         Sources:
                       </span>
                       {m.sources.map((src, sIdx) => (
@@ -927,9 +927,9 @@ export function GlobalAssistantDrawer({
                           href={src.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 rounded-md border border-[#C7D7FE] bg-[#EFF4FF] px-2 py-0.5 text-[11px] font-medium text-[#1E40AF] hover:bg-[#DBEAFE] max-w-48 truncate"
+                          className="inline-flex items-center gap-1 rounded-md border border-brand-line bg-brand-soft px-2 py-0.5 text-[11px] font-medium text-brand-strong hover:bg-brand-line max-w-48 truncate"
                         >
-                          <Icons8Icon name="globe" className="size-3 shrink-0" />
+                          <AppIcon name="globe" className="size-3 shrink-0" />
                           <span className="truncate">{src.title}</span>
                         </a>
                       ))}
@@ -938,7 +938,7 @@ export function GlobalAssistantDrawer({
                   <div className="flex flex-wrap items-center gap-1.5">
                     {Array.from(new Set(m.toolActions ?? [])).map((act, idx) => (
                       <Badge key={idx} variant="success" className="font-medium">
-                        <Icons8Icon name="check" className="size-3.5" />
+                        <AppIcon name="check" className="size-3.5" />
                         {act}
                       </Badge>
                     ))}
@@ -946,7 +946,7 @@ export function GlobalAssistantDrawer({
                       <Link
                         href={`/reports/${m.createdReportId}`}
                         onClick={() => onOpenChange(false)}
-                        className="inline-flex items-center gap-1 rounded-md bg-[#1D4ED8] px-2.5 py-0.5 text-[11px] font-medium text-white hover:bg-[#1E40AF] transition-colors duration-150"
+                        className="inline-flex items-center gap-1 rounded-md bg-brand px-2.5 py-0.5 text-[11px] font-medium text-white hover:bg-brand-strong transition-colors duration-150"
                       >
                         <span>Open Report</span>
                         <ExternalLink className="size-3" />
@@ -958,12 +958,12 @@ export function GlobalAssistantDrawer({
                         <button
                           type="button"
                           onClick={() => void handleCopy(m.id, m.content)}
-                          className="inline-flex items-center gap-1 rounded-md border border-[#D9D2C5] bg-white px-2 py-0.5 text-[11px] font-medium text-[#5E554A] hover:bg-[#EFE9DF] cursor-pointer"
+                          className="inline-flex items-center gap-1 rounded-md border border-control bg-white px-2 py-0.5 text-[11px] font-medium text-secondary-ink hover:bg-inset cursor-pointer"
                         >
                           {copiedId === m.id ? (
-                            <Icons8Icon name="check" className="size-3.5" />
+                            <AppIcon name="check" className="size-3.5" />
                           ) : (
-                            <Icons8Icon name="copy" className="size-3.5" />
+                            <AppIcon name="copy" className="size-3.5" />
                           )}
                           <span>{copiedId === m.id ? "Copied" : "Copy"}</span>
                         </button>
@@ -974,13 +974,13 @@ export function GlobalAssistantDrawer({
                         type="button"
                         disabled={blocked}
                         onClick={() => void handleRegenerate()}
-                        className="inline-flex items-center gap-1 rounded-md border border-[#D9D2C5] bg-white px-2 py-0.5 text-[11px] font-medium text-[#5E554A] hover:bg-[#EFE9DF] cursor-pointer disabled:opacity-50"
+                        className="inline-flex items-center gap-1 rounded-md border border-control bg-white px-2 py-0.5 text-[11px] font-medium text-secondary-ink hover:bg-inset cursor-pointer disabled:opacity-50"
                       >
-                        <Icons8Icon name="refresh" className="size-3.5" />
+                        <AppIcon name="refresh" className="size-3.5" />
                         <span>Regenerate</span>
                       </button>
                     )}
-                    {m.model && <span className="text-[11px] font-mono text-[#7B7266] px-1">{m.model}</span>}
+                    {m.model && <span className="text-[11px] font-mono text-muted-ink px-1">{m.model}</span>}
                   </div>
                 </div>
               )}
@@ -1009,7 +1009,7 @@ export function GlobalAssistantDrawer({
                 onClick={() => void runChatTurn(messages)}
                 className="inline-flex items-center gap-1 rounded-md border border-red-300 bg-white px-2 py-0.5 text-[11px] font-medium text-red-700 hover:bg-red-100 shrink-0 cursor-pointer"
               >
-                <Icons8Icon name="refresh" className="size-3.5" />
+                <AppIcon name="refresh" className="size-3.5" />
                 <span>Retry</span>
               </button>
             )}
@@ -1022,12 +1022,12 @@ export function GlobalAssistantDrawer({
             e.preventDefault();
             void submitPrompt(input);
           }}
-          className="relative border-t border-[#E6DFD3] bg-white px-3 sm:px-4 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] shrink-0 space-y-2"
+          className="relative border-t border-line bg-white px-3 sm:px-4 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] shrink-0 space-y-2"
         >
           {/* Slash command popover */}
           {filteredCommands.length > 0 && (
-            <div className="absolute bottom-full left-3 right-3 mb-2 z-20 rounded-xl border border-[#E6DFD3] bg-white p-1.5 shadow-xl max-h-60 overflow-y-auto">
-              <p className="px-2.5 py-1 text-[11px] font-medium text-[#7B7266]">
+            <div className="absolute bottom-full left-3 right-3 mb-2 z-20 rounded-xl border border-line bg-white p-1.5 shadow-xl max-h-60 overflow-y-auto">
+              <p className="px-2.5 py-1 text-[11px] font-medium text-muted-ink">
                 Quick Commands
               </p>
               {filteredCommands.map((item) => (
@@ -1038,17 +1038,17 @@ export function GlobalAssistantDrawer({
                     setInput(item.template);
                     textareaRef.current?.focus();
                   }}
-                  className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left hover:bg-[#EFF4FF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 transition-colors cursor-pointer"
+                  className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left hover:bg-brand-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 transition-colors cursor-pointer"
                 >
-                  <span className="flex size-7 items-center justify-center rounded-md bg-[#F7F4EE] border border-[#E6DFD3] shrink-0">
-                    <Icons8Icon name={item.iconName} className="size-4.5" />
+                  <span className="flex size-7 items-center justify-center rounded-md bg-canvas border border-line shrink-0">
+                    <AppIcon name={item.iconName} className="size-4.5" />
                   </span>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
-                      <span className="font-mono text-xs font-medium text-[#1F1B16]">{item.cmd}</span>
-                      <span className="text-xs font-medium text-[#5E554A] truncate">{item.label}</span>
+                      <span className="font-mono text-xs font-medium text-foreground">{item.cmd}</span>
+                      <span className="text-xs font-medium text-secondary-ink truncate">{item.label}</span>
                     </div>
-                    <p className="text-[11px] text-[#7B7266] truncate">{item.desc}</p>
+                    <p className="text-[11px] text-muted-ink truncate">{item.desc}</p>
                   </div>
                 </button>
               ))}
@@ -1061,7 +1061,7 @@ export function GlobalAssistantDrawer({
               {attachments.map((att) => (
                 <span
                   key={att.id}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#D9D2C5] bg-[#F7F4EE] px-2 py-1 text-[11px] font-medium text-[#1F1B16]"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-control bg-canvas px-2 py-1 text-[11px] font-medium text-foreground"
                 >
                   {att.kind === "image" && att.imageDataUrl ? (
                     <Image
@@ -1073,15 +1073,15 @@ export function GlobalAssistantDrawer({
                       className="size-5 rounded object-cover shrink-0"
                     />
                   ) : (
-                    <Icons8Icon name="attach" className="size-3.5" />
+                    <AppIcon name="attach" className="size-3.5" />
                   )}
                   <span className="max-w-32 truncate">{att.name}</span>
-                  <span className="text-[10px] text-[#7B7266] tabular-nums">{formatFileSize(att.sizeBytes)}</span>
+                  <span className="text-[10px] text-muted-ink tabular-nums">{formatFileSize(att.sizeBytes)}</span>
                   <button
                     type="button"
                     onClick={() => setAttachments((prev) => prev.filter((a) => a.id !== att.id))}
                     aria-label={`Remove ${att.name}`}
-                    className="rounded p-0.5 text-[#7B7266] hover:bg-[#EFE9DF] hover:text-[#1F1B16] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 cursor-pointer"
+                    className="rounded p-0.5 text-muted-ink hover:bg-inset hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 cursor-pointer"
                   >
                     <X className="size-3" />
                   </button>
@@ -1103,7 +1103,7 @@ export function GlobalAssistantDrawer({
           />
 
           <div
-            className={`mx-auto w-full rounded-2xl border border-[#D9D2C5] bg-[#F7F4EE] px-3 py-2 focus-within:border-[#1D4ED8] focus-within:bg-white transition-colors duration-150 ${
+            className={`mx-auto w-full rounded-2xl border border-control bg-canvas px-3 py-2 focus-within:border-brand focus-within:bg-white transition-colors duration-150 ${
               wideMode ? "max-w-2xl" : ""
             }`}
           >
@@ -1144,10 +1144,10 @@ export function GlobalAssistantDrawer({
                   ? "Daily prompt limit reached"
                   : "Ask anything, paste a screenshot, or type /"
               }
-              className="w-full bg-transparent py-1 text-base sm:text-sm leading-snug text-[#1F1B16] placeholder:text-[#7B7266] outline-none resize-none overflow-hidden max-h-36 disabled:opacity-60"
+              className="w-full bg-transparent py-1 text-base sm:text-sm leading-snug text-foreground placeholder:text-muted-ink outline-none resize-none overflow-hidden max-h-36 disabled:opacity-60"
             />
 
-            <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-[#E6DFD3]/80 pt-1.5">
+            <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-line/80 pt-1.5">
               <div className="flex items-center gap-1 sm:gap-1.5 overflow-x-auto">
                 <button
                   type="button"
@@ -1160,11 +1160,11 @@ export function GlobalAssistantDrawer({
                   }
                   className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border px-2 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50 ${
                     reasoningMode === "think"
-                      ? "border-[#1D4ED8] bg-[#EFF4FF] text-[#1E40AF]"
-                      : "border-[#D9D2C5] bg-white text-[#5E554A] hover:bg-[#EFE9DF]"
+                      ? "border-brand bg-brand-soft text-brand-strong"
+                      : "border-control bg-white text-secondary-ink hover:bg-inset"
                   }`}
                 >
-                  <Icons8Icon name={reasoningMode === "think" ? "ai-sparkles" : "goal"} className="size-3.5" />
+                  <AppIcon name={reasoningMode === "think" ? "assistant" : "goal"} className="size-3.5" />
                   <span>{reasoningMode === "think" ? "Think" : "Fast"}</span>
                 </button>
 
@@ -1175,11 +1175,11 @@ export function GlobalAssistantDrawer({
                   title="Ground answers with live Google Web Search & citations"
                   className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border px-2 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50 ${
                     webSearch
-                      ? "border-[#1D4ED8] bg-[#EFF4FF] text-[#1E40AF]"
-                      : "border-[#D9D2C5] bg-white text-[#5E554A] hover:bg-[#EFE9DF]"
+                      ? "border-brand bg-brand-soft text-brand-strong"
+                      : "border-control bg-white text-secondary-ink hover:bg-inset"
                   }`}
                 >
-                  <Icons8Icon name="globe" className="size-3.5" />
+                  <AppIcon name="globe" className="size-3.5" />
                   <span>Web</span>
                 </button>
 
@@ -1189,9 +1189,9 @@ export function GlobalAssistantDrawer({
                   onClick={() => fileInputRef.current?.click()}
                   title="Attach images, screenshots, .docx, .csv, .json, .txt, or code"
                   aria-label="Attach image or file"
-                  className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-[#D9D2C5] bg-white text-[#5E554A] hover:bg-[#EFE9DF] hover:text-[#1F1B16] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 transition-colors cursor-pointer disabled:opacity-50"
+                  className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-control bg-white text-secondary-ink hover:bg-inset hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 transition-colors cursor-pointer disabled:opacity-50"
                 >
-                  <Icons8Icon name="attach" className="size-4" />
+                  <AppIcon name="attach" className="size-4" />
                 </button>
 
                 <button
@@ -1203,7 +1203,7 @@ export function GlobalAssistantDrawer({
                   }}
                   title="Slash commands (/chart, /mermaid, /excel, /pdf, /docx, /web)"
                   aria-label="Slash commands"
-                  className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-[#D9D2C5] bg-white text-[#5E554A] hover:bg-[#EFE9DF] hover:text-[#1F1B16] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 transition-colors cursor-pointer disabled:opacity-50"
+                  className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-control bg-white text-secondary-ink hover:bg-inset hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 transition-colors cursor-pointer disabled:opacity-50"
                 >
                   <Slash className="size-3.5" />
                 </button>
@@ -1238,9 +1238,9 @@ export function GlobalAssistantDrawer({
             </div>
           </div>
 
-          <p className="hidden sm:block text-center text-[11px] text-[#7B7266]">
+          <p className="hidden sm:block text-center text-[11px] text-muted-ink">
             Type <kbd className="font-mono">/</kbd> for shortcuts · Paste screenshots (<kbd className="font-mono">Ctrl+V</kbd>) or drop{" "}
-            <span className="font-medium text-[#1F1B16]">images, .docx, .csv, .json, .txt</span>
+            <span className="font-medium text-foreground">images, .docx, .csv, .json, .txt</span>
           </p>
         </form>
       </aside>

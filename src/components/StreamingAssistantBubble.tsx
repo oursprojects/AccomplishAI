@@ -2,7 +2,7 @@
 
 import { Loader2 } from "lucide-react";
 import { useSmoothStreamText } from "@/lib/use-smooth-stream";
-import { Icons8Icon } from "@/components/icons/Icons8Icon";
+import { AppIcon } from "@/components/icons/AppIcon";
 import { Badge } from "@/components/ui/badge";
 import { ChatMarkdown } from "./ChatMarkdown";
 import { ChatThinkingBlock } from "./ChatThinkingBlock";
@@ -38,7 +38,7 @@ export function StreamingAssistantBubble({
   return (
     <div className="flex flex-col items-start">
       <div
-        className={`w-full ${maxWidthClass} rounded-2xl rounded-bl-sm border border-[#E6DFD3] bg-white px-4 py-3 text-sm leading-relaxed text-[#1F1B16] shadow-[0_1px_3px_rgba(31,27,22,0.04)]`}
+        className={`w-full ${maxWidthClass} rounded-2xl rounded-bl-sm border border-line bg-white px-4 py-3 text-sm leading-relaxed text-foreground shadow-[0_1px_3px_rgba(31,27,22,0.04)]`}
       >
         {hasThinking && (
           <ChatThinkingBlock
@@ -53,12 +53,12 @@ export function StreamingAssistantBubble({
             <ChatMarkdown content={smoothContent} streaming />
             <span
               aria-hidden="true"
-              className="inline-block ml-1 size-2 align-middle rounded-full bg-[#1D4ED8] animate-pulse"
+              className="inline-block ml-1 size-2 align-middle rounded-full bg-brand animate-pulse"
             />
           </div>
         ) : (
-          <div className="inline-flex items-center gap-2 text-xs text-[#5E554A]">
-            <Loader2 className="size-3.5 animate-spin text-[#1D4ED8]" />
+          <div className="inline-flex items-center gap-2 text-xs text-secondary-ink">
+            <Loader2 className="size-3.5 animate-spin text-brand" />
             <span className="font-medium">{queueNotice ?? status}</span>
           </div>
         )}
@@ -68,7 +68,7 @@ export function StreamingAssistantBubble({
         <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
           {toolActions.map((act, idx) => (
             <Badge key={idx} variant="success" className="font-medium">
-              <Icons8Icon name="check" className="size-3.5" />
+              <AppIcon name="check" className="size-3.5" />
               {act}
             </Badge>
           ))}

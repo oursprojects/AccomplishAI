@@ -106,10 +106,10 @@ export function Toaster() {
             className={cn(
               "pointer-events-auto flex items-start gap-2.5 rounded-xl border px-3.5 py-3 shadow-[0_8px_24px_rgba(31,27,22,0.08)] bg-white transition-[opacity,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]",
               isSuccess
-                ? "border-[#BCE3CA] text-[#14532D]"
+                ? "border-positive-line text-positive"
                 : isError
-                  ? "border-red-200 text-[#991B1B]"
-                  : "border-[#E6DFD3] text-[#1F1B16]",
+                  ? "border-red-200 text-danger"
+                  : "border-line text-foreground",
             )}
           >
             <span className="mt-0.5 shrink-0">
@@ -118,7 +118,7 @@ export function Toaster() {
               ) : isError ? (
                 <AlertCircle className="size-4 text-red-600" />
               ) : (
-                <Info className="size-4 text-[#1D4ED8]" />
+                <Info className="size-4 text-brand" />
               )}
             </span>
 
@@ -128,7 +128,7 @@ export function Toaster() {
                 <Link
                   href={item.action.href}
                   onClick={() => dismissToast(item.id)}
-                  className="inline-flex items-center rounded-md bg-[#1F1B16] px-2.5 py-1 text-xs font-medium text-[#F7F4EE] hover:bg-[#352F27] transition-colors"
+                  className="inline-flex items-center rounded-md bg-foreground px-2.5 py-1 text-xs font-medium text-canvas hover:bg-ink-hover transition-colors"
                 >
                   {item.action.label}
                 </Link>
@@ -139,7 +139,7 @@ export function Toaster() {
               type="button"
               onClick={() => dismissToast(item.id)}
               aria-label="Dismiss notification"
-              className="rounded-md p-1.5 text-[#5E554A] hover:bg-[#EFE9DF] hover:text-[#1F1B16] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/45 cursor-pointer shrink-0"
+              className="rounded-md p-1.5 text-secondary-ink hover:bg-inset hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/45 cursor-pointer shrink-0"
             >
               <X className="size-3.5" />
             </button>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Icons8Icon } from "@/components/icons/Icons8Icon";
+import { AppIcon } from "@/components/icons/AppIcon";
 
 type ChartType = "bar" | "line" | "area" | "pie" | "donut";
 
@@ -228,24 +228,24 @@ export function ChatChart({ spec }: { spec: ParsedChartSpec }) {
     !canSwitchToPie && (activeType === "pie" || activeType === "donut") ? "bar" : activeType;
 
   return (
-    <div className="my-2.5 rounded-xl border border-[#E6DFD3] bg-[#F7F4EE] p-3.5">
+    <div className="my-2.5 rounded-xl border border-line bg-canvas p-3.5">
       {/* Header + chart mode switcher */}
       <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <h4 className="text-xs sm:text-sm font-medium text-[#1F1B16] leading-snug">{spec.title}</h4>
-          {spec.subtitle && <p className="text-[11px] text-[#5E554A]">{spec.subtitle}</p>}
+          <h4 className="text-xs sm:text-sm font-medium text-foreground leading-snug">{spec.title}</h4>
+          {spec.subtitle && <p className="text-[11px] text-secondary-ink">{spec.subtitle}</p>}
         </div>
 
-        <div className="inline-flex items-center rounded-md border border-[#D9D2C5] bg-white p-0.5 text-[10px] font-medium">
+        <div className="inline-flex items-center rounded-md border border-control bg-white p-0.5 text-[10px] font-medium">
           <button
             type="button"
             onClick={() => setActiveType("bar")}
             title="Bar chart"
             className={`inline-flex items-center gap-1 rounded px-2 py-0.5 transition-colors duration-150 cursor-pointer ${
-              effectiveType === "bar" ? "bg-[#1F1B16] text-[#F7F4EE]" : "text-[#5E554A] hover:bg-[#EFE9DF]"
+              effectiveType === "bar" ? "bg-foreground text-canvas" : "text-secondary-ink hover:bg-inset"
             }`}
           >
-            <Icons8Icon name="chart" className="size-3.5" />
+            <AppIcon name="chart" className="size-3.5" />
             <span>Bar</span>
           </button>
           <button
@@ -254,11 +254,11 @@ export function ChatChart({ spec }: { spec: ParsedChartSpec }) {
             title="Line / Area chart"
             className={`inline-flex items-center gap-1 rounded px-2 py-0.5 transition-colors duration-150 cursor-pointer ${
               effectiveType === "line" || effectiveType === "area"
-                ? "bg-[#1F1B16] text-[#F7F4EE]"
-                : "text-[#5E554A] hover:bg-[#EFE9DF]"
+                ? "bg-foreground text-canvas"
+                : "text-secondary-ink hover:bg-inset"
             }`}
           >
-            <Icons8Icon name="analytics" className="size-3.5" />
+            <AppIcon name="analytics" className="size-3.5" />
             <span>Line</span>
           </button>
           {canSwitchToPie && (
@@ -268,11 +268,11 @@ export function ChatChart({ spec }: { spec: ParsedChartSpec }) {
               title="Pie / Donut chart"
               className={`inline-flex items-center gap-1 rounded px-2 py-0.5 transition-colors duration-150 cursor-pointer ${
                 effectiveType === "pie" || effectiveType === "donut"
-                  ? "bg-[#1F1B16] text-[#F7F4EE]"
-                  : "text-[#5E554A] hover:bg-[#EFE9DF]"
+                  ? "bg-foreground text-canvas"
+                  : "text-secondary-ink hover:bg-inset"
               }`}
             >
-              <Icons8Icon name="pie-chart" className="size-3.5" />
+              <AppIcon name="pie-chart" className="size-3.5" />
               <span>Pie</span>
             </button>
           )}
@@ -281,7 +281,7 @@ export function ChatChart({ spec }: { spec: ParsedChartSpec }) {
 
       {/* Multi-series legend */}
       {spec.series.length > 1 && (effectiveType === "bar" || effectiveType === "line" || effectiveType === "area") && (
-        <div className="mb-2 flex flex-wrap gap-3 text-[11px] text-[#5E554A]">
+        <div className="mb-2 flex flex-wrap gap-3 text-[11px] text-secondary-ink">
           {spec.series.map((s) => (
             <span key={s.name} className="inline-flex items-center gap-1.5 font-medium">
               <span className="size-2.5 rounded-full shrink-0" style={{ backgroundColor: s.color }} />
@@ -334,10 +334,10 @@ export function ChatChart({ spec }: { spec: ParsedChartSpec }) {
               {effectiveType === "donut" && <circle cx={80} cy={80} r={38} fill="#F7F4EE" />}
               {effectiveType === "donut" && (
                 <>
-                  <text x={80} y={76} textAnchor="middle" className="fill-[#1F1B16] text-[13px] font-medium tabular-nums">
+                  <text x={80} y={76} textAnchor="middle" className="fill-foreground text-[13px] font-medium tabular-nums">
                     {hovered ? formatVal(hovered.value, spec.unit) : formatVal(total, spec.unit)}
                   </text>
-                  <text x={80} y={91} textAnchor="middle" className="fill-[#7B7266] text-[9px] font-medium tabular-nums">
+                  <text x={80} y={91} textAnchor="middle" className="fill-muted-ink text-[9px] font-medium tabular-nums">
                     {hovered ? `${hovered.pct}%` : "Total"}
                   </text>
                 </>
@@ -356,10 +356,10 @@ export function ChatChart({ spec }: { spec: ParsedChartSpec }) {
                 >
                   <span className="flex items-center gap-2 min-w-0">
                     <span className="size-2.5 rounded-full shrink-0" style={{ backgroundColor: sl.color }} />
-                    <span className="truncate font-medium text-[#1F1B16]">{sl.label}</span>
+                    <span className="truncate font-medium text-foreground">{sl.label}</span>
                   </span>
-                  <span className="shrink-0 tabular-nums text-[#5E554A]">
-                    <strong className="font-medium text-[#1F1B16]">{formatVal(sl.value, spec.unit)}</strong> ({sl.pct}%)
+                  <span className="shrink-0 tabular-nums text-secondary-ink">
+                    <strong className="font-medium text-foreground">{formatVal(sl.value, spec.unit)}</strong> ({sl.pct}%)
                   </span>
                 </div>
               ))}
@@ -392,7 +392,7 @@ export function ChatChart({ spec }: { spec: ParsedChartSpec }) {
                 return (
                   <g key={t}>
                     <line x1={padLeft} y1={y} x2={w - padRight} y2={y} stroke="#E6DFD3" strokeDasharray="3 3" />
-                    <text x={padLeft - 6} y={y + 3} textAnchor="end" className="fill-[#7B7266] text-[9px] tabular-nums">
+                    <text x={padLeft - 6} y={y + 3} textAnchor="end" className="fill-muted-ink text-[9px] tabular-nums">
                       {Number.isInteger(val) ? val : val.toFixed(1)}
                     </text>
                   </g>
@@ -441,7 +441,7 @@ export function ChatChart({ spec }: { spec: ParsedChartSpec }) {
                                 x={bx + barW / 2}
                                 y={Math.max(10, by - 4)}
                                 textAnchor="middle"
-                                className="fill-[#5E554A] text-[9px] font-medium tabular-nums"
+                                className="fill-secondary-ink text-[9px] font-medium tabular-nums"
                               >
                                 {formatVal(v)}
                               </text>
@@ -454,7 +454,7 @@ export function ChatChart({ spec }: { spec: ParsedChartSpec }) {
                           x={padLeft + colW * i + colW / 2}
                           y={h - 10}
                           textAnchor="middle"
-                          className="fill-[#5E554A] text-[9px] font-medium"
+                          className="fill-secondary-ink text-[9px] font-medium"
                         >
                           {label.length > 11 ? `${label.slice(0, 10)}…` : label}
                         </text>
@@ -523,7 +523,7 @@ export function ChatChart({ spec }: { spec: ParsedChartSpec }) {
                       x={x}
                       y={h - 10}
                       textAnchor="middle"
-                      className="fill-[#5E554A] text-[9px] font-medium"
+                      className="fill-secondary-ink text-[9px] font-medium"
                     >
                       {label.length > 10 ? `${label.slice(0, 9)}…` : label}
                     </text>
@@ -534,22 +534,22 @@ export function ChatChart({ spec }: { spec: ParsedChartSpec }) {
             {/* Interactive Hover Readout */}
             <div
               aria-live="polite"
-              className="flex min-h-5 items-center justify-between rounded-lg bg-white px-2.5 py-1 text-[11px] text-[#5E554A] border border-[#E6DFD3]"
+              className="flex min-h-5 items-center justify-between rounded-lg bg-white px-2.5 py-1 text-[11px] text-secondary-ink border border-line"
             >
               {hoverIdx !== null ? (
                 <>
-                  <span className="font-medium text-[#1F1B16]">{spec.labels[hoverIdx]}</span>
+                  <span className="font-medium text-foreground">{spec.labels[hoverIdx]}</span>
                   <span className="flex flex-wrap gap-3 tabular-nums">
                     {spec.series.map((s) => (
                       <span key={s.name}>
                         {spec.series.length > 1 ? `${s.name}: ` : ""}
-                        <strong className="font-medium text-[#1F1B16]">{formatVal(s.values[hoverIdx] ?? 0, spec.unit)}</strong>
+                        <strong className="font-medium text-foreground">{formatVal(s.values[hoverIdx] ?? 0, spec.unit)}</strong>
                       </span>
                     ))}
                   </span>
                 </>
               ) : (
-                <span className="text-[#7B7266]">Hover or focus a bar, point, or slice for exact values</span>
+                <span className="text-muted-ink">Hover or focus a bar, point, or slice for exact values</span>
               )}
             </div>
           </div>

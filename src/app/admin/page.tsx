@@ -6,6 +6,8 @@ import { ALLOWED_TEXT_MODELS, getUserQuotaStatus, isAdminUser, loadAdminDashboar
 import { getAiProvidersConfig } from "@/lib/ai-providers-server";
 import { getGroqPoolSnapshot } from "@/lib/ai/rate-limiter";
 import { getUser } from "@/lib/supabase/server";
+import { PageHeading } from "@/components/ui/page-heading";
+import { Button } from "@/components/ui/button";
 import { AppShell } from "@/components/AppShell";
 import { AdminClient } from "@/components/AdminClient";
 import { AdminRequestsAndProviders, type AccountRequestRow } from "@/components/AdminRequestsAndProviders";
@@ -20,8 +22,8 @@ async function AdminContent() {
       <AppShell userEmail={user.email ?? ""}>
         <section className="workspace-surface mx-auto max-w-xl p-6 sm:p-9">
           <h1 className="text-2xl font-semibold">Admin access required</h1>
-          <p className="mt-2 text-sm text-[#5E554A]">This page is available to workspace administrators. Contact your administrator if you need access.</p>
-          <Link className="mt-5 inline-flex rounded-lg bg-[#1D4ED8] px-4 py-2 text-sm font-medium text-white" href="/">Back to My Reports</Link>
+          <p className="mt-2 text-sm text-secondary-ink">This page is available to workspace administrators. Contact your administrator if you need access.</p>
+          <Button asChild className="mt-5"><Link href="/">Back to My Reports</Link></Button>
         </section>
       </AppShell>
     );
@@ -42,7 +44,8 @@ async function AdminContent() {
 
   return (
     <AppShell userEmail={user.email ?? ""} quota={quota}>
-      <div className="mx-auto max-w-6xl space-y-6 pb-8">
+      <div className="workspace-page">
+        <PageHeading title="Administration" description="Manage access requests, AI connections, and workspace limits." />
         <AdminRequestsAndProviders
           key={initialRequests.map((r) => `${r.id}:${r.status}`).join("|")}
           initialRequests={initialRequests}

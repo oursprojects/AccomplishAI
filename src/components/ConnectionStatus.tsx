@@ -21,7 +21,7 @@ export function ConnectionStatus() {
   if (online) return null;
 
   return (
-    <div role="status" className="sticky top-0 z-50 flex items-center justify-center gap-2 bg-[#FDF1D4] px-4 py-2 text-center text-sm text-[#5B3D0F]">
+    <div role="status" className="sticky top-0 z-50 flex items-center justify-center gap-2 bg-warning-soft px-4 py-2 text-center text-sm text-warning">
       <WifiOff className="size-4 shrink-0" aria-hidden="true" />
       <span>You’re offline. Reconnect to sign in, sync changes, or use AI.</span>
     </div>
@@ -36,10 +36,10 @@ export function RequestProgress({ label, slowLabel }: { label: string; slowLabel
   }, []);
 
   return (
-    <div role="status" className="space-y-2 rounded-xl border border-[#D7E1F7] bg-[#F4F7FD] px-3 py-2.5 text-sm text-[#263B67]">
+    <div role="status" className="space-y-2 rounded-xl border border-brand-line bg-brand-soft px-3 py-2.5 text-sm text-brand-strong">
       <p>{slow ? slowLabel : label}</p>
-      <div aria-hidden="true" className="h-1 overflow-hidden rounded-full bg-[#D7E1F7]">
-        <div className="archival-progress-bar h-full w-1/3 rounded-full bg-[#1D4ED8]" />
+      <div aria-hidden="true" className="h-1 overflow-hidden rounded-full bg-brand-line">
+        <div className="archival-progress-bar h-full w-1/3 rounded-full bg-brand" />
       </div>
     </div>
   );

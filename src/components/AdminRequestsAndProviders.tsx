@@ -12,7 +12,7 @@ import {
   type AiProvidersRuntimeConfig,
   type AiRoutingMode,
 } from "@/lib/ai-providers-shared";
-import { Icons8Icon } from "@/components/icons/Icons8Icon";
+import { AppIcon } from "@/components/icons/AppIcon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -405,14 +405,14 @@ export function AdminRequestsAndProviders({
       <Card className="p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-sm font-medium text-[#1F1B16] flex items-center gap-2">
-              <Icons8Icon name="approval" className="size-4.5" />
+            <h2 className="text-sm font-medium text-foreground flex items-center gap-2">
+              <AppIcon name="approval" className="size-4.5" />
               <span>Intern Account Access Requests</span>
               <Badge variant={pendingRequests.length > 0 ? "warning" : "outline"} className="tabular-nums">
                 {pendingRequests.length} Pending
               </Badge>
             </h2>
-            <p className="text-xs text-[#5E554A] mt-0.5">
+            <p className="text-xs text-secondary-ink mt-0.5">
               Review intern sign-up requests (email or Google) before granting workspace access
             </p>
           </div>
@@ -425,7 +425,7 @@ export function AdminRequestsAndProviders({
               disabled={refreshingReqs}
               onClick={() => void refreshRequestsList()}
             >
-              <Icons8Icon name="refresh" className={`size-3.5 ${refreshingReqs ? "animate-spin" : ""}`} />
+              <AppIcon name="refresh" className={`size-3.5 ${refreshingReqs ? "animate-spin" : ""}`} />
               <span>Refresh</span>
             </Button>
             {reviewedRequests.length > 0 && (
@@ -442,19 +442,19 @@ export function AdminRequestsAndProviders({
         </div>
 
         {!schemaReady ? (
-          <div className="rounded-xl border border-dashed border-[#D9D2C5] bg-[#F7F4EE] px-4 py-3 text-xs text-[#5E554A]">
-            Run <code className="font-mono text-[#1F1B16]">supabase/migrations/0018_requests_and_ai_providers.sql</code> and <code className="font-mono text-[#1F1B16]">0019_account_requests_clerk_rls.sql</code> in Supabase SQL Editor to enable intern approval requests and external AI API persistence.
+          <div className="rounded-xl border border-dashed border-control bg-canvas px-4 py-3 text-xs text-secondary-ink">
+            Run <code className="font-mono text-foreground">supabase/migrations/0018_requests_and_ai_providers.sql</code> and <code className="font-mono text-foreground">0019_account_requests_clerk_rls.sql</code> in Supabase SQL Editor to enable intern approval requests and external AI API persistence.
           </div>
         ) : reqLoadError ? (
-          <div className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-xs text-[#991B1B]">
+          <div className="rounded-xl border border-danger-line bg-danger-soft px-4 py-3 text-xs text-danger">
             Could not read access requests ({reqLoadError}). Ensure <code className="font-mono">0019_account_requests_clerk_rls.sql</code> is applied in Supabase SQL Editor.
           </div>
         ) : pendingRequests.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-[#E6DFD3] bg-[#F7F4EE]/60 px-4 py-3 text-xs text-[#7B7266]">
+          <div className="rounded-xl border border-dashed border-line bg-canvas/60 px-4 py-3 text-xs text-muted-ink">
             No pending intern requests right now.
           </div>
         ) : (
-          <div className="divide-y divide-[#E6DFD3] rounded-xl border border-[#E6DFD3] bg-white overflow-hidden">
+          <div className="divide-y divide-line rounded-xl border border-line bg-white overflow-hidden">
             {pendingRequests.map((reqRow) => (
               <div
                 key={reqRow.id}
@@ -462,11 +462,11 @@ export function AdminRequestsAndProviders({
               >
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-medium text-[#1F1B16] truncate">
+                    <span className="text-sm font-medium text-foreground truncate">
                       {reqRow.full_name || "Intern Applicant"}
                     </span>
                     <Badge variant="outline" className="gap-1 text-[11px]">
-                      <Icons8Icon
+                      <AppIcon
                         name={reqRow.auth_provider === "google" ? "google" : "mail"}
                         className="size-3.5"
                       />
@@ -476,7 +476,7 @@ export function AdminRequestsAndProviders({
                       {reqRow.office || "DNX"}
                     </Badge>
                   </div>
-                  <p className="text-xs text-[#5E554A] font-mono truncate">
+                  <p className="text-xs text-secondary-ink font-mono truncate">
                     {reqRow.email} · Requested {formatShortDate(reqRow.created_at)}
                   </p>
                 </div>
@@ -488,9 +488,9 @@ export function AdminRequestsAndProviders({
                     variant="outline"
                     disabled={reviewingId !== null}
                     onClick={() => void handleReviewRequest(reqRow, "reject")}
-                    className="border-[#FECACA] text-[#991B1B] hover:bg-[#FEF2F2]"
+                    className="border-danger-line text-danger hover:bg-danger-soft"
                   >
-                    <Icons8Icon name="cancel" className="size-3.5" />
+                    <AppIcon name="cancel" className="size-3.5" />
                     <span>Decline</span>
                   </Button>
                   <Button
@@ -503,7 +503,7 @@ export function AdminRequestsAndProviders({
                     {reviewingId === reqRow.id ? (
                       <Loader2 className="size-3.5 animate-spin" />
                     ) : (
-                      <Icons8Icon name="approval" className="size-3.5" />
+                      <AppIcon name="approval" className="size-3.5" />
                     )}
                     <span>Approve</span>
                   </Button>
@@ -514,15 +514,15 @@ export function AdminRequestsAndProviders({
         )}
 
         {showReviewedHistory && reviewedRequests.length > 0 && (
-          <div className="rounded-xl border border-[#E6DFD3] bg-[#F7F4EE]/70 p-3 space-y-2">
-            <p className="text-xs font-medium text-[#5E554A]">Previously Reviewed Requests</p>
+          <div className="rounded-xl border border-line bg-canvas/70 p-3 space-y-2">
+            <p className="text-xs font-medium text-secondary-ink">Previously Reviewed Requests</p>
             <div className="space-y-1.5">
               {reviewedRequests.map((r) => (
                 <div
                   key={r.id}
-                  className="flex flex-wrap items-center justify-between gap-2 text-xs bg-white rounded-lg border border-[#E6DFD3] px-3 py-2"
+                  className="flex flex-wrap items-center justify-between gap-2 text-xs bg-white rounded-lg border border-line px-3 py-2"
                 >
-                  <span className="font-mono text-[#1F1B16] truncate">
+                  <span className="font-mono text-foreground truncate">
                     {r.email} ({r.full_name || "No name"})
                   </span>
                   <Badge variant={r.status === "approved" ? "success" : "destructive"}>
@@ -539,11 +539,11 @@ export function AdminRequestsAndProviders({
       <Card className="p-5 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
-            <h2 className="text-sm font-medium text-[#1F1B16] flex items-center gap-2">
-              <Icons8Icon name="api-settings" className="size-4.5" />
+            <h2 className="text-sm font-medium text-foreground flex items-center gap-2">
+              <AppIcon name="api-settings" className="size-4.5" />
               <span>AI Service Connections &amp; Fallback Routing</span>
             </h2>
-            <p className="text-xs text-[#5E554A] mt-0.5">
+            <p className="text-xs text-secondary-ink mt-0.5">
               Connect Gemini, Claude, OpenAI, OpenRouter, additional Groq keys, or custom endpoints with fallback chains and model auto-choose
             </p>
           </div>
@@ -560,21 +560,21 @@ export function AdminRequestsAndProviders({
               setEditorOpen(true);
             }}
           >
-            <Icons8Icon name="plus" className="size-4" />
+            <AppIcon name="plus" className="size-4" />
             <span>Connect API</span>
           </Button>
         </div>
 
         {/* Connected APIs Summary Strip */}
-        <div className="rounded-xl border border-[#E6DFD3] bg-[#F7F4EE] p-3.5 space-y-3">
+        <div className="rounded-xl border border-line bg-canvas p-3.5 space-y-3">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="font-medium text-[#1F1B16] flex items-center gap-1.5">
-                <Icons8Icon name="globe" className="size-4" />
+              <span className="font-medium text-foreground flex items-center gap-1.5">
+                <AppIcon name="globe" className="size-4" />
                 <span>Connected APIs ({activeProviders.length}):</span>
               </span>
               {activeProviders.length === 0 ? (
-                <span className="text-[#7B7266]">Built-in server pool active (no external APIs linked yet)</span>
+                <span className="text-muted-ink">Built-in server pool active (no external APIs linked yet)</span>
               ) : (
                 activeProviders.map((p) => (
                   <Badge
@@ -582,7 +582,7 @@ export function AdminRequestsAndProviders({
                     variant={p.lastStatus === "error" ? "destructive" : "success"}
                     className="gap-1 font-medium"
                   >
-                    <Icons8Icon name="api" className="size-3.5" />
+                    <AppIcon name="api" className="size-3.5" />
                     <span>{p.label}</span>
                     <span className="font-mono text-[10px] opacity-80">({p.defaultModel})</span>
                   </Badge>
@@ -591,7 +591,7 @@ export function AdminRequestsAndProviders({
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
-              <label htmlFor="ai-routing-mode" className="text-xs font-medium text-[#5E554A]">
+              <label htmlFor="ai-routing-mode" className="text-xs font-medium text-secondary-ink">
                 Routing:
               </label>
               <select
@@ -603,7 +603,7 @@ export function AdminRequestsAndProviders({
                   setRoutingMode(next);
                   void persistConfig(next, providers);
                 }}
-                className="rounded-lg border border-[#D9D2C5] bg-white px-2.5 py-1.5 text-xs font-medium text-[#1F1B16] cursor-pointer"
+                className="rounded-lg border border-control bg-white px-2.5 py-1.5 text-xs font-medium text-foreground cursor-pointer"
               >
                 <option value="manual">Manual Priority &amp; Fallback</option>
                 <option value="auto">Auto Choose (Smart Provider Rotation)</option>
@@ -623,12 +623,12 @@ export function AdminRequestsAndProviders({
               return (
                 <div
                   key={p.id}
-                  className="rounded-xl border border-[#E6DFD3] bg-white p-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+                  className="rounded-xl border border-line bg-white p-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
                 >
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <Icons8Icon name="api" className="size-4 shrink-0" />
-                      <span className="text-sm font-medium text-[#1F1B16]">{p.label}</span>
+                      <AppIcon name="api" className="size-4 shrink-0" />
+                      <span className="text-sm font-medium text-foreground">{p.label}</span>
                       <Badge variant="outline" className="font-mono text-[11px] uppercase">
                         {p.kind}
                       </Badge>
@@ -646,20 +646,20 @@ export function AdminRequestsAndProviders({
                         </Badge>
                       )}
                       {p.autoChooseModel && allModels.length > 1 && (
-                        <Badge variant="outline" className="text-[#1D4ED8] border-[#BFDBFE] bg-[#EFF6FF]">
+                        <Badge variant="outline" className="text-brand border-brand-line bg-brand-soft">
                           Auto-Choose ({allModels.length} models)
                         </Badge>
                       )}
                       {p.tokenSaver !== false && (
-                        <Badge variant="outline" className="text-[#14532D] border-[#BCE3CA] bg-[#EEF8F2]">
+                        <Badge variant="outline" className="text-positive border-positive-line bg-positive-soft">
                           Token Saver ON
                         </Badge>
                       )}
                     </div>
-                    <p className="text-xs text-[#5E554A] font-mono truncate">
+                    <p className="text-xs text-secondary-ink font-mono truncate">
                       {p.endpointUrl} · Key: {p.maskedApiKey || "saved"} · Primary: {p.defaultModel}
                     </p>
-                    <p className="text-xs text-[#7B7266]">
+                    <p className="text-xs text-muted-ink">
                       Priority #{p.priority} ({p.priority < 50 ? "Primary before built-in" : "Fallback after built-in"})
                       {allModels.length > 1 ? ` · Models: ${allModels.join(" → ")}` : ""}
                       {fallbackTarget ? ` · Next fallback API: ${fallbackTarget}` : ""}
@@ -677,7 +677,7 @@ export function AdminRequestsAndProviders({
                       {testingId === p.id ? (
                         <Loader2 className="size-3.5 animate-spin" />
                       ) : (
-                        <Icons8Icon name="refresh" className="size-3.5" />
+                        <AppIcon name="refresh" className="size-3.5" />
                       )}
                       <span>Test</span>
                     </Button>
@@ -723,7 +723,7 @@ export function AdminRequestsAndProviders({
                       }
                       aria-label={`Remove ${p.label}`}
                     >
-                      <Trash2 className="size-4 text-[#991B1B]" />
+                      <Trash2 className="size-4 text-danger" />
                     </Button>
                   </div>
                 </div>
@@ -736,12 +736,12 @@ export function AdminRequestsAndProviders({
         {editorOpen && (
           <form
             onSubmit={(e) => void handleSaveDraftProvider(e)}
-            className="rounded-xl border border-[#BFDBFE] bg-[#F7F4EE] p-4 space-y-4"
+            className="rounded-xl border border-brand-line bg-canvas p-4 space-y-4"
           >
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E6DFD3] pb-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2.5">
               <div className="flex items-center gap-2">
-                <Icons8Icon name="api" className="size-4.5" />
-                <h3 className="text-sm font-medium text-[#1F1B16]">
+                <AppIcon name="api" className="size-4.5" />
+                <h3 className="text-sm font-medium text-foreground">
                   {draft.id ? `Edit ${draft.label}` : "Connect New AI Service"}
                 </h3>
               </div>
@@ -752,7 +752,7 @@ export function AdminRequestsAndProviders({
 
             {/* Provider Presets */}
             <div className="space-y-1.5">
-              <span className="block text-xs font-medium text-[#5E554A]">
+              <span className="block text-xs font-medium text-secondary-ink">
                 Select Service Preset <Badge variant="outline" className="ml-1 text-[10px]">Required</Badge>
               </span>
               <div className="flex flex-wrap gap-1.5">
@@ -776,8 +776,8 @@ export function AdminRequestsAndProviders({
                       }}
                       className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
                         active
-                          ? "border-[#1D4ED8] bg-[#1D4ED8] text-white"
-                          : "border-[#D9D2C5] bg-white text-[#1F1B16] hover:bg-[#EFE9DF]"
+                          ? "border-brand bg-brand text-white"
+                          : "border-control bg-white text-foreground hover:bg-inset"
                       }`}
                     >
                       {preset.name}
@@ -785,13 +785,13 @@ export function AdminRequestsAndProviders({
                   );
                 })}
               </div>
-              <p className="text-[11px] text-[#7B7266]">{AI_PROVIDER_PRESETS[draft.kind].notes}</p>
+              <p className="text-[11px] text-muted-ink">{AI_PROVIDER_PRESETS[draft.kind].notes}</p>
             </div>
 
             {/* Required Connection Fields */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="flex items-center gap-1.5 text-xs font-medium text-[#1F1B16] mb-1">
+                <label className="flex items-center gap-1.5 text-xs font-medium text-foreground mb-1">
                   <span>Connection Name</span>
                   <Badge variant="destructive" className="text-[10px] px-1.5 py-0">Required</Badge>
                 </label>
@@ -805,7 +805,7 @@ export function AdminRequestsAndProviders({
               </div>
 
               <div>
-                <label className="flex items-center gap-1.5 text-xs font-medium text-[#1F1B16] mb-1">
+                <label className="flex items-center gap-1.5 text-xs font-medium text-foreground mb-1">
                   <span>API Endpoint URL</span>
                   <Badge variant="destructive" className="text-[10px] px-1.5 py-0">Required</Badge>
                 </label>
@@ -820,7 +820,7 @@ export function AdminRequestsAndProviders({
               </div>
 
               <div>
-                <label className="flex items-center gap-1.5 text-xs font-medium text-[#1F1B16] mb-1">
+                <label className="flex items-center gap-1.5 text-xs font-medium text-foreground mb-1">
                   <span>API Key</span>
                   <Badge variant={draft.id ? "outline" : "destructive"} className="text-[10px] px-1.5 py-0">
                     {draft.id ? "Optional on edit (keeps current)" : "Required"}
@@ -839,7 +839,7 @@ export function AdminRequestsAndProviders({
               </div>
 
               <div>
-                <label className="flex items-center gap-1.5 text-xs font-medium text-[#1F1B16] mb-1">
+                <label className="flex items-center gap-1.5 text-xs font-medium text-foreground mb-1">
                   <span>Primary Model ID</span>
                   <Badge variant="destructive" className="text-[10px] px-1.5 py-0">Required</Badge>
                 </label>
@@ -847,7 +847,7 @@ export function AdminRequestsAndProviders({
                   <select
                     value={draft.defaultModel}
                     onChange={(e) => setDraft({ ...draft, defaultModel: e.target.value })}
-                    className="w-full rounded-lg border border-[#D9D2C5] bg-white px-2.5 py-2 font-mono text-xs text-[#1F1B16]"
+                    className="w-full rounded-lg border border-control bg-white px-2.5 py-2 font-mono text-xs text-foreground"
                   >
                     {GEMINI_FREE_MODEL_CATALOG.filter(
                       (m) => m.category === "text" || m.category === "gemma",
@@ -870,13 +870,13 @@ export function AdminRequestsAndProviders({
             </div>
 
             {draft.kind === "gemini" && (
-              <div className="rounded-xl border border-[#C7D7FE] bg-[#EEF4FF]/70 p-3 space-y-2.5">
+              <div className="rounded-xl border border-brand-line bg-brand-soft/70 p-3 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <p className="text-xs font-medium text-[#1F1B16]">
+                    <p className="text-xs font-medium text-foreground">
                       Single-Key Free Gemini, Gemma &amp; Unlimited Live Stack
                     </p>
-                    <p className="text-[11px] text-[#5E554A]">
+                    <p className="text-[11px] text-secondary-ink">
                       Only active free-tier models are listed. Your one API key also enables{" "}
                       <code className="font-mono">gemini-3.8-live</code> / <code className="font-mono">gemini-4-live</code> (Live Voice) and{" "}
                       <code className="font-mono">gemini-3.5-transcribe-live</code> (Unlimited Dictation).
@@ -935,10 +935,10 @@ export function AdminRequestsAndProviders({
                         }}
                         className={`rounded-md border px-2 py-1 text-[11px] font-mono transition-colors ${
                           isLiveOrStt
-                            ? "border-[#BCE3CA] bg-[#EEF8F2] text-[#14532D] cursor-default"
+                            ? "border-positive-line bg-positive-soft text-positive cursor-default"
                             : active
-                              ? "border-[#1D4ED8] bg-[#1D4ED8] text-white cursor-pointer"
-                              : "border-[#D9D2C5] bg-white text-[#5E554A] hover:bg-[#EFE9DF] cursor-pointer"
+                              ? "border-brand bg-brand text-white cursor-pointer"
+                              : "border-control bg-white text-secondary-ink hover:bg-inset cursor-pointer"
                         }`}
                       >
                         {m.id} · {m.rpd}
@@ -950,11 +950,11 @@ export function AdminRequestsAndProviders({
             )}
 
             {/* Optional Model Fallback, Auto-Choose & Advanced Options */}
-            <div className="rounded-xl border border-[#E6DFD3] bg-white p-3 space-y-3">
+            <div className="rounded-xl border border-line bg-white p-3 space-y-3">
               <button
                 type="button"
                 onClick={() => setShowOptionalFields((v) => !v)}
-                className="w-full flex items-center justify-between text-xs font-medium text-[#1F1B16] cursor-pointer"
+                className="w-full flex items-center justify-between text-xs font-medium text-foreground cursor-pointer"
               >
                 <span className="flex items-center gap-2">
                   <span>Fallback Models, Auto-Choose &amp; Optional Settings</span>
@@ -964,10 +964,10 @@ export function AdminRequestsAndProviders({
               </button>
 
               {showOptionalFields && (
-                <div className="space-y-3 pt-2 border-t border-[#E6DFD3]">
+                <div className="space-y-3 pt-2 border-t border-line">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="flex items-center gap-1.5 text-xs font-medium text-[#5E554A] mb-1">
+                      <label className="flex items-center gap-1.5 text-xs font-medium text-secondary-ink mb-1">
                         <span>Fallback Models (comma-separated)</span>
                         <Badge variant="outline" className="text-[10px]">Optional</Badge>
                       </label>
@@ -980,14 +980,14 @@ export function AdminRequestsAndProviders({
                     </div>
 
                     <div>
-                      <label className="flex items-center gap-1.5 text-xs font-medium text-[#5E554A] mb-1">
+                      <label className="flex items-center gap-1.5 text-xs font-medium text-secondary-ink mb-1">
                         <span>Fallback to Another Connected API</span>
                         <Badge variant="outline" className="text-[10px]">Optional</Badge>
                       </label>
                       <select
                         value={draft.fallbackProviderId}
                         onChange={(e) => setDraft({ ...draft, fallbackProviderId: e.target.value })}
-                        className="w-full rounded-lg border border-[#D9D2C5] bg-white px-2.5 py-2 text-xs text-[#1F1B16]"
+                        className="w-full rounded-lg border border-control bg-white px-2.5 py-2 text-xs text-foreground"
                       >
                         <option value="">Built-in default pool</option>
                         {providers
@@ -1002,24 +1002,24 @@ export function AdminRequestsAndProviders({
                   </div>
 
                   <div className="space-y-2">
-                    <label className="flex items-center gap-2 text-xs font-medium text-[#1F1B16] cursor-pointer">
+                    <label className="flex items-center gap-2 text-xs font-medium text-foreground cursor-pointer">
                       <input
                         type="checkbox"
                         checked={draft.autoChooseModel}
                         onChange={(e) => setDraft({ ...draft, autoChooseModel: e.target.checked })}
-                        className="size-4 accent-[#1D4ED8]"
+                        className="size-4 accent-brand"
                       />
                       <span>
                         Auto-Choose from this API&apos;s model list (rotates &amp; falls back automatically across Primary + Fallback models)
                       </span>
                     </label>
 
-                    <label className="flex items-center gap-2 text-xs font-medium text-[#14532D] cursor-pointer">
+                    <label className="flex items-center gap-2 text-xs font-medium text-positive cursor-pointer">
                       <input
                         type="checkbox"
                         checked={draft.tokenSaver}
                         onChange={(e) => setDraft({ ...draft, tokenSaver: e.target.checked })}
-                        className="size-4 accent-[#14532D]"
+                        className="size-4 accent-positive"
                       />
                       <span>
                         Token Saver Mode (Recommended — compacts empty report fields, trims history for 16K-TPM Gemma models, and skips unused tool schemas)
@@ -1029,7 +1029,7 @@ export function AdminRequestsAndProviders({
 
                   <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
                     <div>
-                      <label className="block text-xs text-[#5E554A] mb-1">Priority (1 = First)</label>
+                      <label className="block text-xs text-secondary-ink mb-1">Priority (1 = First)</label>
                       <Input
                         type="number"
                         min={1}
@@ -1038,10 +1038,10 @@ export function AdminRequestsAndProviders({
                         onChange={(e) => setDraft({ ...draft, priority: Number(e.target.value) || 10 })}
                         className="text-xs font-mono"
                       />
-                      <span className="text-[10px] text-[#7B7266]">&lt;50 runs first · 50+ fallback</span>
+                      <span className="text-[10px] text-muted-ink">&lt;50 runs first · 50+ fallback</span>
                     </div>
                     <div>
-                      <label className="block text-xs text-[#5E554A] mb-1">API Protocol</label>
+                      <label className="block text-xs text-secondary-ink mb-1">API Protocol</label>
                       <select
                         value={draft.apiFormat}
                         onChange={(e) =>
@@ -1050,14 +1050,14 @@ export function AdminRequestsAndProviders({
                             apiFormat: e.target.value as "openai_compatible" | "anthropic_messages",
                           })
                         }
-                        className="w-full rounded-lg border border-[#D9D2C5] bg-white px-2 py-2 text-xs"
+                        className="w-full rounded-lg border border-control bg-white px-2 py-2 text-xs"
                       >
                         <option value="openai_compatible">OpenAI-Compatible</option>
                         <option value="anthropic_messages">Anthropic Messages</option>
                       </select>
                     </div>
                     <div>
-                      <label className="block text-xs text-[#5E554A] mb-1">Timeout (sec)</label>
+                      <label className="block text-xs text-secondary-ink mb-1">Timeout (sec)</label>
                       <Input
                         type="number"
                         min={5}
@@ -1069,7 +1069,7 @@ export function AdminRequestsAndProviders({
                       />
                     </div>
                     <div>
-                      <label className="block text-xs text-[#5E554A] mb-1">Temperature</label>
+                      <label className="block text-xs text-secondary-ink mb-1">Temperature</label>
                       <Input
                         type="number"
                         step="0.1"
@@ -1085,7 +1085,7 @@ export function AdminRequestsAndProviders({
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <div>
-                      <label className="block text-xs text-[#5E554A] mb-1">Organization / Project ID (opt.)</label>
+                      <label className="block text-xs text-secondary-ink mb-1">Organization / Project ID (opt.)</label>
                       <Input
                         value={draft.organizationId}
                         onChange={(e) => setDraft({ ...draft, organizationId: e.target.value })}
@@ -1094,7 +1094,7 @@ export function AdminRequestsAndProviders({
                       />
                     </div>
                     <div>
-                      <label className="block text-xs text-[#5E554A] mb-1">Custom Headers JSON (opt.)</label>
+                      <label className="block text-xs text-secondary-ink mb-1">Custom Headers JSON (opt.)</label>
                       <Input
                         value={draft.customHeadersJson}
                         onChange={(e) => setDraft({ ...draft, customHeadersJson: e.target.value })}
@@ -1118,7 +1118,7 @@ export function AdminRequestsAndProviders({
                 {testingId === "draft" ? (
                   <Loader2 className="size-3.5 animate-spin" />
                 ) : (
-                  <Icons8Icon name="refresh" className="size-3.5" />
+                  <AppIcon name="refresh" className="size-3.5" />
                 )}
                 <span>Test Connection</span>
               </Button>

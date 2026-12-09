@@ -88,10 +88,10 @@ function SsoCallbackHandler() {
   }, [loaded, handleRedirectCallback, searchParams, signOut]);
 
   return (
-    <div className="min-h-dvh bg-[#F7F4EE] flex items-center justify-center p-6">
-      <div className="flex flex-col items-center gap-3 rounded-xl border border-[#E6DFD3] bg-white px-6 py-5 shadow-sm">
-        <Loader2 className="size-6 animate-spin text-[#1D4ED8]" />
-        <p className="text-sm font-medium text-[#1F1B16]">{statusText}</p>
+    <div className="min-h-dvh bg-canvas flex items-center justify-center p-6">
+      <div className="flex flex-col items-center gap-3 rounded-xl border border-line bg-white px-6 py-5 shadow-sm">
+        <Loader2 className="size-6 animate-spin text-brand" />
+        <p className="text-sm font-medium text-foreground">{statusText}</p>
       </div>
     </div>
   );
@@ -101,8 +101,8 @@ export default function SsoCallbackPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-dvh bg-[#F7F4EE] flex items-center justify-center p-6">
-          <Loader2 className="size-6 animate-spin text-[#1D4ED8]" />
+        <div className="min-h-dvh bg-canvas flex items-center justify-center p-6">
+          <Loader2 className="size-6 animate-spin text-brand" />
         </div>
       }
     >

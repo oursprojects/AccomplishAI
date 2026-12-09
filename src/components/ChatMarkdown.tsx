@@ -36,7 +36,7 @@ function renderInline(text: string): React.ReactNode[] {
             key={i}
             href={href}
             {...(isExternal ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-            className="font-medium text-[#1D4ED8] underline underline-offset-2 hover:text-[#1E40AF]"
+            className="font-medium text-brand underline underline-offset-2 hover:text-brand-strong"
           >
             {label}
           </a>
@@ -46,21 +46,21 @@ function renderInline(text: string): React.ReactNode[] {
     }
     if (tok.startsWith("**") && tok.endsWith("**") && tok.length > 4) {
       return (
-        <strong key={i} className="font-medium text-[#1F1B16]">
+        <strong key={i} className="font-medium text-foreground">
           {tok.slice(2, -2)}
         </strong>
       );
     }
     if (tok.startsWith("*") && tok.endsWith("*") && tok.length > 2) {
       return (
-        <em key={i} className="italic text-[#5E554A]">
+        <em key={i} className="italic text-secondary-ink">
           {tok.slice(1, -1)}
         </em>
       );
     }
     if (tok.startsWith("`") && tok.endsWith("`") && tok.length > 2) {
       return (
-        <code key={i} className="rounded bg-[#EFE9DF] px-1 py-0.5 font-mono text-[12px] text-[#1F1B16]">
+        <code key={i} className="rounded bg-inset px-1 py-0.5 font-mono text-[12px] text-foreground">
           {tok.slice(1, -1)}
         </code>
       );
@@ -83,8 +83,8 @@ function CodeBlockCard({ lang, code }: { lang: string; code: string }) {
   }
 
   return (
-    <div className="my-2 overflow-hidden rounded-xl border border-[#352F27] bg-[#1F1B16] text-[#F7F4EE]">
-      <div className="flex items-center justify-between border-b border-white/10 bg-[#29241E] px-3 py-1.5 text-[11px] text-[#F7F4EE]/75">
+    <div className="my-2 overflow-hidden rounded-xl border border-ink-hover bg-foreground text-canvas">
+      <div className="flex items-center justify-between border-b border-white/10 bg-ink-hover px-3 py-1.5 text-[11px] text-canvas/75">
         <span className="font-mono uppercase">{lang || "code"}</span>
         <button
           type="button"
@@ -186,7 +186,7 @@ export function ChatMarkdown({ content, streaming = false }: { content: string; 
         blocks.push(
           <div
             key={`pending-${i}`}
-            className="my-2 rounded-lg border border-[#E6DFD3] bg-[#F7F4EE] px-3 py-2 text-xs text-[#5E554A] font-medium"
+            className="my-2 rounded-lg border border-line bg-canvas px-3 py-2 text-xs text-secondary-ink font-medium"
           >
             {lang === "mermaid"
               ? "Drawing diagram…"
@@ -221,7 +221,7 @@ export function ChatMarkdown({ content, streaming = false }: { content: string; 
 
     // Horizontal rule
     if (/^\s*(?:---+|===+|\*\*\*+)\s*$/.test(line)) {
-      blocks.push(<hr key={`hr-${i}`} className="my-2.5 border-[#E6DFD3]" />);
+      blocks.push(<hr key={`hr-${i}`} className="my-2.5 border-line" />);
       i++;
       continue;
     }
@@ -236,7 +236,7 @@ export function ChatMarkdown({ content, streaming = false }: { content: string; 
       blocks.push(
         <blockquote
           key={`bq-${i}`}
-          className="my-2 border-l-2 border-[#1D4ED8] bg-[#F7F4EE] px-3 py-1.5 text-xs sm:text-sm text-[#5E554A] rounded-r-lg"
+          className="my-2 border-l-2 border-brand bg-canvas px-3 py-1.5 text-xs sm:text-sm text-secondary-ink rounded-r-lg"
         >
           {quoteLines.map((q, idx) => (
             <p key={idx} className="leading-relaxed text-pretty">
@@ -258,22 +258,22 @@ export function ChatMarkdown({ content, streaming = false }: { content: string; 
         i++;
       }
       blocks.push(
-        <div key={`tbl-${i}`} className="my-2 overflow-x-auto rounded-lg border border-[#E6DFD3]">
+        <div key={`tbl-${i}`} className="my-2 overflow-x-auto rounded-lg border border-line">
           <table className="w-full border-collapse text-left text-xs tabular-nums">
-            <thead className="bg-[#EFE9DF] text-[#1F1B16]">
+            <thead className="bg-inset text-foreground">
               <tr>
                 {headers.map((h, idx) => (
-                  <th key={idx} className="border-b border-[#E6DFD3] px-2.5 py-1.5 font-medium">
+                  <th key={idx} className="border-b border-line px-2.5 py-1.5 font-medium">
                     {renderInline(h)}
                   </th>
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E6DFD3]/70 bg-white">
+            <tbody className="divide-y divide-line/70 bg-white">
               {rows.map((cells, rIdx) => (
                 <tr key={rIdx}>
                   {headers.map((_, cIdx) => (
-                    <td key={cIdx} className="px-2.5 py-1.5 text-[#5E554A] align-top leading-relaxed">
+                    <td key={cIdx} className="px-2.5 py-1.5 text-secondary-ink align-top leading-relaxed">
                       {renderInline(cells[cIdx] ?? "")}
                     </td>
                   ))}
@@ -294,7 +294,7 @@ export function ChatMarkdown({ content, streaming = false }: { content: string; 
         i++;
       }
       blocks.push(
-        <ul key={`ul-${i}`} className="my-1.5 list-disc pl-4 space-y-0.5 text-[#1F1B16]">
+        <ul key={`ul-${i}`} className="my-1.5 list-disc pl-4 space-y-0.5 text-foreground">
           {items.map((item, idx) => (
             <li key={idx}>{renderInline(item)}</li>
           ))}
@@ -311,7 +311,7 @@ export function ChatMarkdown({ content, streaming = false }: { content: string; 
         i++;
       }
       blocks.push(
-        <ol key={`ol-${i}`} className="my-1.5 list-decimal pl-4 space-y-0.5 text-[#1F1B16]">
+        <ol key={`ol-${i}`} className="my-1.5 list-decimal pl-4 space-y-0.5 text-foreground">
           {items.map((item, idx) => (
             <li key={idx}>{renderInline(item)}</li>
           ))}
@@ -326,10 +326,10 @@ export function ChatMarkdown({ content, streaming = false }: { content: string; 
       const level = headingMatch[1].length;
       const cls =
         level === 1
-          ? "mt-2.5 mb-1 text-base font-medium text-balance text-[#1F1B16]"
+          ? "mt-2.5 mb-1 text-base font-medium text-balance text-foreground"
           : level === 2
-            ? "mt-2 mb-1 text-sm font-medium text-balance text-[#1F1B16]"
-            : "mt-1.5 mb-1 text-sm font-medium text-[#1F1B16]";
+            ? "mt-2 mb-1 text-sm font-medium text-balance text-foreground"
+            : "mt-1.5 mb-1 text-sm font-medium text-foreground";
       blocks.push(
         <p key={`h-${i}`} className={cls}>
           {renderInline(headingMatch[2])}

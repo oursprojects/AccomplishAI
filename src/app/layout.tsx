@@ -1,27 +1,35 @@
 import type { Metadata, Viewport } from "next";
 import { ClerkProvider } from "@clerk/nextjs";
-import { IBM_Plex_Mono, IBM_Plex_Sans, UnifrakturMaguntia } from "next/font/google";
+import localFont from "next/font/local";
 import { Providers } from "@/components/Providers";
 import { PwaInstallBanner } from "@/components/PwaInstallBanner";
 import { Toaster } from "@/components/ui/toast";
 import "./globals.css";
 
-const ibmPlexSans = IBM_Plex_Sans({
-  weight: ["400", "500", "600"],
-  variable: "--font-plex-sans",
-  subsets: ["latin"],
+const bodyFont = localFont({
+  src: "./fonts/manrope-latin-wght-normal.woff2",
+  weight: "200 800",
+  variable: "--font-body",
+  display: "swap",
 });
 
-const ibmPlexMono = IBM_Plex_Mono({
-  weight: ["400", "500", "600"],
+const displayFont = localFont({
+  src: "./fonts/bricolage-grotesque-latin-wght-normal.woff2",
+  weight: "200 800",
+  variable: "--font-display",
+  display: "swap",
+});
+
+const ibmPlexMono = localFont({
+  src: [
+    { path: "./fonts/ibm-plex-mono-latin-400-normal.woff2", weight: "400" },
+    { path: "./fonts/ibm-plex-mono-latin-500-normal.woff2", weight: "500" },
+  ],
   variable: "--font-plex-mono",
-  subsets: ["latin"],
-});
-
-const oldEnglish = UnifrakturMaguntia({
-  weight: "400",
-  variable: "--font-old-english",
-  subsets: ["latin"],
+  fallback: ["ui-monospace", "monospace"],
+  adjustFontFallback: false,
+  preload: false,
+  display: "swap",
 });
 
 export const metadata: Metadata = {
@@ -43,13 +51,13 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#F7F4EE",
+  themeColor: "#F5F7FA",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${ibmPlexSans.variable} ${ibmPlexMono.variable} ${oldEnglish.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col bg-[#F7F4EE] text-[#1F1B16]">
+    <html lang="en" className={`${bodyFont.variable} ${displayFont.variable} ${ibmPlexMono.variable} h-full antialiased`}>
+      <body className="min-h-full flex flex-col bg-canvas text-foreground">
         <ClerkProvider
           signInUrl="/login"
           signUpUrl="/login"

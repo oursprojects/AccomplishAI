@@ -6,9 +6,10 @@ import { Save } from "lucide-react";
 import { updateCalendarDay, type CalendarDay } from "@/lib/internship-calendar";
 import { parseJsonResponse } from "@/lib/client-json";
 import type { Profile } from "@/lib/supabase/database.types";
-import { Icons8Icon } from "@/components/icons/Icons8Icon";
+import { AppIcon } from "@/components/icons/AppIcon";
 import { RequestProgress, useOnline } from "@/components/ConnectionStatus";
 import { Button } from "@/components/ui/button";
+import { PageHeading } from "@/components/ui/page-heading";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toast";
@@ -87,43 +88,38 @@ export function ProfileForm({ initial }: { initial: EditableProfile }) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="mx-auto max-w-6xl space-y-6 pb-8">
-      <div className="workspace-surface flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-4 sm:p-6">
-        <div className="min-w-0">
-          <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-[#1F1B16]">
-            Profile &amp; Calendar
-          </h1>
-          <p className="mt-1 text-sm text-[#5E554A]">
-            Set your report defaults, internship start date, and calendar.
-          </p>
-        </div>
-
+    <form onSubmit={handleSubmit} className="workspace-page">
+      <PageHeading
+        title="Profile & Calendar"
+        description="Set your report defaults and internship schedule."
+        actions={
         <Button type="submit" variant="accent" size="lg" disabled={saving || !hasChanges || !online} className="self-start sm:self-center shrink-0">
           <Save className="size-4" />
           <span>{saving ? "Saving…" : hasChanges ? "Save Profile" : "Saved"}</span>
         </Button>
-      </div>
+        }
+      />
 
       {saving && <RequestProgress label="Saving profile…" slowLabel="The server is taking longer than usual to save your profile." />}
       {sessionExpired && (
-        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#EAD39C] bg-[#FDF7E8] p-4">
-          <p className="text-sm text-[#6B4E16]">Your session expired. Keep this tab open, sign in again, then select Save Profile.</p>
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning-line bg-warning-soft p-4">
+          <p className="text-sm text-warning">Your session expired. Keep this tab open, sign in again, then select Save Profile.</p>
           <Button asChild variant="outline">
             <Link href="/login?next=%2Fprofile" target="_blank" rel="noopener">Sign in again</Link>
           </Button>
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <Card className="lg:col-span-5 p-5 sm:p-6 space-y-4">
-          <div className="border-b border-[#E6DFD3] pb-3">
-            <h2 className="text-sm font-medium text-[#1F1B16]">Intern Identity &amp; Signatories</h2>
-            <p className="text-xs text-[#5E554A]">Prefills report headers and verified-by fields on new weeks</p>
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+        <Card className="xl:col-span-5 p-5 sm:p-6 space-y-4">
+          <div className="border-b border-line pb-3">
+            <h2 className="text-sm font-medium text-foreground">Intern Identity &amp; Signatories</h2>
+            <p className="text-xs text-secondary-ink">Prefills report headers and verified-by fields on new weeks</p>
           </div>
 
           <div>
-            <label htmlFor="profile-name-last-first" className="block text-xs font-medium text-[#5E554A] mb-1">
-              Header name (<span className="font-mono text-[#7B7266]">LASTNAME, FIRSTNAME MI.</span>)
+            <label htmlFor="profile-name-last-first" className="block text-xs font-medium text-secondary-ink mb-1">
+              Header name (<span className="font-mono text-muted-ink">LASTNAME, FIRSTNAME MI.</span>)
             </label>
             <Input
               id="profile-name-last-first"
@@ -137,8 +133,8 @@ export function ProfileForm({ initial }: { initial: EditableProfile }) {
 
           <div>
             <div className="flex items-center justify-between gap-2 mb-1">
-              <label htmlFor="profile-name-first-last" className="block text-xs font-medium text-[#5E554A]">
-                Signature name (<span className="font-mono text-[#7B7266]">FIRSTNAME MI. LASTNAME</span>)
+              <label htmlFor="profile-name-first-last" className="block text-xs font-medium text-secondary-ink">
+                Signature name (<span className="font-mono text-muted-ink">FIRSTNAME MI. LASTNAME</span>)
               </label>
               {form.name_last_first.includes(",") && (
                 <Button
@@ -149,9 +145,9 @@ export function ProfileForm({ initial }: { initial: EditableProfile }) {
                     const formatted = deriveSignatureName(form.name_last_first).toUpperCase();
                     if (formatted) setForm({ ...form, name_first_last: formatted });
                   }}
-                  className="h-6 px-2 text-xs text-[#1E40AF]"
+                  className="h-6 px-2 text-xs text-brand-strong"
                 >
-                  <Icons8Icon name="pencil" className="size-3.5" />
+                  <AppIcon name="pencil" className="size-3.5" />
                   <span>Auto-fill</span>
                 </Button>
               )}
@@ -168,7 +164,7 @@ export function ProfileForm({ initial }: { initial: EditableProfile }) {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label htmlFor="profile-office" className="block text-xs font-medium text-[#5E554A] mb-1">
+              <label htmlFor="profile-office" className="block text-xs font-medium text-secondary-ink mb-1">
                 Default office or company
               </label>
               <Input
@@ -181,7 +177,7 @@ export function ProfileForm({ initial }: { initial: EditableProfile }) {
             </div>
 
             <div>
-              <label htmlFor="profile-daily-hours" className="block text-xs font-medium text-[#5E554A] mb-1">
+              <label htmlFor="profile-daily-hours" className="block text-xs font-medium text-secondary-ink mb-1">
                 Default hours per day
               </label>
               <Input
@@ -198,7 +194,7 @@ export function ProfileForm({ initial }: { initial: EditableProfile }) {
           </div>
 
           <div>
-            <label htmlFor="profile-default-verifier" className="block text-xs font-medium text-[#5E554A] mb-1">
+            <label htmlFor="profile-default-verifier" className="block text-xs font-medium text-secondary-ink mb-1">
               Default verified by / supervisor
             </label>
             <Input
@@ -213,7 +209,7 @@ export function ProfileForm({ initial }: { initial: EditableProfile }) {
 
           <div>
             <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
-              <label htmlFor="profile-target-ojt-hours" className="block text-xs font-medium text-[#5E554A]">
+              <label htmlFor="profile-target-ojt-hours" className="block text-xs font-medium text-secondary-ink">
                 Required OJT hours target
               </label>
               <div className="flex flex-wrap items-center gap-1">
@@ -223,10 +219,10 @@ export function ProfileForm({ initial }: { initial: EditableProfile }) {
                     type="button"
                     disabled={saving}
                     onClick={() => setForm({ ...form, target_ojt_hours: hrs })}
-                    className={`rounded-md border px-2 py-0.5 font-mono text-xs font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/40 transition-colors disabled:pointer-events-none disabled:opacity-50 tabular-nums ${
+                    className={`rounded-md border px-2 py-0.5 font-mono text-xs font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 transition-colors disabled:pointer-events-none disabled:opacity-50 tabular-nums ${
                       form.target_ojt_hours === hrs
-                        ? "border-[#1D4ED8] bg-[#EEF4FF] text-[#1E40AF]"
-                        : "border-[#D9D2C5] bg-white text-[#5E554A] hover:bg-[#EFE9DF]"
+                        ? "border-brand bg-brand-soft text-brand-strong"
+                        : "border-control bg-white text-secondary-ink hover:bg-inset"
                     }`}
                   >
                     {hrs}h
@@ -247,14 +243,14 @@ export function ProfileForm({ initial }: { initial: EditableProfile }) {
         </Card>
 
         {/* Internship Start Date Calendar */}
-        <Card className="lg:col-span-7 p-5 sm:p-6 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E6DFD3] pb-3">
+        <Card className="xl:col-span-7 p-5 sm:p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
             <div>
-              <label htmlFor="profile-start-date" className="text-sm font-medium text-[#1F1B16] flex items-center gap-2">
-                <Icons8Icon name="calendar" className="size-4.5" />
+              <label htmlFor="profile-start-date" className="text-sm font-medium text-foreground flex items-center gap-2">
+                <AppIcon name="calendar" className="size-4.5" />
                 <span>Internship Start Date (Week 1) &amp; Holidays</span>
               </label>
-              <p className="text-xs text-[#5E554A]">
+              <p className="text-xs text-secondary-ink">
                 Set Week 1 Monday and click any week bar to toggle holiday breaks
               </p>
             </div>
@@ -264,7 +260,7 @@ export function ProfileForm({ initial }: { initial: EditableProfile }) {
                 type="date"
                 value={form.internship_start_date ?? ""}
                 onChange={(e) => setForm({ ...form, internship_start_date: e.target.value || null })}
-                className="h-9 sm:h-8 w-40 bg-[#F7F4EE] focus:bg-white text-sm sm:text-xs"
+                className="h-9 sm:h-8 w-40 bg-canvas focus:bg-white text-sm sm:text-xs"
               />
               {form.internship_start_date && (
                 <Button
@@ -280,7 +276,7 @@ export function ProfileForm({ initial }: { initial: EditableProfile }) {
             </div>
           </div>
 
-          <div className="rounded-xl border border-[#E6DFD3] bg-[#F7F4EE] p-3.5 sm:p-4">
+          <div className="rounded-xl border border-line bg-canvas p-3.5 sm:p-4">
             <InternshipCalendar
               mode="anchor"
               startDateIso={form.internship_start_date}
