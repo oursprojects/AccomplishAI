@@ -15,7 +15,32 @@ export const publicEnv = {
 };
 
 export const TEMPLATE_BUCKET = "templates";
-export const templatePaths = (userId: string) => ({
-  original: `${userId}/original.docx`,
-  master: `${userId}/master.docx`,
-});
+export function templatePaths(userId: string, templateId?: string) {
+  const directory = templateId ? `${userId}/${templateId}` : userId;
+  return {
+    original: `${directory}/original.docx`,
+    master: `${directory}/master.docx`,
+  };
+}
+
+export function ownedTemplatePath(
+  userId: string,
+  templateId: string,
+  file: "original" | "master",
+  storedPath: string,
+): string | null {
+  const current = templatePaths(userId, templateId)[file];
+  const legacy = templatePaths(userId)[file];
+  return storedPath === current || storedPath === legacy ? storedPath : null;
+}
+
+export function ownedTemplateFiles(
+  userId: string,
+  rows: { id: string; original_path: string; storage_path: string }[],
+): string[] {
+  const paths = rows.flatMap((row) => [
+    ownedTemplatePath(userId, row.id, "original", row.original_path),
+    ownedTemplatePath(userId, row.id, "master", row.storage_path),
+  ]);
+  return [...new Set(paths.filter((path): path is string => path !== null))];
+}

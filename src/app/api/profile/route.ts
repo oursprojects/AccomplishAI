@@ -3,6 +3,7 @@ import { clerkClient } from "@clerk/nextjs/server";
 import { z } from "zod";
 import { isAdminUser } from "@/lib/admin";
 import { jsonError, parseJsonBody, safeServerError } from "@/lib/api-utils";
+import { ownedTemplateFiles, TEMPLATE_BUCKET } from "@/lib/env";
 import { normalizeCalendarDays, parseIsoDate } from "@/lib/internship-calendar";
 import { getUser } from "@/lib/supabase/server";
 
@@ -151,12 +152,12 @@ export async function DELETE(request: Request) {
   // Remove any template files stored in Supabase Storage
   const { data: tplRows } = await supabase
     .from("templates")
-    .select("storage_path")
+    .select("id, original_path, storage_path")
     .eq("user_id", user.id);
 
-  const storagePaths = (tplRows ?? []).map((t) => t.storage_path).filter(Boolean);
+  const storagePaths = ownedTemplateFiles(user.id, tplRows ?? []);
   if (storagePaths.length > 0) {
-    await supabase.storage.from("templates").remove(storagePaths).catch(() => {});
+    await supabase.storage.from(TEMPLATE_BUCKET).remove(storagePaths).catch(() => {});
   }
 
   if (user.email) {

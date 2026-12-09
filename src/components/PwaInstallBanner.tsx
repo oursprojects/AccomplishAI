@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
-import { Download, Share, X } from "lucide-react";
+import { Share } from "lucide-react";
+import { AppIcon } from "@/components/icons/AppIcon";
 import { Button } from "@/components/ui/button";
 
 interface BeforeInstallPromptEvent extends Event {
@@ -22,16 +23,8 @@ function isAlreadyStandalone(): boolean {
 
 function isIosMobile(): boolean {
   if (typeof navigator === "undefined") return false;
-  const ua = navigator.userAgent || "";
-  return /iPad|iPhone|iPod/.test(ua) && !("MSStream" in window);
-}
-
-function isMobileViewportOrUa(): boolean {
-  if (typeof window === "undefined") return false;
-  const mobileUa = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
-    navigator.userAgent || "",
-  );
-  return mobileUa || window.innerWidth < 768;
+  return /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 }
 
 export function PwaInstallBanner() {
@@ -50,19 +43,28 @@ export function PwaInstallBanner() {
 
     if (isAlreadyStandalone()) return;
 
-    const dismissedUntil = Number(window.localStorage.getItem(DISMISS_KEY) || "0");
-    const isDismissed = Number.isFinite(dismissedUntil) && dismissedUntil > Date.now();
+    let dismissedUntil = 0;
+    try {
+      dismissedUntil = Number(window.localStorage.getItem(DISMISS_KEY) || "0");
+    } catch {
+      // Storage can be unavailable in private browsing.
+    }
+    if (dismissedUntil > Date.now()) return;
 
+    const iosTimer = isIosMobile() ? window.setTimeout(() => {
+      setIosGuide(true);
+      setVisible(true);
+    }, 900) : null;
     const onBeforeInstall = (e: Event) => {
+      if (iosTimer !== null) window.clearTimeout(iosTimer);
       e.preventDefault();
       setDeferredPrompt(e as BeforeInstallPromptEvent);
       setIosGuide(false);
-      if (!isDismissed && isMobileViewportOrUa()) {
-        setVisible(true);
-      }
+      setVisible(true);
     };
 
     const onAppInstalled = () => {
+      if (iosTimer !== null) window.clearTimeout(iosTimer);
       setDeferredPrompt(null);
       setVisible(false);
     };
@@ -70,20 +72,8 @@ export function PwaInstallBanner() {
     window.addEventListener("beforeinstallprompt", onBeforeInstall);
     window.addEventListener("appinstalled", onAppInstalled);
 
-    // Show iOS Add-to-Home-Screen card on mobile Safari since Apple does not fire beforeinstallprompt
-    if (!isDismissed && isIosMobile()) {
-      const timer = window.setTimeout(() => {
-        setIosGuide(true);
-        setVisible(true);
-      }, 900);
-      return () => {
-        window.clearTimeout(timer);
-        window.removeEventListener("beforeinstallprompt", onBeforeInstall);
-        window.removeEventListener("appinstalled", onAppInstalled);
-      };
-    }
-
     return () => {
+      if (iosTimer !== null) window.clearTimeout(iosTimer);
       window.removeEventListener("beforeinstallprompt", onBeforeInstall);
       window.removeEventListener("appinstalled", onAppInstalled);
     };
@@ -104,10 +94,9 @@ export function PwaInstallBanner() {
     setInstalling(true);
     try {
       await deferredPrompt.prompt();
-      const choice = await deferredPrompt.userChoice;
-      if (choice.outcome === "accepted") {
-        setVisible(false);
-      }
+      await deferredPrompt.userChoice;
+      setVisible(false);
+    } catch {
       setDeferredPrompt(null);
     } finally {
       setInstalling(false);
@@ -120,66 +109,52 @@ export function PwaInstallBanner() {
     <div
       role="region"
       aria-label="Install Accomplish AI app"
-      className="fixed bottom-3 left-3 right-3 z-40 mx-auto max-w-md rounded-2xl border border-control bg-surface p-3.5 shadow-[0_12px_32px_rgba(31,27,22,0.16)]"
+      className="workspace-surface fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 mx-auto max-w-sm p-4 shadow-dialog sm:left-auto sm:right-5"
     >
-      <div className="flex items-start gap-3">
+      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-3">
         <Image
           src="/logo.png"
-          alt="Accomplish AI"
-          width={40}
-          height={40}
-          className="size-10 rounded-xl border border-line bg-canvas p-1 object-contain shrink-0"
+          alt=""
+          width={36}
+          height={36}
+          className="size-9 object-contain"
         />
-        <div className="min-w-0 flex-1 space-y-1">
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <p className="text-xs font-semibold text-foreground">Install Accomplish AI</p>
-              <p className="text-[11px] text-secondary-ink leading-snug">
-                {iosGuide
-                  ? "Add Accomplish AI to your home screen for full-screen app access."
-                  : "Install as a real standalone app on your phone for quick OJT logging."}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={handleDismiss}
-              aria-label="Dismiss install prompt"
-              className="rounded-md p-1 text-muted-ink hover:bg-inset hover:text-foreground cursor-pointer shrink-0"
-            >
-              <X className="size-3.5" />
-            </button>
-          </div>
+        <div className="space-y-1">
+          <p className="text-base font-semibold text-foreground">Install Accomplish AI</p>
+          {!iosGuide && deferredPrompt && (
+            <p className="text-sm text-secondary-ink">Open your reports directly from your device.</p>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={handleDismiss}
+          aria-label="Dismiss install prompt"
+          className="-mr-2 -mt-2 grid size-11 place-items-center rounded-ui text-secondary-ink hover:bg-inset cursor-pointer"
+        >
+          <AppIcon name="cancel" />
+        </button>
 
+        <div className="col-span-full">
           {iosGuide ? (
-            <div className="flex items-center gap-1.5 rounded-lg border border-line bg-canvas px-2.5 py-1.5 text-[11px] text-foreground">
-              <Share className="size-3.5 text-brand shrink-0" />
+            <div className="flex items-start gap-2 rounded-ui bg-canvas px-3 py-2 text-sm text-foreground">
+              <Share className="mt-0.5 size-4.5 text-brand shrink-0" strokeWidth={1.8} aria-hidden="true" />
               <span>
-                Tap <strong>Share</strong> in Safari, then choose <strong>Add to Home Screen</strong>.
+                In Safari, tap <strong>Share</strong> and choose <strong>Add to Home Screen</strong>.
               </span>
             </div>
+          ) : !deferredPrompt ? (
+            <p className="text-sm text-secondary-ink" role="status">Use your browser’s install option to add Accomplish AI.</p>
           ) : (
-            <div className="flex items-center gap-2 pt-1">
-              <Button
-                type="button"
-                size="sm"
-                variant="accent"
-                disabled={!deferredPrompt || installing}
-                onClick={() => void handleInstallClick()}
-                className="h-8 px-3 text-xs"
-              >
-                <Download className="size-3.5" />
-                <span>{installing ? "Installing…" : "Install App"}</span>
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                onClick={handleDismiss}
-                className="h-8 px-2.5 text-xs text-secondary-ink"
-              >
-                Not now
-              </Button>
-            </div>
+            <Button
+              type="button"
+              variant="accent"
+              disabled={installing}
+              onClick={() => void handleInstallClick()}
+              className="min-h-11"
+            >
+              <AppIcon name="download" />
+              <span>{installing ? "Opening install prompt…" : "Install app"}</span>
+            </Button>
           )}
         </div>
       </div>

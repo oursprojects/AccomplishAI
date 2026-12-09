@@ -59,7 +59,7 @@ export async function POST() {
 
   try {
     const buffer = await readDefaultTemplateBuffer();
-    const review = await scanAndStoreTemplate(supabase, user.id, buffer, DEFAULT_TEMPLATE_NAME);
+    const review = await scanAndStoreTemplate(supabase, user.id, buffer, DEFAULT_TEMPLATE_NAME, true);
     return NextResponse.json({ review }, { status: 201 });
   } catch (err) {
     return safeServerError("api/scan-template POST", err, "Failed to scan template.");
@@ -87,6 +87,7 @@ export async function PATCH(request: Request) {
       assignments,
       body.data.customTexts,
     );
+    if (!review) return jsonError(404, "Your active template has changed or is unavailable. Reload the Template page.");
     return NextResponse.json({ review });
   } catch (err) {
     return safeServerError("api/scan-template PATCH", err, "Failed to confirm template.");

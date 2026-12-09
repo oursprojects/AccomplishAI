@@ -68,6 +68,18 @@ export async function POST(request: Request) {
     );
   }
 
+  if (body.data.templateId) {
+    const { data: template, error } = await supabase
+      .from("templates")
+      .select("id")
+      .eq("id", body.data.templateId)
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    if (error) return safeServerError("api/reports POST", error, "Could not verify your report template.");
+    if (!template) return jsonError(404, "This template is unavailable. Choose your own template and try again.");
+  }
+
   let initialData = parsed.data.structuredData;
   let initialTitle = parsed.data.title;
 

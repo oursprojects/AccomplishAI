@@ -1,4 +1,5 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,7 +11,7 @@ import { resolveFields, type FieldAssignment } from "@/lib/docx/mapping";
 import type { Candidate, DetectedField, TemplateTextOverrides } from "@/lib/docx/types";
 import { DOCX_MIME } from "@/lib/docx/fill";
 import { mapCandidatesWithAI } from "@/lib/ai/field-mapper";
-import { TEMPLATE_BUCKET, templatePaths } from "@/lib/env";
+import { ownedTemplatePath, TEMPLATE_BUCKET, templatePaths } from "@/lib/env";
 import { DEFAULT_TEMPLATE_B64 } from "./default-template-b64";
 
 type Supabase = SupabaseClient<Database>;
@@ -70,12 +71,13 @@ export async function readDefaultTemplateBuffer(): Promise<Buffer> {
 
 async function downloadOriginalBuffer(
   supabase: Supabase,
-  originalPath: string,
+  originalPath: string | null,
   originalDocxB64?: string | null,
 ): Promise<Buffer> {
   if (originalDocxB64) {
     return Buffer.from(originalDocxB64, "base64");
   }
+  if (!originalPath) return await readDefaultTemplateBuffer();
   try {
     const { data: blob } = await supabase.storage.from(TEMPLATE_BUCKET).download(originalPath);
     if (blob) {
@@ -110,16 +112,20 @@ export async function loadTemplateMasterBuffer(
     return Buffer.from(tpl.master_docx_b64, "base64");
   }
 
-  try {
-    const { data: blob } = await supabase.storage.from(TEMPLATE_BUCKET).download(tpl.storage_path);
-    if (blob) {
-      return Buffer.from(await blob.arrayBuffer());
+  const masterPath = ownedTemplatePath(userId, tpl.id, "master", tpl.storage_path);
+  if (masterPath) {
+    try {
+      const { data: blob } = await supabase.storage.from(TEMPLATE_BUCKET).download(masterPath);
+      if (blob) {
+        return Buffer.from(await blob.arrayBuffer());
+      }
+    } catch {
+      // Regenerate the document if Storage is unavailable.
     }
-  } catch {
-    // Fall back cleanly to Postgres/default template if Storage throws.
   }
 
-  const original = await downloadOriginalBuffer(supabase, tpl.original_path, tpl.original_docx_b64);
+  const originalPath = ownedTemplatePath(userId, tpl.id, "original", tpl.original_path);
+  const original = await downloadOriginalBuffer(supabase, originalPath, tpl.original_docx_b64);
   const fields = (Array.isArray(tpl.schema) ? tpl.schema : []) as unknown as DetectedField[];
   const tagged = fields.length > 0 ? Buffer.from(tagDocx(original, fields)) : original;
 
@@ -129,6 +135,7 @@ export async function loadTemplateMasterBuffer(
     .update({ master_docx_b64: tagged.toString("base64") })
     .eq("id", tpl.id)
     .eq("user_id", userId)
+    .is("master_docx_b64", null)
     .then(() => null, () => null);
 
   return tagged;
@@ -143,20 +150,36 @@ export async function scanAndStoreTemplate(
   userId: string,
   original: Buffer,
   fileName: string,
+  replaceActive = false,
 ): Promise<TemplateReview> {
+  const { data: current, error: lookupError } = await supabase
+    .from("templates")
+    .select("id")
+    .eq("user_id", userId)
+    .eq("is_active", true)
+    .maybeSingle();
+  if (lookupError) throw lookupError;
+  if (current && !replaceActive) {
+    const review = await loadActiveTemplateReview(supabase, userId);
+    if (review) return review;
+  }
+
   const scan = scanDocx(original);
   const { fields, aiUsed, error } = await mapCandidatesWithAI(scan.candidates);
   if (!fields.length) throw new Error("No fillable areas were detected in this document.");
   const tagged = tagDocx(original, fields);
 
-  const paths = templatePaths(userId);
-  await Promise.allSettled([upload(supabase, paths.original, original), upload(supabase, paths.master, tagged)]);
-
-  // One active template per user (enforced by a partial unique index).
-  await supabase.from("templates").update({ is_active: false }).eq("user_id", userId).eq("is_active", true);
+  const id = randomUUID();
+  const paths = templatePaths(userId, id);
+  if (current && replaceActive) {
+    const { error } = await supabase.from("templates").update({ is_active: false })
+      .eq("id", current.id).eq("user_id", userId).eq("is_active", true);
+    if (error) throw error;
+  }
   const { data: row, error: dbError } = await supabase
     .from("templates")
     .insert({
+      id,
       user_id: userId,
       name: fileName,
       original_path: paths.original,
@@ -169,7 +192,18 @@ export async function scanAndStoreTemplate(
     })
     .select("id, name, status, updated_at")
     .single();
-  if (dbError) throw new Error(`Saving template failed: ${dbError.message}`);
+  if (dbError) {
+    if (dbError.code === "23505") {
+      const review = await loadActiveTemplateReview(supabase, userId);
+      if (review) return review;
+    }
+    if (current && replaceActive) {
+      await supabase.from("templates").update({ is_active: true })
+        .eq("id", current.id).eq("user_id", userId);
+    }
+    throw dbError;
+  }
+  await Promise.all([upload(supabase, paths.original, original), upload(supabase, paths.master, tagged)]);
 
   return {
     template: row,
@@ -190,18 +224,21 @@ export async function confirmTemplate(
   templateId: string,
   assignments: FieldAssignment[],
   customTexts?: Partial<TemplateTextOverrides>,
-): Promise<TemplateReview> {
+): Promise<TemplateReview | null> {
   const { data: tpl, error } = await supabase
     .from("templates")
-    .select("id, original_path, storage_path, original_docx_b64")
+    .select("id, original_path, original_docx_b64")
     .eq("id", templateId)
     .eq("user_id", userId)
-    .single();
-  if (error || !tpl) throw new Error("Template not found.");
+    .eq("is_active", true)
+    .maybeSingle();
+  if (error) throw error;
+  if (!tpl) return null;
 
+  const originalPath = ownedTemplatePath(userId, tpl.id, "original", tpl.original_path);
   let original: Buffer;
   try {
-    original = await downloadOriginalBuffer(supabase, tpl.original_path, tpl.original_docx_b64);
+    original = await downloadOriginalBuffer(supabase, originalPath, tpl.original_docx_b64);
   } catch (dlError) {
     throw new Error(`Could not load original template: ${dlError instanceof Error ? dlError.message : String(dlError)}`);
   }
@@ -213,8 +250,6 @@ export async function confirmTemplate(
     fields[0] = { ...fields[0], customTexts };
   }
   const tagged = tagDocx(original, fields);
-  await upload(supabase, tpl.storage_path, tagged);
-
   const { data: row, error: upError } = await supabase
     .from("templates")
     .update({
@@ -225,9 +260,11 @@ export async function confirmTemplate(
     })
     .eq("id", templateId)
     .eq("user_id", userId)
+    .eq("is_active", true)
     .select("id, name, status, updated_at")
-    .single();
-  if (upError) throw new Error(`Updating template failed: ${upError.message}`);
+    .maybeSingle();
+  if (upError) throw upError;
+  if (!row) return null;
 
   return { template: row, fields, ...summarize(scan.candidates, fields), aiUsed: false, warnings: scan.warnings };
 }
@@ -246,7 +283,8 @@ export async function loadActiveTemplateReview(
     .eq("user_id", userId)
     .eq("is_active", true)
     .maybeSingle();
-  if (error || !tpl) return null;
+  if (error) throw error;
+  if (!tpl) return null;
 
   const fields = (Array.isArray(tpl.schema) ? tpl.schema : []) as unknown as DetectedField[];
   // Skip downloading 714 KB original.docx on every visit once the template is already confirmed
@@ -262,7 +300,8 @@ export async function loadActiveTemplateReview(
   }
   let originalBuf: Buffer | null = null;
   try {
-    originalBuf = await downloadOriginalBuffer(supabase, tpl.original_path, tpl.original_docx_b64);
+    const originalPath = ownedTemplatePath(userId, tpl.id, "original", tpl.original_path);
+    originalBuf = await downloadOriginalBuffer(supabase, originalPath, tpl.original_docx_b64);
   } catch {
     originalBuf = null;
   }
@@ -304,7 +343,8 @@ export async function ensureFastActiveTemplateReview(
     .eq("is_active", true)
     .maybeSingle();
 
-  if (!error && tpl) {
+  if (error) throw error;
+  if (tpl) {
     const fields = (Array.isArray(tpl.schema) ? tpl.schema : []) as unknown as DetectedField[];
     return {
       template: { id: tpl.id, name: tpl.name, status: tpl.status, updated_at: tpl.updated_at },

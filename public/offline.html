@@ -8,6 +8,7 @@
       * { box-sizing: border-box; }
       body { min-height: 100dvh; display: grid; place-items: center; margin: 0; padding: 1.25rem; background: #f5f7fa; color: #14263a; font: 16px/1.55 system-ui, sans-serif; }
       main { max-width: 29rem; padding: clamp(1rem, 6vw, 2rem); border: 1px solid #d8e1ec; border-radius: 1rem; background: white; }
+      img { display: block; width: 36px; height: 36px; object-fit: contain; margin-bottom: 1rem; }
       h1 { margin: 0; font-size: 1.75rem; }
       a { display: inline-block; padding: .65rem 1rem; border-radius: .625rem; font-weight: 600; background: #234cb4; color: white; text-decoration: none; }
       a:focus-visible { outline: 2px solid #234cb4; outline-offset: 2px; }
@@ -15,6 +16,7 @@
   </head>
   <body>
     <main>
+      <img src="/logo.png" width="36" height="36" alt="Accomplish AI">
       <h1>You’re offline</h1>
       <p>Reconnect, then reload to continue. If you were editing a report, return to it on this device to recover any saved local draft.</p>
       <a href="/" onclick="location.reload(); return false;">Try again</a>

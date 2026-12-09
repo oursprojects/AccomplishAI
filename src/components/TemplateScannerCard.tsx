@@ -147,7 +147,7 @@ export function TemplateScannerCard({ initialReview, onConfirmed }: TemplateScan
       setCustomTexts(nextTexts);
       setBaselineJson(JSON.stringify({ rows: nextRows, texts: nextTexts }));
       invalidateTemplateCache(json.review.template.id);
-      toast.success("Scanned official template fields cleanly.");
+      toast.success("Your copy is ready. Review the fields before saving.");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not scan template.");
     } finally {
@@ -181,7 +181,7 @@ export function TemplateScannerCard({ initialReview, onConfirmed }: TemplateScan
       setCustomTexts(nextTexts);
       setBaselineJson(JSON.stringify({ rows: nextRows, texts: nextTexts }));
       invalidateTemplateCache(json.review.template.id);
-      toast.success("Template mappings and custom texts saved to your private storage.");
+      toast.success("Your template was saved. It’s ready to use in your reports.");
       onConfirmed?.(json.review);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not confirm template.");
@@ -201,12 +201,22 @@ export function TemplateScannerCard({ initialReview, onConfirmed }: TemplateScan
   return (
     <div className="space-y-6">
       <PageHeading
-        title={review ? "Report Template" : "Set Up Report Template"}
-        description={<>Manage the report fields and printed labels for <span className="break-all font-semibold">{review?.template.name ?? "2026-Weekly-Accomplishment-Report.docx"}</span>.</>}
+        title="Your report template"
+        description="Customize the fields and printed labels for your reports. The official template stays read-only."
         actions={<Button type="button" onClick={scanDefault} disabled={isBusy}>
-          {scanning ? "Scanning…" : review ? "Re-scan template" : "Scan template"}
+          {scanning ? "Preparing copy…" : review ? "Create fresh copy" : "Create your copy"}
         </Button>}
       />
+
+      {!review && (
+        <div className="workspace-surface flex items-start gap-3 p-5">
+          <AppIcon name="template" className="mt-0.5 text-brand" />
+          <div>
+            <h2 className="text-base font-semibold">Start with the official weekly report</h2>
+            <p className="mt-1 text-sm text-secondary-ink">Create a personal copy to review and edit its fields before exporting reports.</p>
+          </div>
+        </div>
+      )}
 
       {review && review.warnings.length > 0 && (
         <div className="rounded-xl border border-warning-line bg-warning-soft px-4 py-3 text-xs text-warning space-y-1">
@@ -224,11 +234,13 @@ export function TemplateScannerCard({ initialReview, onConfirmed }: TemplateScan
               <button
                 type="button"
                 onClick={() => setTextsExpanded((v) => !v)}
-                className="flex items-center gap-2 text-left cursor-pointer"
+                  aria-expanded={textsExpanded}
+                  aria-controls="personal-template-texts"
+                  className="flex min-w-0 items-center gap-2 text-left cursor-pointer"
               >
                 <AppIcon name="edit" className="size-4.5" />
                 <div>
-                  <h3 className="text-sm font-medium text-foreground">Edit Template Texts</h3>
+                  <h2 className="text-sm font-semibold text-foreground">Printed labels and text</h2>
                   <p className="text-xs text-secondary-ink">
                     Update headers, school banner, column labels, signatory names, or footer text
                   </p>
@@ -244,15 +256,15 @@ export function TemplateScannerCard({ initialReview, onConfirmed }: TemplateScan
                 type="button"
                 onClick={() => setCustomTexts({ ...DEFAULT_TEMPLATE_TEXTS })}
                 disabled={isBusy}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-control bg-white px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-inset cursor-pointer disabled:opacity-50"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-control bg-white px-2.5 text-xs font-medium text-foreground hover:bg-inset cursor-pointer disabled:opacity-50"
               >
                 <AppIcon name="refresh" className="size-4" />
-                <span>Reset</span>
+                <span>Restore default text</span>
               </button>
             </div>
 
             {textsExpanded && (
-              <div className="p-4 space-y-5">
+              <div id="personal-template-texts" className="p-4 space-y-5">
                 {TEXT_GROUPS.map((group) => (
                   <div key={group.title} className="space-y-2.5">
                     <div>
@@ -382,7 +394,7 @@ export function TemplateScannerCard({ initialReview, onConfirmed }: TemplateScan
                   ? "Saving…"
                   : review.template.status === "confirmed" && !hasChanges
                     ? "Saved"
-                    : "Save Template"}
+                    : "Save your template"}
               </button>
             </div>
           </section>

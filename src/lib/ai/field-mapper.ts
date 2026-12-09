@@ -2,7 +2,6 @@ import "server-only";
 import { REPORT_FIELD_META, REPORT_KEYS } from "@/lib/report-schema";
 import type { Candidate, DetectedField } from "@/lib/docx/types";
 import { heuristicFields, mergeWithHeuristics, resolveFields, type FieldAssignment } from "@/lib/docx/mapping";
-import { groqJson } from "./groq";
 
 const SYSTEM = `You map input areas detected in a Word template (a student intern's
 "Weekly Accomplishment Report") to a fixed schema of fill-in keys.
@@ -44,6 +43,7 @@ export async function mapCandidatesWithAI(
   }));
 
   try {
+    const { groqJson } = await import("./groq");
     const { data } = await groqJson<AiResponse>({
       system: SYSTEM,
       user: JSON.stringify({ schema, areas }),

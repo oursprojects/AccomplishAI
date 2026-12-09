@@ -2,10 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useClerk, useSignIn } from "@clerk/nextjs";
-import { ArrowLeft, EyeOff, Loader2 } from "lucide-react";
+import { ArrowLeft, Loader2 } from "lucide-react";
 import type { AntiBotChallenge } from "@/lib/anti-bot";
 import { AppIcon } from "@/components/icons/AppIcon";
 import { RequestProgress, useOnline } from "@/components/ConnectionStatus";
@@ -61,6 +60,8 @@ function formatStatusMessage(
   switch (code) {
     case "session_expired":
       return { notice: "Sign in again to return to your report. Any report draft on this device will be restored." };
+    case "not_signed_in":
+      return { error: "Your sign-in session ended. Please sign in again." };
     case "no_account":
       return {
         error: `No account connected${who}. Ask your administrator or submit an intern access request.`,
@@ -163,7 +164,11 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
         const next = (await res.json()) as AntiBotChallenge;
         setChallenge(next);
         setMathAnswer("");
+      } else {
+        setError("Could not load a new verification question. Try again.");
       }
+    } catch {
+      setError("Could not reach the server. Check your connection and try again.");
     } finally {
       setRefreshingMath(false);
     }
@@ -258,6 +263,8 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
       if (ssoErr) {
         setError(extractAuthError(ssoErr, "Could not start Google sign-in."));
       }
+    } catch (err) {
+      setError(extractAuthError(err, "Could not connect to Google sign-in. Try again."));
     } finally {
       setBusyAction(null);
     }
@@ -380,6 +387,8 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
       }
 
       setError("Additional sign-in step required. Try Google or email verification code.");
+    } catch {
+      setError("Could not complete your request. Check your connection and try again.");
     } finally {
       setBusyAction(null);
     }
@@ -434,6 +443,8 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
       setNewPassword("");
       setNotice(`Enter the password reset code sent to ${trimmedEmail}.`);
       setStep("reset_code");
+    } catch {
+      setError("Could not send a reset code. Check your connection and try again.");
     } finally {
       setBusyAction(null);
     }
@@ -461,7 +472,11 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
         if (signIn.status === "complete") {
           await finalizeSignIn();
         } else if (signIn.status === "needs_second_factor" || signIn.status === "needs_client_trust") {
-          await signIn.mfa.sendEmailCode();
+          const { error: sendErr } = await signIn.mfa.sendEmailCode();
+          if (sendErr) {
+            setError(extractAuthError(sendErr, "Could not send the additional verification code."));
+            return;
+          }
           setCode("");
           setNotice("Enter the second-factor verification code sent to your email.");
           setStep("verify_mfa_code");
@@ -490,6 +505,8 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
         setStep("reset_password");
         setNotice("Choose a new password (at least 8 characters).");
       }
+    } catch {
+      setError("Could not verify the code. Check your connection and try again.");
     } finally {
       setBusyAction(null);
     }
@@ -516,6 +533,8 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
       if (signIn.status === "complete") {
         await finalizeSignIn();
       }
+    } catch {
+      setError("Could not finish the password reset. Check your connection and try again.");
     } finally {
       setBusyAction(null);
     }
@@ -534,22 +553,20 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
   }
 
   const mathChallengeBlock = (
-    <div className="rounded-xl border border-line bg-canvas/90 px-3 py-2 flex items-center gap-2.5">
-      <AppIcon name="math" className="size-5 shrink-0" />
-      <div className="min-w-0 flex-1">
-        <span className="block text-[10px] font-medium uppercase tracking-wider text-muted-ink">
-          Human Check
-        </span>
+    <div className="flex flex-wrap items-center gap-2 rounded-ui border border-line bg-canvas p-2.5">
+      <label htmlFor="auth-math-answer" className="min-w-0 grow">
+        <span className="block text-sm font-medium text-secondary-ink">Security check</span>
         <span className="font-mono text-sm font-semibold text-foreground">{challenge.question}</span>
-      </div>
+      </label>
       <Input
+        id="auth-math-answer"
         type="text"
         inputMode="numeric"
         aria-label="Human verification math answer"
         value={mathAnswer}
         onChange={(e) => setMathAnswer(e.target.value)}
         placeholder="Answer"
-        className="w-20 h-8 bg-white text-center font-mono text-sm"
+        className="w-20 min-h-11 bg-surface text-center font-mono"
       />
       <button
         type="button"
@@ -557,7 +574,7 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
         disabled={refreshingMath || isBusy}
         title="New math question"
         aria-label="New math question"
-        className="inline-flex size-8 items-center justify-center rounded-lg border border-control bg-white hover:bg-inset transition-colors cursor-pointer shrink-0"
+        className="inline-flex size-11 items-center justify-center rounded-ui border border-control bg-surface hover:bg-inset cursor-pointer shrink-0"
       >
         <AppIcon name="refresh" className={`size-4 ${refreshingMath ? "animate-spin" : ""}`} />
       </button>
@@ -566,44 +583,12 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
 
   return (
     <main className="auth-layout">
-      <aside className="auth-story">
-        <div className="auth-story-content">
-          <Link href="/login" className="auth-brand" aria-label="Accomplish AI sign in">
-            <Image src="/logo.png" alt="" width={40} height={40} className="rounded-xl bg-white p-1" priority />
-            <span>Accomplish AI</span>
-          </Link>
-          <div className="auth-story-copy">
-            <h2>From daily work to weekly reports.</h2>
-            <p>Record what you worked on, track internship hours, and export your weekly report.</p>
-          </div>
-          <figure className="auth-document workspace-surface">
-            <figcaption>Example weekly accomplishment report</figcaption>
-            <table>
-              <thead><tr><th scope="col">Day</th><th scope="col">Accomplishments</th><th scope="col">Hours</th></tr></thead>
-              <tbody>
-                <tr><th scope="row">Mon</th><td>Catalogued equipment and updated the inventory.</td><td className="tabular-nums">8</td></tr>
-                <tr><th scope="row">Tue</th><td>Tested lab workstations and logged repairs.</td><td className="tabular-nums">8</td></tr>
-              </tbody>
-            </table>
-            <p>Report downloads are available in Word and PDF.</p>
-          </figure>
-        </div>
-      </aside>
       <div className="auth-main">
-        <div className="auth-panel workspace-surface">
-            {step === "credentials" && (
-              <div role="group" aria-label="Account access" className="grid grid-cols-2 gap-1 rounded-panel border border-line bg-inset p-1">
-                <Button type="button" aria-pressed={mode === "signin"} onClick={() => resetToCredentials("signin")}
-                  variant={mode === "signin" ? "outline" : "ghost"} className="min-w-0 whitespace-normal px-2">
-                  Sign in
-                </Button>
-                <Button type="button" aria-pressed={mode === "signup"} onClick={() => resetToCredentials("signup")}
-                  variant={mode === "signup" ? "outline" : "ghost"} className="min-w-0 whitespace-normal px-2">
-                  Request account
-                </Button>
-              </div>
-            )}
-
+        <div className="auth-panel relative">
+          <div className="auth-brand">
+            <Image src="/logo.png" alt="" width={36} height={36} className="size-9 object-contain" priority />
+            <span>Accomplish AI</span>
+          </div>
             <div className="space-y-2">
               <h1 className="page-title">
                   {step === "forgot_math"
@@ -614,16 +599,18 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
                         ? "Verify your email"
                         : mode === "signup"
                           ? "Request intern access"
-                          : "Welcome back"}
+                          : "Sign in"}
               </h1>
               <p className="text-sm leading-relaxed text-secondary-ink">
                 {step === "forgot_math"
-                  ? "Verify you're human to receive a reset code"
-                  : step !== "credentials"
-                    ? notice || "Enter your verification code to continue"
-                    : mode === "signup"
-                      ? "Submit a request with Google or email for admin approval"
-                      : "Sign in with Google or your approved workspace email"}
+                  ? "Complete the security check to receive a reset code."
+                  : step === "reset_password"
+                    ? "Choose a password with at least 8 characters."
+                    : step !== "credentials"
+                      ? notice || "Enter your verification code to continue."
+                      : mode === "signup"
+                        ? "Your administrator will review your request for access."
+                        : "Open your internship reporting workspace."}
               </p>
             </div>
 
@@ -662,7 +649,7 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
                       size="lg"
                       onClick={() => void handleGoogleAuth()}
                       disabled={isBusy}
-                      className="w-full min-h-11 bg-white border-control hover:bg-inset font-medium justify-center gap-2"
+                      className="w-full min-h-11 bg-surface font-semibold justify-center"
                     >
                       {busyAction === "google" ? (
                         <Loader2 className="size-4 animate-spin" />
@@ -672,9 +659,9 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
                       <span>Continue with Google</span>
                     </Button>
 
-                    <div className="relative flex items-center">
+                    <div className="flex items-center">
                       <div className="flex-1 border-t border-line" />
-                      <span className="px-2.5 font-mono text-[10px] uppercase tracking-wider text-muted-ink">
+                      <span className="px-3 text-sm text-secondary-ink">
                         or email
                       </span>
                       <div className="flex-1 border-t border-line" />
@@ -682,11 +669,11 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
                   </>
                 )}
 
-                <form onSubmit={handleCredentialsSubmit} className="space-y-2.5">
+                <form onSubmit={handleCredentialsSubmit} className="space-y-4">
                   {mode === "signup" && (
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                       <div className="sm:col-span-2 space-y-1">
-                        <label htmlFor="auth-fullname" className="block text-xs font-medium text-foreground">
+                          <label htmlFor="auth-fullname" className="auth-label">
                           Full name
                         </label>
                         <div className="relative">
@@ -701,12 +688,13 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
                             value={fullName}
                             onChange={(e) => setFullName(e.target.value)}
                             placeholder="Juan Dela Cruz"
-                            className="pl-8 h-11 bg-canvas focus:bg-white text-sm"
+                            autoComplete="name"
+                            className="pl-8 min-h-11"
                           />
                         </div>
                       </div>
                       <div className="space-y-1">
-                        <label htmlFor="auth-office" className="block text-xs font-medium text-foreground">
+                        <label htmlFor="auth-office" className="auth-label">
                           Office
                         </label>
                         <Input
@@ -715,14 +703,14 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
                           value={office}
                           onChange={(e) => setOffice(e.target.value)}
                           placeholder="DNX"
-                          className="h-11 bg-canvas focus:bg-white text-sm"
+                          className="min-h-11"
                         />
                       </div>
                     </div>
                   )}
 
                   <div className="space-y-1">
-                    <label htmlFor="auth-email" className="block text-xs font-medium text-foreground">
+                    <label htmlFor="auth-email" className="auth-label">
                       Email address
                     </label>
                     <div className="relative">
@@ -741,7 +729,7 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
                         aria-describedby={emailError ? "auth-email-error" : undefined}
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder="you@domain.com"
-                        className="pl-8 h-11 bg-canvas focus:bg-white text-sm"
+                        className="pl-8 min-h-11"
                       />
                     </div>
                     {emailError && <p id="auth-email-error" className="text-xs text-red-700">{emailError}</p>}
@@ -749,36 +737,7 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
 
                   {(mode === "signup" || !useEmailCodeSignIn) && (
                     <div className="space-y-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <label htmlFor="auth-password" className="block text-xs font-medium text-foreground">
-                          Password
-                        </label>
-                        {mode === "signin" && (
-                          <div className="flex items-center gap-2.5 text-xs">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setError(null);
-                                setUseEmailCodeSignIn(true);
-                              }}
-                              className="text-secondary-ink hover:text-foreground underline-offset-4 hover:underline cursor-pointer"
-                            >
-                              Use code
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setError(null);
-                                setNotice(null);
-                                setStep("forgot_math");
-                              }}
-                              className="text-brand hover:underline underline-offset-4 cursor-pointer"
-                            >
-                              Forgot password?
-                            </button>
-                          </div>
-                        )}
-                      </div>
+                      <label htmlFor="auth-password" className="auth-label">Password</label>
                       <div className="relative">
                         <AppIcon
                           name="lock"
@@ -793,31 +752,52 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
                           value={password}
                           onChange={(e) => setPassword(e.target.value)}
                           placeholder={mode === "signup" ? "At least 8 characters" : "Enter password"}
-                          className="pl-8 pr-10 h-11 bg-canvas focus:bg-white text-sm"
+                          className="pl-8 pr-12 min-h-11"
                         />
                         <button
                           type="button"
                           onClick={() => setShowPassword((v) => !v)}
                           aria-label={showPassword ? "Hide password" : "Show password"}
-                          className="absolute right-0 top-1/2 -translate-y-1/2 inline-flex size-9 items-center justify-center rounded-lg text-muted-ink hover:text-foreground cursor-pointer"
+                          className="absolute right-0 top-0 inline-flex size-11 items-center justify-center rounded-ui text-secondary-ink hover:text-foreground cursor-pointer"
                         >
-                          {showPassword ? (
-                            <EyeOff className="size-4 stroke-[1.5]" />
-                          ) : (
-                            <AppIcon name="eye" className="size-4" />
-                          )}
+                          <AppIcon name={showPassword ? "eye-off" : "eye"} className="size-4" />
                         </button>
                       </div>
+                      {mode === "signin" && (
+                          <div className="flex flex-wrap items-center justify-between gap-x-3 text-sm">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setError(null);
+                                setUseEmailCodeSignIn(true);
+                              }}
+                              className="auth-text-action"
+                            >
+                              Use an email code
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setError(null);
+                                setNotice(null);
+                                setStep("forgot_math");
+                              }}
+                              className="auth-text-action"
+                            >
+                              Forgot password?
+                            </button>
+                          </div>
+                      )}
                     </div>
                   )}
 
                   {mode === "signin" && useEmailCodeSignIn && (
-                    <div className="flex items-center justify-between text-xs pt-0.5">
+                    <div className="flex flex-wrap items-center justify-between gap-x-3 text-sm">
                       <span className="text-secondary-ink">Send a 6-digit login code to your inbox.</span>
                       <button
                         type="button"
                         onClick={() => setUseEmailCodeSignIn(false)}
-                        className="text-brand hover:underline cursor-pointer"
+                        className="auth-text-action"
                       >
                         Use password
                       </button>
@@ -845,7 +825,7 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
                             ? "Submit access request"
                             : useEmailCodeSignIn
                               ? "Email me a sign-in code"
-                              : "Sign in to workspace"}
+                              : "Sign in"}
                         </span>
                       </>
                     )}
@@ -858,25 +838,36 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
                       size="lg"
                       onClick={() => void handleGoogleAuth()}
                       disabled={isBusy}
-                      className="w-full h-9 bg-white border-control hover:bg-inset font-medium justify-center gap-2 text-xs"
+                      className="w-full min-h-11 bg-surface font-semibold justify-center"
                     >
                       {busyAction === "google" ? (
                         <Loader2 className="size-4 animate-spin" />
                       ) : (
                         <AppIcon name="google" className="size-4" />
                       )}
-                      <span>Request Access with Google</span>
+                      <span>Request access with Google</span>
                     </Button>
                   )}
                 </form>
 
+                <p className="auth-account-action">
+                  {mode === "signin" ? "New intern?" : "Already have access?"}{" "}
+                  <button
+                    type="button"
+                    className="auth-text-action"
+                    disabled={working}
+                    onClick={() => resetToCredentials(mode === "signin" ? "signup" : "signin")}
+                  >
+                    {mode === "signin" ? "Request access" : "Back to sign in"}
+                  </button>
+                </p>
               </>
             )}
 
             {step === "forgot_math" && (
               <form onSubmit={handleStartPasswordReset} className="space-y-3">
                 <div className="space-y-1">
-                  <label htmlFor="reset-email" className="block text-xs font-medium text-foreground">
+                  <label htmlFor="reset-email" className="auth-label">
                     Workspace email
                   </label>
                   <div className="relative">
@@ -894,7 +885,8 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
                         aria-describedby={emailError ? "auth-email-error" : undefined}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="you@domain.com"
-                      className="pl-8 h-11 bg-canvas focus:bg-white text-sm"
+                      autoComplete="email"
+                      className="pl-8 min-h-11"
                     />
                   </div>
                   {emailError && <p id="auth-email-error" className="text-xs text-red-700">{emailError}</p>}
@@ -933,7 +925,7 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
             {(step === "verify_email_code" || step === "verify_mfa_code" || step === "reset_code") && (
               <form onSubmit={handleVerifyCodeSubmit} className="space-y-3">
                 <div className="space-y-1">
-                  <label htmlFor="auth-code" className="block text-xs font-medium text-foreground">
+                  <label htmlFor="auth-code" className="auth-label">
                     6-digit verification code
                   </label>
                   <div className="relative">
@@ -945,12 +937,13 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
                       id="auth-code"
                       type="text"
                       inputMode="numeric"
+                      autoComplete="one-time-code"
                       autoFocus
                       required
                       value={code}
                       onChange={(e) => setCode(e.target.value)}
                       placeholder="123456"
-                      className="pl-9 h-10 bg-canvas focus:bg-white tracking-[0.22em] font-mono text-base"
+                      className="pl-9 min-h-11 font-mono"
                     />
                   </div>
                 </div>
@@ -986,7 +979,7 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
             {step === "reset_password" && (
               <form onSubmit={handleResetPasswordSubmit} className="space-y-3">
                 <div className="space-y-1">
-                  <label htmlFor="new-password" className="block text-xs font-medium text-foreground">
+                  <label htmlFor="new-password" className="auth-label">
                     New password
                   </label>
                   <div className="relative">
@@ -1004,19 +997,15 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
                       placeholder="At least 8 characters"
-                      className="pl-9 pr-11 h-10 bg-canvas focus:bg-white"
+                      className="pl-9 pr-12 min-h-11"
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword((v) => !v)}
                       aria-label={showPassword ? "Hide password" : "Show password"}
-                      className="absolute right-0 top-1/2 -translate-y-1/2 inline-flex size-10 items-center justify-center rounded-lg text-muted-ink hover:text-foreground cursor-pointer"
+                      className="absolute top-0 right-0 inline-flex size-11 items-center justify-center rounded-ui text-secondary-ink hover:text-foreground cursor-pointer"
                     >
-                      {showPassword ? (
-                        <EyeOff className="size-4 stroke-[1.5]" />
-                      ) : (
-                        <AppIcon name="eye" className="size-4" />
-                      )}
+                      <AppIcon name={showPassword ? "eye-off" : "eye"} className="size-4" />
                     </button>
                   </div>
                 </div>
@@ -1054,6 +1043,22 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
           <a href="https://www.facebook.com/Itsmike.santiago/" target="_blank" rel="noopener noreferrer">Created by Mike Ryno Santiago</a>
         </footer>
       </div>
+      <aside className="auth-story" aria-labelledby="auth-story-title">
+        <div className="auth-story-content">
+          <h2 id="auth-story-title">A weekly report starts with what you did today.</h2>
+          <p className="auth-story-description">Log your work and hours during the week, then export your accomplishment report to Word or PDF.</p>
+          <figure className="auth-document workspace-surface">
+            <figcaption><AppIcon name="document" /> Example weekly accomplishment report</figcaption>
+            <table>
+              <thead><tr><th scope="col">Day</th><th scope="col">Accomplishments</th><th scope="col">Hours</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Mon</th><td>Catalogued equipment and updated the inventory.</td><td>8</td></tr>
+                <tr><th scope="row">Tue</th><td>Tested lab workstations and logged repairs.</td><td>8</td></tr>
+              </tbody>
+            </table>
+          </figure>
+        </div>
+      </aside>
     </main>
   );
 }

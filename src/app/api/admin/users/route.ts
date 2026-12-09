@@ -11,7 +11,7 @@ import {
   isAdminUser,
   loadAdminDashboardData,
 } from "@/lib/admin";
-import { TEMPLATE_BUCKET } from "@/lib/env";
+import { ownedTemplateFiles, TEMPLATE_BUCKET } from "@/lib/env";
 import { getGroqPoolSnapshot } from "@/lib/ai/rate-limiter";
 
 const textModelIds = ALLOWED_TEXT_MODELS.map((m) => m.id) as [string, ...string[]];
@@ -315,7 +315,7 @@ export async function DELETE(request: Request) {
     const [{ data: profileRow }, { data: quotaRow }, { data: tplRows }] = await Promise.all([
       supabase.from("profiles").select("id, email, clerk_user_id").eq("id", targetId).maybeSingle(),
       supabase.from("user_quotas").select("email").eq("user_id", targetId).maybeSingle(),
-      supabase.from("templates").select("original_path, storage_path").eq("user_id", targetId),
+      supabase.from("templates").select("id, original_path, storage_path").eq("user_id", targetId),
     ]);
 
     const targetEmail = (profileRow?.email ?? quotaRow?.email ?? "").trim().toLowerCase();
@@ -327,13 +327,7 @@ export async function DELETE(request: Request) {
     }
 
     // Best-effort cleanup of uploaded template files in Supabase Storage.
-    const storagePaths = Array.from(
-      new Set(
-        (tplRows ?? [])
-          .flatMap((t) => [t.original_path, t.storage_path])
-          .filter((p): p is string => Boolean(p && p !== "bundled")),
-      ),
-    );
+    const storagePaths = ownedTemplateFiles(targetId, tplRows ?? []);
     if (storagePaths.length > 0) {
       await supabase.storage.from(TEMPLATE_BUCKET).remove(storagePaths).catch(() => null);
     }

@@ -2,7 +2,7 @@
 import {
   Archive, Bot, Cable, Calculator, CalendarDays, ChartColumn, ChartNoAxesCombined,
   ChartPie, Check, CircleCheck, ClipboardPaste, Clock, ContactRound, Copy, Database,
-  Download, Eye, FilePenLine, FilePlus2, FileSpreadsheet, FileText, Folder, Globe,
+  Download, Eye, EyeOff, FilePenLine, FilePlus2, FileSpreadsheet, FileText, Folder, Globe,
   History, KeyRound, Lock, LogIn, LogOut, Mail, MessageCircle, Paperclip, Pencil,
   Plus, RefreshCw, Save, Search, Send, Settings, ShieldCheck, SlidersHorizontal,
   Target, Trash2, TriangleAlert, Undo2, UserRound, UserRoundMinus, UsersRound,
@@ -26,6 +26,7 @@ const icons = {
   chat: MessageCircle,
   download: Download,
   eye: Eye,
+  "eye-off": EyeOff,
   preview: Eye,
   pdf: FileText,
   excel: FileSpreadsheet,

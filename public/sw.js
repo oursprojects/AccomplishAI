@@ -1,11 +1,11 @@
-// Accomplish AI Service Worker — enables real PWA installation & offline shell resilience
-const CACHE_NAME = "accomplish-ai-static-v3";
+const CACHE_PREFIX = "accomplish-ai-static-";
+const CACHE_NAME = `${CACHE_PREFIX}v4`;
 const PRECACHE_ASSETS = [
   "/offline.html",
   "/logo.png",
   "/icons/pwa-192.png",
   "/icons/pwa-512.png",
-  "/bg-accomplish.webp",
+  "/icons/pwa-maskable-512.png",
 ];
 
 self.addEventListener("install", (event) => {
@@ -13,7 +13,6 @@ self.addEventListener("install", (event) => {
     caches
       .open(CACHE_NAME)
       .then((cache) => cache.addAll(PRECACHE_ASSETS))
-      .catch(() => {})
       .then(() => self.skipWaiting()),
   );
 });
@@ -25,7 +24,7 @@ self.addEventListener("activate", (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((key) => key !== CACHE_NAME)
+            .filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)
             .map((oldKey) => caches.delete(oldKey)),
         ),
       )
@@ -54,16 +53,15 @@ self.addEventListener("fetch", (event) => {
   if (
     url.pathname.startsWith("/icons/") ||
     url.pathname === "/logo.png" ||
-    url.pathname === "/bg-accomplish.webp" ||
     url.pathname.startsWith("/_next/static/")
   ) {
     event.respondWith(
-      caches.match(request).then((cached) => {
+      caches.match(request, { cacheName: CACHE_NAME }).then((cached) => {
         if (cached) return cached;
         return fetch(request).then((response) => {
           if (response && response.ok && response.type === "basic") {
             const clone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, clone)).catch(() => {});
           }
           return response;
         });
@@ -74,6 +72,8 @@ self.addEventListener("fetch", (event) => {
 
   // Cache only the generic offline page, never a signed-in document.
   if (request.mode === "navigate") {
-    event.respondWith(fetch(request).catch(async () => (await caches.match("/offline.html")) ?? Response.error()));
+    event.respondWith(
+      fetch(request).catch(async () => (await caches.match("/offline.html", { cacheName: CACHE_NAME })) ?? Response.error()),
+    );
   }
 });
