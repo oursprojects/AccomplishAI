@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition, type CSSProperties } from "react";
 import Link, { useLinkStatus } from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { saveAs } from "file-saver";
 import {
@@ -127,6 +128,11 @@ export function HistoryClient({
   const router = useRouter();
   const online = useOnline();
   const [reports, setReports] = useState<ReportSummary[]>(initialReports);
+  const [serverReports, setServerReports] = useState(initialReports);
+  if (serverReports !== initialReports) {
+    setServerReports(initialReports);
+    setReports(initialReports);
+  }
   const [startDate, setStartDate] = useState<string | null>(initialStartDate);
   const [legacyHolidays, setLegacyHolidays] = useState(initialHolidayMondays);
   const [calendarDays, setCalendarDays] = useState(initialCalendarDays);
@@ -755,16 +761,16 @@ export function HistoryClient({
         )}
 
         {reports.length === 0 ? (
-          <div className="reports-empty">
-            <AppIcon name="document" className="size-6 text-brand" />
-            <div>
+          <div className="reports-empty-first">
+            <div className="space-y-3">
               <h3>No weekly reports yet</h3>
               <p>Start a report to record the work and hours from your first week.</p>
+              <Button type="button" disabled={!canCreateReport || isBusy || !online} onClick={() => void handleCreateReport()}>
+                <AppIcon name="add-file" className="size-4" />
+                New report
+              </Button>
             </div>
-            <Button type="button" disabled={!canCreateReport || isBusy || !online} onClick={() => void handleCreateReport()}>
-              <AppIcon name="add-file" className="size-4" />
-              New report
-            </Button>
+            <Image src="/reports-first-week.webp" width={648} height={432} alt="" unoptimized />
           </div>
         ) : visibleReports.length === 0 ? (
           <div className="reports-empty" role="status">

@@ -7,7 +7,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json, TemplateRow } from "@/lib/supabase/database.types";
 import { scanDocx } from "@/lib/docx/scanner";
 import { tagDocx } from "@/lib/docx/tagger";
-import { resolveFields, type FieldAssignment } from "@/lib/docx/mapping";
+import { heuristicFields, resolveFields, type FieldAssignment } from "@/lib/docx/mapping";
 import type { Candidate, DetectedField, TemplateTextOverrides } from "@/lib/docx/types";
 import { DOCX_MIME } from "@/lib/docx/fill";
 import { mapCandidatesWithAI } from "@/lib/ai/field-mapper";
@@ -165,7 +165,10 @@ export async function scanAndStoreTemplate(
   }
 
   const scan = scanDocx(original);
-  const { fields, aiUsed, error } = await mapCandidatesWithAI(scan.candidates);
+  // The bundled template has a known layout. Automatic setup should not wait for an AI provider.
+  const { fields, aiUsed, error } = replaceActive
+    ? await mapCandidatesWithAI(scan.candidates)
+    : { fields: heuristicFields(scan.candidates), aiUsed: false, error: undefined };
   if (!fields.length) throw new Error("No fillable areas were detected in this document.");
   const tagged = tagDocx(original, fields);
 

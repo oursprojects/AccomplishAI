@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useClerk, useSignIn } from "@clerk/nextjs";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import type { AntiBotChallenge } from "@/lib/anti-bot";
@@ -17,6 +18,7 @@ import { sanitizeRedirectPath } from "@/lib/redirect-safety";
 type AuthMode = "signin" | "signup";
 type AuthStep =
   | "credentials"
+  | "request_complete"
   | "verify_email_code"
   | "verify_mfa_code"
   | "forgot_math"
@@ -29,6 +31,7 @@ interface UnapprovedSessionInfo {
 }
 
 interface AuthFormProps {
+  mode: AuthMode;
   initialChallenge: AntiBotChallenge;
   unapprovedSession?: UnapprovedSessionInfo | null;
 }
@@ -101,11 +104,10 @@ function formatStatusMessage(
   }
 }
 
-export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps) {
-  const router = useRouter();
+export function AuthForm({ mode, initialChallenge, unapprovedSession }: AuthFormProps) {
   const searchParams = useSearchParams();
   const safeNext = sanitizeRedirectPath(searchParams.get("next"), "/");
-  const initialMode: AuthMode = searchParams.get("mode") === "signup" ? "signup" : "signin";
+  const nextQuery = safeNext === "/" ? "" : `?next=${encodeURIComponent(safeNext)}`;
 
   const { signOut } = useClerk();
   const { signIn, fetchStatus: signInFetchStatus } = useSignIn();
@@ -114,7 +116,10 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
   const paramNotice = searchParams.get("notice");
   const paramEmail = searchParams.get("email");
 
-  const initialStatus = unapprovedSession
+  const requestComplete = mode === "signup" && (paramNotice === "request_sent" || paramNotice === "already_pending");
+  const initialStatus = requestComplete
+    ? formatStatusMessage(paramNotice, paramEmail)
+    : unapprovedSession
     ? formatStatusMessage(unapprovedSession.status, unapprovedSession.email)
     : paramError
       ? formatStatusMessage(paramError, paramEmail)
@@ -122,8 +127,7 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
         ? formatStatusMessage(paramNotice, paramEmail)
         : {};
 
-  const [mode, setMode] = useState<AuthMode>(initialMode);
-  const [step, setStep] = useState<AuthStep>("credentials");
+  const [step, setStep] = useState<AuthStep>(requestComplete ? "request_complete" : "credentials");
   const [useEmailCodeSignIn, setUseEmailCodeSignIn] = useState(false);
 
   const [fullName, setFullName] = useState("");
@@ -183,8 +187,7 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
     });
     const data = (await res.json()) as { approved?: boolean; reason?: string; email?: string };
     if (data.approved) {
-      router.push(safeNext);
-      router.refresh();
+      window.location.replace(safeNext);
       return;
     }
     await signOut().catch(() => {});
@@ -323,7 +326,7 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
         setNotice(json.message ?? "Access request submitted! Await administrator approval.");
         setPassword("");
         setFullName("");
-        setMode("signin");
+        setStep("request_complete");
         return;
       }
 
@@ -541,16 +544,13 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
     }
   }
 
-  function resetToCredentials(nextMode?: AuthMode) {
+  function resetToCredentials() {
     setError(null);
     setNotice(null);
     setCode("");
     setNewPassword("");
     setStep("credentials");
-    if (nextMode) {
-      setMode(nextMode);
-      setUseEmailCodeSignIn(false);
-    }
+    setUseEmailCodeSignIn(false);
   }
 
   const mathChallengeBlock = (
@@ -582,8 +582,66 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
     </div>
   );
 
+  const emailField = (
+    <div className="space-y-1">
+      <label htmlFor="auth-email" className="auth-label">
+        Email address
+      </label>
+      <div className="relative">
+        <AppIcon
+          name="mail"
+          className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 size-4"
+        />
+        <Input
+          id="auth-email"
+          type="email"
+          required
+          autoComplete="email"
+          value={email}
+          onBlur={() => setEmailTouched(true)}
+          aria-invalid={Boolean(emailError)}
+          aria-describedby={emailError ? "auth-email-error" : undefined}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="you@domain.com"
+          className="pl-8 min-h-11"
+        />
+      </div>
+      {emailError && <p id="auth-email-error" className="text-xs text-red-700">{emailError}</p>}
+    </div>
+  );
+  const passwordField = (
+    <div className="space-y-1">
+      <label htmlFor="auth-password" className="auth-label">Password</label>
+      <div className="relative">
+        <AppIcon
+          name="lock"
+          className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 size-4"
+        />
+        <Input
+          id="auth-password"
+          type={showPassword ? "text" : "password"}
+          required
+          minLength={mode === "signup" ? 8 : 6}
+          autoComplete={mode === "signup" ? "new-password" : "current-password"}
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          placeholder={mode === "signup" ? "At least 8 characters" : "Enter password"}
+          className="pl-8 pr-12 min-h-11"
+        />
+        <button
+          type="button"
+          onClick={() => setShowPassword((v) => !v)}
+          aria-label={showPassword ? "Hide password" : "Show password"}
+          className="absolute right-0 top-0 inline-flex size-11 items-center justify-center rounded-ui text-secondary-ink hover:text-foreground cursor-pointer"
+        >
+          <AppIcon name={showPassword ? "eye-off" : "eye"} className="size-4" />
+        </button>
+      </div>
+    </div>
+  );
+
   return (
-    <main className="auth-layout">
+    <main className={`auth-layout ${mode === "signup" ? "auth-layout-request" : ""}`}>
       <div className="auth-main">
         <div className="auth-panel relative">
           <div className="auth-brand">
@@ -592,7 +650,9 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
           </div>
             <div className="space-y-2 interface-enter" key={`${mode}-${step}`}>
               <h1 className="page-title">
-                  {step === "forgot_math"
+                  {step === "request_complete"
+                    ? "Request received"
+                    : step === "forgot_math"
                     ? "Reset password"
                     : step === "reset_password"
                       ? "Set new password"
@@ -603,7 +663,9 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
                           : "Sign in"}
               </h1>
               <p className="text-sm leading-relaxed text-secondary-ink">
-                {step === "forgot_math"
+                {step === "request_complete"
+                  ? notice ?? "Your administrator will review your access request before you can sign in."
+                  : step === "forgot_math"
                   ? "Complete the security check to receive a reset code."
                   : step === "reset_password"
                     ? "Choose a password with at least 8 characters."
@@ -618,7 +680,7 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
             {working && (
               <RequestProgress
                 label={busyAction === "google" ? "Opening Google sign-in…" : mode === "signup" ? "Submitting your access request…" : "Checking your details…"}
-                slowLabel="Still waiting for sign-in. Keep this tab open while we finish."
+                slowLabel={mode === "signup" ? "Your request is taking longer than usual. Keep this tab open." : "Still waiting for sign-in. Keep this tab open while we finish."}
               />
             )}
 
@@ -638,6 +700,12 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
                   <span>{notice}</span>
                 </AlertDescription>
               </Alert>
+            )}
+
+            {step === "request_complete" && (
+              <Button asChild>
+                <Link href={`/login${nextQuery}`}>Back to sign in</Link>
+              </Button>
             )}
 
             {step === "credentials" && (
@@ -670,11 +738,11 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
                   </>
                 )}
 
-                <form onSubmit={handleCredentialsSubmit} className="space-y-4">
-                  {mode === "signup" && (
+                {mode === "signup" ? (
+                  <form onSubmit={handleCredentialsSubmit} aria-label="Request an account" className="space-y-4">
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                       <div className="sm:col-span-2 space-y-1">
-                          <label htmlFor="auth-fullname" className="auth-label">
+                        <label htmlFor="auth-fullname" className="auth-label">
                           Full name
                         </label>
                         <div className="relative">
@@ -708,131 +776,13 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
                         />
                       </div>
                     </div>
-                  )}
-
-                  <div className="space-y-1">
-                    <label htmlFor="auth-email" className="auth-label">
-                      Email address
-                    </label>
-                    <div className="relative">
-                      <AppIcon
-                        name="mail"
-                        className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 size-4"
-                      />
-                      <Input
-                        id="auth-email"
-                        type="email"
-                        required
-                        autoComplete="email"
-                        value={email}
-                        onBlur={() => setEmailTouched(true)}
-                        aria-invalid={Boolean(emailError)}
-                        aria-describedby={emailError ? "auth-email-error" : undefined}
-                        onChange={(e) => setEmail(e.target.value)}
-                        placeholder="you@domain.com"
-                        className="pl-8 min-h-11"
-                      />
-                    </div>
-                    {emailError && <p id="auth-email-error" className="text-xs text-red-700">{emailError}</p>}
-                  </div>
-
-                  {(mode === "signup" || !useEmailCodeSignIn) && (
-                    <div className="space-y-1">
-                      <label htmlFor="auth-password" className="auth-label">Password</label>
-                      <div className="relative">
-                        <AppIcon
-                          name="lock"
-                          className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 size-4"
-                        />
-                        <Input
-                          id="auth-password"
-                          type={showPassword ? "text" : "password"}
-                          required
-                          minLength={mode === "signup" ? 8 : 6}
-                          autoComplete={mode === "signup" ? "new-password" : "current-password"}
-                          value={password}
-                          onChange={(e) => setPassword(e.target.value)}
-                          placeholder={mode === "signup" ? "At least 8 characters" : "Enter password"}
-                          className="pl-8 pr-12 min-h-11"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowPassword((v) => !v)}
-                          aria-label={showPassword ? "Hide password" : "Show password"}
-                          className="absolute right-0 top-0 inline-flex size-11 items-center justify-center rounded-ui text-secondary-ink hover:text-foreground cursor-pointer"
-                        >
-                          <AppIcon name={showPassword ? "eye-off" : "eye"} className="size-4" />
-                        </button>
-                      </div>
-                      {mode === "signin" && (
-                          <div className="flex flex-wrap items-center justify-between gap-x-3 text-sm">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setError(null);
-                                setUseEmailCodeSignIn(true);
-                              }}
-                              className="auth-text-action"
-                            >
-                              Use an email code
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setError(null);
-                                setNotice(null);
-                                setStep("forgot_math");
-                              }}
-                              className="auth-text-action"
-                            >
-                              Forgot password?
-                            </button>
-                          </div>
-                      )}
-                    </div>
-                  )}
-
-                  {mode === "signin" && useEmailCodeSignIn && (
-                    <div className="flex flex-wrap items-center justify-between gap-x-3 text-sm">
-                      <span className="text-secondary-ink">Send a 6-digit login code to your inbox.</span>
-                      <button
-                        type="button"
-                        onClick={() => setUseEmailCodeSignIn(false)}
-                        className="auth-text-action"
-                      >
-                        Use password
-                      </button>
-                    </div>
-                  )}
-
-                  {mode === "signup" && mathChallengeBlock}
-
-                  <Button
-                    type="submit"
-                    variant="accent"
-                    size="lg"
-                    disabled={isBusy || Boolean(emailError)}
-                    className="w-full min-h-11 mt-1"
-                  >
-                    {busyAction === "submit" ? (
-                      <>
-                        <Loader2 className="size-4 animate-spin" />
-                        <span>{mode === "signup" ? "Submitting request…" : "Signing in…"}</span>
-                      </>
-                    ) : (
-                      <>
-                        <span>
-                          {mode === "signup"
-                            ? "Submit access request"
-                            : useEmailCodeSignIn
-                              ? "Email me a sign-in code"
-                              : "Sign in"}
-                        </span>
-                      </>
-                    )}
-                  </Button>
-
-                  {mode === "signup" && (
+                    {emailField}
+                    {passwordField}
+                    {mathChallengeBlock}
+                    <Button type="submit" disabled={isBusy || Boolean(emailError)} className="w-full">
+                      {busyAction === "submit" && <Loader2 aria-hidden="true" className="size-4 animate-spin" />}
+                      {busyAction === "submit" ? "Submitting request…" : "Submit access request"}
+                    </Button>
                     <Button
                       type="button"
                       variant="outline"
@@ -848,19 +798,60 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
                       )}
                       <span>Request access with Google</span>
                     </Button>
-                  )}
-                </form>
+                  </form>
+                ) : (
+                  <form onSubmit={handleCredentialsSubmit} aria-label="Sign in with email" className="space-y-4">
+                    {emailField}
+                    {useEmailCodeSignIn ? (
+                      <div className="flex flex-wrap items-center justify-between gap-x-3 text-sm">
+                        <span className="text-secondary-ink">Send a 6-digit login code to your inbox.</span>
+                        <button type="button" className="auth-text-action" onClick={() => setUseEmailCodeSignIn(false)}>
+                          Use password
+                        </button>
+                      </div>
+                    ) : (
+                      <>
+                        {passwordField}
+                        <div className="flex flex-wrap items-center justify-between gap-x-3 text-sm">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setError(null);
+                              setUseEmailCodeSignIn(true);
+                            }}
+                            className="auth-text-action"
+                          >
+                            Use an email code
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setError(null);
+                              setNotice(null);
+                              setStep("forgot_math");
+                            }}
+                            className="auth-text-action"
+                          >
+                            Forgot password?
+                          </button>
+                        </div>
+                      </>
+                    )}
+                    <Button type="submit" disabled={isBusy || Boolean(emailError)} className="w-full">
+                      {busyAction === "submit" && <Loader2 aria-hidden="true" className="size-4 animate-spin" />}
+                      {busyAction === "submit" ? "Signing in…" : useEmailCodeSignIn ? "Email me a sign-in code" : "Sign in"}
+                    </Button>
+                  </form>
+                )}
 
                 <p className="auth-account-action">
                   {mode === "signin" ? "New intern?" : "Already have access?"}{" "}
-                  <button
-                    type="button"
+                  <Link
+                    href={`${mode === "signin" ? "/signup" : "/login"}${nextQuery}`}
                     className="auth-text-action"
-                    disabled={working}
-                    onClick={() => resetToCredentials(mode === "signin" ? "signup" : "signin")}
                   >
                     {mode === "signin" ? "Request access" : "Back to sign in"}
-                  </button>
+                  </Link>
                 </p>
               </>
             )}
@@ -901,7 +892,7 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
                     variant="outline"
                     size="lg"
                     disabled={isBusy}
-                    onClick={() => resetToCredentials("signin")}
+                    onClick={resetToCredentials}
                     className="h-10"
                   >
                     <ArrowLeft className="size-4 stroke-[1.5]" />
@@ -1017,7 +1008,7 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
                     variant="outline"
                     size="lg"
                     disabled={isBusy}
-                    onClick={() => resetToCredentials("signin")}
+                    onClick={resetToCredentials}
                     className="h-10"
                   >
                     <ArrowLeft className="size-4 stroke-[1.5]" />
@@ -1049,9 +1040,11 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
       </div>
       <aside className="auth-story" aria-labelledby="auth-story-title">
         <div className="auth-story-content">
-          <h2 id="auth-story-title">A weekly report starts with what you did today.</h2>
-          <p className="auth-story-description">Log your work and hours during the week, then export your accomplishment report to Word or PDF.</p>
-          <figure className="auth-document">
+          <h2 id="auth-story-title">{mode === "signup" ? "Set up your internship workspace." : "A weekly report starts with what you did today."}</h2>
+          <p className="auth-story-description">{mode === "signup"
+            ? "After approval, you can record daily work, track hours, and prepare your weekly reports."
+            : "Log your work and hours during the week, then export your accomplishment report to Word or PDF."}</p>
+          {mode === "signin" && <figure className="auth-document">
             <figcaption><AppIcon name="document" /> Example weekly accomplishment report</figcaption>
             <table>
               <thead><tr><th scope="col">Day</th><th scope="col">Accomplishments</th><th scope="col">Hours</th></tr></thead>
@@ -1060,7 +1053,7 @@ export function AuthForm({ initialChallenge, unapprovedSession }: AuthFormProps)
                 <tr><th scope="row">Tue</th><td>Tested lab workstations and logged repairs.</td><td>8</td></tr>
               </tbody>
             </table>
-          </figure>
+          </figure>}
         </div>
       </aside>
     </main>

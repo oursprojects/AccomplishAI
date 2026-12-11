@@ -113,7 +113,7 @@ export function ReportChat({
   const [queueNotice, setQueueNotice] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [failedRetryPayload, setFailedRetryPayload] = useState<ChatTurn[] | null>(null);
+  const [failedRetryPayload, setFailedRetryPayload] = useState<{ history: ChatTurn[]; images: AttachedChatFile[] } | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const imageInputRef = useRef<HTMLInputElement | null>(null);
@@ -223,11 +223,9 @@ export function ReportChat({
     setStreamDraft(initialDraft);
 
     const patchDraft = (fn: (prev: ReportStreamDraft) => ReportStreamDraft) => {
-      setStreamDraft((prev) => {
-        const next = fn(prev ?? initialDraft);
-        latestDraftRef.current = next;
-        return next;
-      });
+      const next = fn(latestDraftRef.current ?? initialDraft);
+      latestDraftRef.current = next;
+      setStreamDraft(next);
     };
 
     try {
@@ -269,10 +267,11 @@ export function ReportChat({
           onSessionExpired?.();
           throw new Error("Your session expired. Sign in again to continue.");
         }
-        if (res.status === 429 && attempt < 1) {
+        if (res.status === 429 && json?.retryAfterSeconds && attempt < 1) {
           const waitSecs = Math.max(2, Math.min(8, Number(json?.retryAfterSeconds ?? 4)));
           setQueueNotice(`High concurrent traffic — retrying automatically in ${waitSecs}s…`);
           await new Promise((r) => setTimeout(r, waitSecs * 1000));
+          controller.signal.throwIfAborted();
           setQueueNotice(null);
           return submitHistory(nextHistory, imagesToSend, attempt + 1);
         }
@@ -340,11 +339,7 @@ export function ReportChat({
       if (donePayload?.quota) onQuotaChange(donePayload.quota);
       const finalReply = donePayload?.reply || latestDraftRef.current?.content.trim();
       if (!finalReply) {
-        throw new Error("Could not reach AI assistant.");
-      }
-
-      if (latestDraftRef.current?.content) {
-        await new Promise((r) => setTimeout(r, 140));
+        throw new Error("The assistant didn’t finish this reply. Retry to send your message again.");
       }
 
       if (
@@ -385,11 +380,11 @@ export function ReportChat({
           ]);
           setFailedRetryPayload(null);
         } else {
-          setFailedRetryPayload(nextHistory);
+          setFailedRetryPayload({ history: nextHistory, images: imagesToSend });
           setError("Generation stopped.");
         }
       } else {
-        setFailedRetryPayload(nextHistory);
+        setFailedRetryPayload({ history: nextHistory, images: imagesToSend });
         setError(err instanceof Error ? err.message : "Failed to send message.");
       }
     } finally {
@@ -461,7 +456,7 @@ export function ReportChat({
     setQueueNotice(null);
     setSending(true);
     try {
-      await submitHistory(failedRetryPayload, [], 0);
+      await submitHistory(failedRetryPayload.history, failedRetryPayload.images, 0);
     } finally {
       setSending(false);
     }

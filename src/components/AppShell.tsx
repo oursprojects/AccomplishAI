@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore, useTransition } from "react";
 import Image from "next/image";
+import dynamic from "next/dynamic";
 import Link, { useLinkStatus } from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -15,7 +16,6 @@ import { useClerk } from "@clerk/nextjs";
 import type { QuotaStatus } from "@/lib/admin";
 import { QuotaGaugeIcon } from "@/components/icons/AccomplishIcons";
 import { AppIcon, type AppIconName } from "@/components/icons/AppIcon";
-import { GlobalAssistantDrawer } from "@/components/GlobalAssistantDrawer";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -29,6 +29,11 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { toast } from "@/components/ui/toast";
 
+const GlobalAssistantDrawer = dynamic(
+  () => import("@/components/GlobalAssistantDrawer").then((module) => module.GlobalAssistantDrawer),
+  { ssr: false },
+);
+
 interface NavItem {
   href: string;
   label: string;
@@ -40,7 +45,7 @@ const BASE_NAV: NavItem[] = [
   { href: "/dashboard", label: "Dashboard", iconName: "analytics" },
   { href: "/", label: "My Reports", iconName: "document", matchPrefix: "/reports" },
   { href: "/template", label: "Template", iconName: "template" },
-  { href: "/profile", label: "Profile", iconName: "user" },
+  { href: "/profile", label: "Profile", iconName: "profile" },
 ];
 
 function formatClockSnapshot(compact: boolean): string {
@@ -181,7 +186,11 @@ export function AppShell({
 
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [globalAiOpen, setGlobalAiOpen] = useState(false);
+  const [assistantState, setAssistantState] = useState<"unopened" | "open" | "closed">("unopened");
+  const globalAiOpen = assistantState === "open";
+  function setGlobalAiOpen(open: boolean) {
+    setAssistantState(open ? "open" : "closed");
+  }
   const [signOutModalOpen, setSignOutModalOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [creatingReport, setCreatingReport] = useState(false);
@@ -202,7 +211,7 @@ export function AppShell({
     const onShortcut = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setGlobalAiOpen((prev) => !prev);
+        setAssistantState((prev) => prev === "open" ? "closed" : "open");
       }
     };
     window.addEventListener("keydown", onShortcut);
@@ -589,18 +598,18 @@ export function AppShell({
           tabIndex={-1}
           className="flex-1 min-w-0 px-[var(--page-inline)] py-6 sm:py-8 pb-[max(2rem,env(safe-area-inset-bottom))] focus:outline-none"
         >
-          <div className="mx-auto w-full max-w-[1360px]">
+          <div key={pathname} className="route-arrival mx-auto w-full max-w-[1360px]">
             {children}
           </div>
         </main>
       </div>
 
-      <GlobalAssistantDrawer
+      {assistantState !== "unopened" && <GlobalAssistantDrawer
         open={globalAiOpen}
         onOpenChange={setGlobalAiOpen}
         userEmail={userEmail}
         quota={quota}
-      />
+      />}
 
       {/* Sign Out Confirmation Modal */}
       <Dialog

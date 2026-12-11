@@ -203,6 +203,7 @@ export function GlobalAssistantDrawer({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const lastAttachments = useRef<{ turnId: string; files: AttachedChatFile[] } | null>(null);
   const latestDraftRef = useRef<StreamDraftState | null>(null);
 
   const activeThread = threads.find((t) => t.id === activeThreadId) ?? threads[0];
@@ -306,6 +307,13 @@ export function GlobalAssistantDrawer({
   ): Promise<void> {
     if (historyToSend.length === 0) return;
 
+    const turnId = historyToSend.at(-1)?.id;
+    if (turnId && attachedFiles.length) lastAttachments.current = { turnId, files: attachedFiles };
+    const retryAttachments = lastAttachments.current;
+    const filesForTurn = attachedFiles.length > 0 ? attachedFiles
+      : retryAttachments?.turnId === turnId ? retryAttachments?.files ?? []
+      : [];
+
     const controller = new AbortController();
     abortRef.current = controller;
     setError(null);
@@ -321,18 +329,16 @@ export function GlobalAssistantDrawer({
     setSending(true);
 
     const patchDraft = (fn: (prev: StreamDraftState) => StreamDraftState) => {
-      setStreamDraft((prev) => {
-        const next = fn(prev ?? initialDraft);
-        latestDraftRef.current = next;
-        return next;
-      });
+      const next = fn(latestDraftRef.current ?? initialDraft);
+      latestDraftRef.current = next;
+      setStreamDraft(next);
     };
 
     try {
-      const textAttachments = attachedFiles
+      const textAttachments = filesForTurn
         .filter((a) => a.kind !== "image" && a.textContent)
         .map((a) => ({ name: a.name, textContent: a.textContent! }));
-      const imageAttachments = attachedFiles
+      const imageAttachments = filesForTurn
         .filter((a) => a.kind === "image" && a.imageDataUrl)
         .map((a) => ({
           name: a.name,
@@ -373,10 +379,11 @@ export function GlobalAssistantDrawer({
           error?: string;
         }>(res);
 
-        if (res.status === 429 && attempt < 1) {
+        if (res.status === 429 && json?.retryAfterSeconds && attempt < 1) {
           const waitSecs = Math.max(2, Math.min(8, Number(json?.retryAfterSeconds ?? 4)));
           setQueueNotice(`High concurrent traffic — retrying automatically in ${waitSecs}s…`);
           await new Promise((r) => setTimeout(r, waitSecs * 1000));
+          controller.signal.throwIfAborted();
           setQueueNotice(null);
           return runChatTurn(historyToSend, attachedFiles, attempt + 1);
         }
@@ -439,11 +446,7 @@ export function GlobalAssistantDrawer({
 
       const finalReply = donePayload?.reply || latestDraftRef.current?.content.trim();
       if (!finalReply) {
-        throw new Error("Could not reach Overall AI.");
-      }
-
-      if (latestDraftRef.current?.content) {
-        await new Promise((r) => setTimeout(r, 140));
+        throw new Error("The assistant didn’t finish this reply. Retry to send your message again.");
       }
 
       const finalThinking = donePayload?.thinking ?? (latestDraftRef.current?.thinking.trim() || undefined);
@@ -549,7 +552,7 @@ export function GlobalAssistantDrawer({
   }
 
   async function handleRegenerate() {
-    if (sending || messages.length < 2) return;
+    if (sending || messages.length === 0) return;
     const lastIdx = messages.length - 1;
     const baseHistory = messages[lastIdx]?.role === "assistant" ? messages.slice(0, lastIdx) : messages;
     if (!baseHistory.some((m) => m.role === "user")) return;
@@ -563,6 +566,7 @@ export function GlobalAssistantDrawer({
 
   function handleNewChat() {
     if (sending) return;
+    lastAttachments.current = null;
     const fresh = makeEmptyThread();
     setThreads((prev) => [fresh, ...prev].slice(0, 20));
     setActiveThreadId(fresh.id);

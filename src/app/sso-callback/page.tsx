@@ -25,6 +25,8 @@ function SsoCallbackHandler() {
 
     const safeNext = sanitizeRedirectPath(searchParams.get("next"), "/");
     const intent = searchParams.get("intent") === "request" ? "request" : "signin";
+    const returnPage = intent === "request" ? "/signup" : "/login";
+    const nextParam = safeNext === "/" ? "" : `&next=${encodeURIComponent(safeNext)}`;
     const grant = searchParams.get("grant") ?? "";
 
     async function completeOAuth() {
@@ -43,7 +45,7 @@ function SsoCallbackHandler() {
         console.error("[sso-callback handleRedirectCallback]", err);
         setStatusText("Returning to login…");
         await boundedSignOut(signOut);
-        window.location.replace("/login?error=oauth_failed");
+        window.location.replace(`${returnPage}?error=oauth_failed${nextParam}`);
         return;
       }
 
@@ -72,15 +74,15 @@ function SsoCallbackHandler() {
 
         const redirectTarget =
           reason === "request_sent" || reason === "already_pending"
-            ? `/login?notice=${reason}${emailParam}`
-            : `/login?error=${reason}${emailParam}`;
+            ? `${returnPage}?notice=${encodeURIComponent(reason)}${emailParam}${nextParam}`
+            : `${returnPage}?error=${encodeURIComponent(reason)}${emailParam}${nextParam}`;
 
         await boundedSignOut(signOut);
         window.location.replace(redirectTarget);
       } catch {
         setStatusText("Returning to login…");
         await boundedSignOut(signOut);
-        window.location.replace("/login?error=oauth_failed");
+        window.location.replace(`${returnPage}?error=oauth_failed${nextParam}`);
       }
     }
 

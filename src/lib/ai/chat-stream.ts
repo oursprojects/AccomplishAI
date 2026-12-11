@@ -39,7 +39,7 @@ export async function consumeChatSseStream<TDone>(
   },
 ): Promise<TDone | null> {
   if (!res.body) {
-    throw new Error("Empty response stream from AI server.");
+    throw new Error("The assistant didn’t send a reply. Try again.");
   }
 
   const reader = res.body.getReader();
@@ -93,26 +93,25 @@ export async function consumeChatSseStream<TDone>(
     }
   };
 
-  while (true) {
-    const { value, done } = await reader.read();
-    if (value) {
-      buffer += decoder.decode(value, { stream: true });
-      let boundary = buffer.indexOf("\n\n");
-      while (boundary !== -1) {
-        const block = buffer.slice(0, boundary);
-        buffer = buffer.slice(boundary + 2);
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      buffer += done ? decoder.decode() : decoder.decode(value, { stream: true });
+      let boundary = /\r?\n\r?\n/.exec(buffer);
+      while (boundary) {
+        const block = buffer.slice(0, boundary.index);
+        buffer = buffer.slice(boundary.index + boundary[0].length);
         processBlock(block);
-        boundary = buffer.indexOf("\n\n");
+        boundary = /\r?\n\r?\n/.exec(buffer);
       }
+      if (done) break;
     }
-    if (done) break;
-  }
 
-  if (buffer.trim()) {
-    processBlock(buffer);
+    if (buffer.trim()) processBlock(buffer);
+    return finalPayload;
+  } finally {
+    reader.releaseLock();
   }
-
-  return finalPayload;
 }
 
 export function friendlyToolStatus(toolName: string): string {

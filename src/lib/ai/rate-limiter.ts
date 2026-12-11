@@ -62,10 +62,12 @@ function isRateLimitError(err: unknown): boolean {
   );
 }
 
-function shouldTryNextModel(err: unknown): boolean {
+export function shouldTryNextModel(err: unknown): boolean {
+  if (err instanceof Groq.APIConnectionError) return true;
   if (!err || typeof err !== "object" || !("status" in err)) return false;
   const status = (err as { status?: number }).status;
-  return status === 400 || status === 404 || status === 413 || status === 429 || status === 503;
+  return status === 400 || status === 404 || status === 408 || status === 413 ||
+    status === 429 || (typeof status === "number" && status >= 500);
 }
 
 function isPayloadTooLargeError(err: unknown): boolean {

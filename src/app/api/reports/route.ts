@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { jsonError, parseJsonBody, safeServerError } from "@/lib/api-utils";
 import { getUser } from "@/lib/supabase/server";
+import { listSavedReports } from "@/lib/supabase/report-list";
 import { getUserQuotaStatus } from "@/lib/admin";
 import {
   getReportWeekMondayIso,
@@ -110,18 +111,19 @@ export async function POST(request: Request) {
   let initialData = parsed.data.structuredData;
   let initialTitle = parsed.data.title;
 
-  const [{ data: profile }, { data: existingRows }, { data: dupReport }] = await Promise.all([
+  const [{ data: profile }, { data: existingRows, error: existingError }, { data: dupReport }] = await Promise.all([
     supabase
       .from("profiles")
       .select("name_last_first, name_first_last, office, internship_start_date")
       .eq("id", user.id)
       .maybeSingle(),
-    supabase
-      .from("reports")
-      .select("id, title, structured_data")
-      .eq("user_id", user.id)
-      .order("created_at", { ascending: false })
-      .limit(100),
+    quota.reportsCount >= 100
+      ? listSavedReports(supabase, user.id).then((data) => ({ data, error: null }), (error: unknown) => ({ data: null, error }))
+      : supabase
+          .from("reports")
+          .select("id, title, structured_data")
+          .eq("user_id", user.id)
+          .order("created_at", { ascending: false }),
     parsed.data.duplicateFromId
       ? supabase
           .from("reports")
@@ -131,6 +133,7 @@ export async function POST(request: Request) {
           .maybeSingle()
       : Promise.resolve({ data: null }),
   ]);
+  if (existingError) return safeServerError("api/reports POST", existingError, "Could not check your saved report weeks. Try again.");
 
   const existingWithWeek = (existingRows ?? []).map((r) => {
     const obj =

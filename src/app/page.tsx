@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { getFastUser } from "@/lib/supabase/server";
+import { listSavedReports } from "@/lib/supabase/report-list";
 import { getUserQuotaStatus } from "@/lib/admin";
 import { normalizeHolidayMondays } from "@/lib/internship-calendar";
 import { ensureFastActiveTemplateReview } from "@/lib/templates/pipeline";
@@ -24,13 +25,8 @@ async function ReportsHomeContent({
     redirect(`/reports/${encodeURIComponent(reportId)}`);
   }
 
-  const [{ data, error: reportsError }, { data: profile, error: profileError }, review] = await Promise.all([
-    supabase
-      .from("reports")
-      .select("id, title, raw_notes, structured_data, created_at, updated_at")
-      .eq("user_id", user.id)
-      .order("created_at", { ascending: false })
-      .limit(100),
+  const [data, { data: profile, error: profileError }, review, quota] = await Promise.all([
+    listSavedReports(supabase, user.id),
     supabase
       .from("profiles")
       .select(
@@ -39,19 +35,12 @@ async function ReportsHomeContent({
       .eq("id", user.id)
       .maybeSingle(),
     ensureFastActiveTemplateReview(supabase, user.id).catch(() => null),
+    getUserQuotaStatus(supabase, user.id, user.email),
   ]);
 
-  if (reportsError || profileError) throw new Error("Could not load reports or profile.");
+  if (profileError) throw new Error("Could not load profile.");
 
-  const fetchedCount = data?.length ?? 0;
-  const quota = await getUserQuotaStatus(
-    supabase,
-    user.id,
-    user.email,
-    fetchedCount < 100 ? fetchedCount : undefined,
-  );
-
-  const reports: ReportSummary[] = (data ?? []).map((r) => ({
+  const reports: ReportSummary[] = data.map((r) => ({
     id: r.id,
     title: r.title ?? "",
     raw_notes: r.raw_notes,

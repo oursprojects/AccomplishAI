@@ -386,7 +386,7 @@ Rules:
             if (request.signal.aborted) return;
             let stepDraftContent = "";
 
-            const { completion, model } = await groqChatWithToolsStream({
+            const answer = await groqChatWithToolsStream({
               messages: loopMessages,
               tools: activeTools,
               toolChoice: activeTools ? nextToolChoice : undefined,
@@ -411,7 +411,14 @@ Rules:
                 thinkingTrace = "";
                 sendEvent({ type: "reset", content: "", thinking: "" });
               },
+            }).catch((error: unknown) => {
+              if (request.signal.aborted || !(mutated || toolActions.length > 0)) throw error;
+              console.warn("[chat-global] Could not write a follow-up after tool actions.", error);
+              sendEvent({ type: "reset", content: "", thinking: "" });
+              return null;
             });
+            if (!answer) break;
+            const { completion, model } = answer;
             nextToolChoice = "auto";
             usedModel = model;
 
@@ -421,7 +428,7 @@ Rules:
             const toolCalls = msg.tool_calls ?? [];
             if (toolCalls.length === 0) {
               const draftReply = stripThinkingTags(msg.content ?? stepDraftContent);
-              if (!mutated && !forcedToolRetryUsed && looksLikeUnappliedGlobalMutation(draftReply)) {
+              if (attachWorkspaceTools && !mutated && !forcedToolRetryUsed && looksLikeUnappliedGlobalMutation(draftReply)) {
                 forcedToolRetryUsed = true;
                 sendEvent({ type: "reset", content: "" });
                 sendEvent({ type: "status", status: "Applying workspace updates…" });

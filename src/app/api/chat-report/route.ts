@@ -88,7 +88,6 @@ async function persistConversation(
 
 function looksLikeUnappliedMutation(reply: string): boolean {
   return (
-    /\|[^|\n]+\|[^|\n]+\|/.test(reply) ||
     /\b(?:i(?:'ve| have)?\s+)?(?:updated|added|filled|recorded|applied|cleared|removed|deleted|set|edited|saved|replaced|changed|modified|populated)\b[\s\S]{0,60}\b(?:field|report|accomplishment|date|hour|training|problem|solution|mon|tue|wed|thu|fri|verifier|office|preview)\b/i.test(
       reply,
     ) ||
@@ -303,7 +302,7 @@ RULES:
             if (request.signal.aborted) return;
             let stepDraftContent = "";
 
-            const { completion, model } = await groqChatWithToolsStream({
+            const answer = await groqChatWithToolsStream({
               messages: loopMessages,
               tools: reportTools,
               toolChoice: nextToolChoice,
@@ -328,7 +327,14 @@ RULES:
                 thinkingTrace = "";
                 sendEvent({ type: "reset", content: "", thinking: "" });
               },
+            }).catch((error: unknown) => {
+              if (request.signal.aborted || !(didMutateThisTurn || toolActions.length > 0)) throw error;
+              console.warn("[chat-report] Could not write a follow-up after tool actions.", error);
+              sendEvent({ type: "reset", content: "", thinking: "" });
+              return null;
             });
+            if (!answer) break;
+            const { completion, model } = answer;
             nextToolChoice = "auto";
             usedModel = model;
 

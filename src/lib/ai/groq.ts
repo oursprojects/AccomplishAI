@@ -1,6 +1,6 @@
 import "server-only";
 import Groq from "groq-sdk";
-import { PoolBusyError, runWithGroqLoadBalancer } from "./rate-limiter";
+import { PoolBusyError, runWithGroqLoadBalancer, shouldTryNextModel } from "./rate-limiter";
 import {
   buildProviderModelCandidates,
   getActiveExternalProvidersPlan,
@@ -22,9 +22,16 @@ export { stripThinkingTags };
 
 export const GROQ_TEXT_MODEL = "openai/gpt-oss-120b";
 export const GROQ_TEXT_FALLBACK_MODELS = ["openai/gpt-oss-20b", "qwen/qwen3.8-27b"] as const;
-export const GROQ_VISION_MODEL = "meta-llama/llama-4-scout-17b-16e-instruct";
+export const GROQ_VISION_MODEL = "qwen/qwen3.8-27b";
 export const GROQ_STT_MODEL = "whisper-large-v3-turbo";
 export const GROQ_STT_FALLBACK_MODEL = "whisper-large-v3";
+
+class EmptyChatCompletionError extends Error {
+  readonly status = 502;
+  constructor() {
+    super("The AI model returned no reply.");
+  }
+}
 
 let _groq: Groq | null = null;
 export function getGroq(): Groq {
@@ -398,9 +405,11 @@ export function trimMessagesToBudget(messages: GroqMessage[], maxChars = 14_000)
   const trimmed = [...rest];
 
   while (total > maxChars && trimmed.length > 2) {
-    const removed = trimmed.shift();
-    if (!removed) break;
-    total -= messageCharLength(removed);
+    // Drop a complete conversation turn so tool results always retain their call.
+    const nextUser = trimmed.findIndex((message, index) => index > 0 && message.role === "user");
+    if (nextUser < 0) break;
+    const removed = trimmed.splice(0, nextUser);
+    total -= removed.reduce((length, message) => length + messageCharLength(message), 0);
   }
 
   return [...systemMsgs, ...trimmed];
@@ -511,11 +520,9 @@ export async function groqChatWithToolsStream(opts: {
   }
 
   const hasImages = opts.messages.some((m) => Array.isArray(m.content));
-  const all = hasImages
-    ? [GROQ_VISION_MODEL, GROQ_TEXT_MODEL, ...GROQ_TEXT_FALLBACK_MODELS]
-    : [GROQ_TEXT_MODEL, ...GROQ_TEXT_FALLBACK_MODELS];
+  const all = hasImages ? [GROQ_VISION_MODEL] : [GROQ_TEXT_MODEL, ...GROQ_TEXT_FALLBACK_MODELS];
   const models =
-    !hasImages && opts.preferredModel
+    !hasImages && opts.preferredModel && !opts.preferredModel.includes(":")
       ? [opts.preferredModel, ...all.filter((m) => m !== opts.preferredModel)]
       : all;
   const trimmedMessages = trimMessagesToBudget(opts.messages);
@@ -535,7 +542,7 @@ export async function groqChatWithToolsStream(opts: {
             ? { tools: opts.tools, tool_choice: opts.toolChoice ?? "auto" }
             : {}),
           temperature: opts.temperature ?? 0.35,
-          max_tokens: opts.maxTokens ?? 1800,
+          max_completion_tokens: isReasoningModel ? (opts.maxTokens ?? 1800) + (effort === "low" ? 700 : 1400) : opts.maxTokens ?? 1800,
           ...(isReasoningModel ? { reasoning_effort: effort } : {}),
           stream: true,
         },
@@ -563,7 +570,7 @@ export async function groqChatWithToolsStream(opts: {
       });
 
       for await (const chunk of stream) {
-        if (opts.signal?.aborted) break;
+        opts.signal?.throwIfAborted();
         const delta = chunk.choices?.[0]?.delta as
           | {
               content?: string | null;
@@ -606,6 +613,7 @@ export async function groqChatWithToolsStream(opts: {
         }
       }
       splitter.flush();
+      opts.signal?.throwIfAborted();
 
       const orderedTools = Array.from(toolCallsByIndex.entries())
         .sort(([a], [b]) => a - b)
@@ -613,7 +621,7 @@ export async function groqChatWithToolsStream(opts: {
 
       const cleanContent = contentBuf.trim();
       if (!cleanContent && orderedTools.length === 0) {
-        throw new Error(`Groq (${activeModel}) returned empty output.`);
+        throw new EmptyChatCompletionError();
       }
 
       return {
@@ -646,9 +654,22 @@ export async function groqChatWithToolsStream(opts: {
   };
 
   try {
-    const { result, model } = opts.personalGroq
-      ? { result: await execute(models[0]), model: models[0] }
-      : await runWithGroqLoadBalancer({ models, preferredModel: opts.preferredModel, execute });
+    if (opts.personalGroq) {
+      let lastError: unknown;
+      for (const model of (hasImages ? models.slice(0, 1) : models.slice(0, 3))) {
+        try {
+          const result = await execute(model);
+          return { ...result, model };
+        } catch (error) {
+          opts.signal?.throwIfAborted();
+          if ((error instanceof Groq.APIError && error.status === 429) || !shouldTryNextModel(error)) throw error;
+          lastError = error;
+          if (!hasImages) opts.onStatus?.("Trying another model with your Groq key…");
+        }
+      }
+      throw lastError;
+    }
+    const { result, model } = await runWithGroqLoadBalancer({ models, preferredModel: opts.preferredModel, execute });
 
     return { completion: result.completion, model, thinking: result.thinking };
   } catch (err) {
@@ -663,6 +684,9 @@ export async function groqChatWithToolsStream(opts: {
 }
 
 export function groqErrorResponse(err: unknown): { status: number; message: string; retryAfterSeconds?: number } {
+  if (err instanceof EmptyChatCompletionError || err instanceof Groq.APIConnectionError) {
+    return { status: 502, message: "The assistant couldn’t finish this reply. Your message is still here. Try again." };
+  }
   if (err instanceof LocalChatGptError || err instanceof PersonalGroqError) {
     return { status: err.status, message: err.message };
   }
