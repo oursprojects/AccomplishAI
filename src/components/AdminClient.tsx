@@ -13,7 +13,7 @@ import {
   Trash2,
   UserPlus,
   X,
-} from "lucide-react";
+} from "@/components/icons/UiIcons";
 import { AppIcon } from "@/components/icons/AppIcon";
 import { ALLOWED_TEXT_MODELS } from "@/lib/admin-models";
 import type { AdminMember, AiRuntimeSettings, AllowedTextModel, ApiUsageMonitor } from "@/lib/admin";

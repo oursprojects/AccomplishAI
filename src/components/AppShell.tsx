@@ -11,7 +11,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   X,
-} from "lucide-react";
+} from "@/components/icons/UiIcons";
 import { useClerk } from "@clerk/nextjs";
 import type { QuotaStatus } from "@/lib/admin";
 import { QuotaGaugeIcon } from "@/components/icons/AccomplishIcons";
@@ -437,7 +437,7 @@ export function AppShell({
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 rounded-full border border-control bg-white px-2.5 py-0.5 text-[11px] font-medium text-foreground hover:bg-canvas transition-colors"
                 >
-                  <AppIcon name="facebook" className="size-3.5" />
+                  <AppIcon name="external-link" className="size-3.5" />
                   <span>Facebook</span>
                 </a>
               </div>
@@ -556,7 +556,7 @@ export function AppShell({
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1 rounded-full border border-control bg-white px-2.5 py-0.5 text-[11px] font-medium text-foreground hover:bg-canvas transition-colors"
               >
-                <AppIcon name="facebook" className="size-3.5" />
+                <AppIcon name="external-link" className="size-3.5" />
                 <span>Facebook</span>
               </a>
             </div>

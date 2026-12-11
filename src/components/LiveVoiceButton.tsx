@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AudioLines, Loader2, Mic, ShieldAlert, Square, X } from "lucide-react";
+import { AudioLines, Loader2, Mic, ShieldAlert, Square, X } from "@/components/icons/UiIcons";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
 

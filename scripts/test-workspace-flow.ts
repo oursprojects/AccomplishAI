@@ -1,10 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createClient } from "@supabase/supabase-js";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { consumeChatSseStream } from "@/lib/ai/chat-stream";
 import { runWithGroqLoadBalancer } from "@/lib/ai/rate-limiter";
 import type { Database } from "@/lib/supabase/database.types";
 import { listSavedReports } from "@/lib/supabase/report-list";
+import { createAccomplishMcpServer } from "@/lib/mcp/accomplish-mcp-server";
+import { ADMIN_EMAIL } from "@/lib/admin";
+import { accomplishmentHoursChart, requestedAccomplishmentChart } from "@/lib/ai/accomplishment-chart";
+import { buildProviderModelCandidates, markExternalModelCooldown } from "@/lib/ai/provider-model-pool";
+import { AI_PROVIDER_PRESETS, type AiProviderConnection } from "@/lib/ai-providers-shared";
 
 test("loads older reports in additional pages and scopes every query to the owner", async () => {
   const rows = Array.from({ length: 132 }, (_, index) => ({
@@ -66,4 +73,46 @@ test("empty model output with a gateway status falls back to the next model", as
   });
   assert.deepEqual(seen, ["empty-primary", "working-fallback"]);
   assert.deepEqual(result, { model: "working-fallback", result: "A finished reply" });
+});
+
+test("MCP lists workspace tools only for the verified administrator", async () => {
+  const supabase = createClient<Database>("http://localhost:54321", "test");
+  for (const [email, confirmed, isAdmin] of [
+    ["intern@example.com", true, false], [ADMIN_EMAIL, false, false], [ADMIN_EMAIL, true, true],
+  ] as const) {
+    const server = createAccomplishMcpServer({ supabase, user: { id: "example", email,
+      email_confirmed_at: confirmed ? "2026-12-11T08:00:00Z" : null } });
+    const client = new Client({ name: "scope-test", version: "1.0.0" });
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    try {
+      await server.connect(serverTransport);
+      await client.connect(clientTransport);
+      const { tools } = await client.listTools();
+      assert.equal(tools.some(({ name }) => name === "get_weekly_hours_chart"), true);
+      assert.equal(tools.filter(({ name }) => name.startsWith("admin_")).length, isAdmin ? 3 : 0);
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  }
+});
+
+test("saved weekly chart orders recorded time and excludes blank entries", () => {
+  assert.equal(requestedAccomplishmentChart("Graph my logged OJT hours as a line"), "line");
+  assert.equal(requestedAccomplishmentChart("Graph hours for all interns"), null);
+  assert.equal(requestedAccomplishmentChart("Chart my hours this week"), null);
+  const report = (title: string, created_at: string, hours_this_week: string) => ({
+    title, created_at, structured_data: { hours_this_week },
+  });
+  assert.deepEqual(accomplishmentHoursChart([
+    report("Week 3", "2026-12-01", "0"), report("Week 2", "2026-11-24", ""), report("Week 1", "2026-11-17", "32.5 hours"),
+  ], "line")?.data, [{ label: "Week 1", value: 32.5 }, { label: "Week 3", value: 0 }]);
+});
+
+test("provider routing continues on a healthy model and skips a cooled-down model", () => {
+  const provider = { id: "test-routing", defaultModel: "primary", fallbackModels: ["other", "working"], autoChooseModel: true } as AiProviderConnection;
+  assert.equal(AI_PROVIDER_PRESETS.openrouter.defaultModel, "openrouter/free");
+  assert.equal(buildProviderModelCandidates(provider, false, "working")[0], "working");
+  markExternalModelCooldown(provider.id, "working");
+  assert.deepEqual(buildProviderModelCandidates(provider, false, "working"), ["primary", "other"]);
 });

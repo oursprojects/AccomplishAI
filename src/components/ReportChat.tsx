@@ -7,7 +7,7 @@ import {
   Send,
   Square,
   X,
-} from "lucide-react";
+} from "@/components/icons/UiIcons";
 import { useOnline } from "@/components/ConnectionStatus";
 import { AppIcon } from "@/components/icons/AppIcon";
 import type { QuotaStatus } from "@/lib/admin";

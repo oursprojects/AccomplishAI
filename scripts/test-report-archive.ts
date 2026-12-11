@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import PizZip from "pizzip";
-import { renderSinglePageReportPdf } from "@/lib/docx/export-pdf";
+import { renderReportPdf } from "@/lib/docx/export-pdf";
 import { fillTemplate } from "@/lib/docx/fill";
 import { heuristicFields } from "@/lib/docx/mapping";
 import { buildReportArchive } from "@/lib/docx/report-archive";
@@ -36,7 +36,7 @@ test("Word archive includes every report and handles colliding names", async () 
 });
 
 test("PDF archive stores individual PDFs and can be canceled between reports", async () => {
-  const render = (report: (typeof reports)[number]) => renderSinglePageReportPdf({
+  const render = (report: (typeof reports)[number]) => renderReportPdf({
     data: report.structured_data,
     reportTitle: report.title,
   });

@@ -131,14 +131,14 @@ export function enhanceCsuPreviewChrome(
       `position:absolute;top:100%;left:0;width:42pt;height:${dims.widthPt}pt;transform-origin:top left;transform:rotate(-90deg);pointer-events:none;z-index:0;`;
     section.prepend(bottomWave);
 
-    const header = section.querySelector("header");
+    const header = section.querySelector("header") ?? section.insertBefore(document.createElement("header"), section.querySelector("article") ?? section.firstChild);
     if (header) {
       header.style.cssText = "position:relative;z-index:1;flex-shrink:0;margin:0 0 8pt 0;padding:0;";
       header.innerHTML = buildHeaderHtml(media, dims.widthPt, sidePadPt, texts);
     }
 
     const article = section.querySelector("article");
-    const footer = section.querySelector("footer");
+    const footer = section.querySelector("footer") ?? section.appendChild(document.createElement("footer"));
     if (footer) {
       footer.style.cssText = "position:relative;z-index:1;flex-shrink:0;margin:auto 0 0 0;padding:4pt 0 0 0;";
       footer.innerHTML = buildFooterHtml(media, dims.widthPt, sidePadPt, texts);

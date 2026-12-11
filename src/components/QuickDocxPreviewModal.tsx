@@ -2,11 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { saveAs } from "file-saver";
-import { Download, Loader2, RotateCcw, X, ZoomIn, ZoomOut } from "lucide-react";
+import { Download, Loader2, RotateCcw, X, ZoomIn, ZoomOut } from "@/components/icons/UiIcons";
 import { AppIcon } from "@/components/icons/AppIcon";
 import { fetchCachedTemplateBytes, warmDocxPreview } from "@/lib/docx/client-cache";
 import { enhanceCsuPreviewChrome, PAPER_DIMENSIONS, type PaperSize } from "@/lib/docx/csu-template-chrome";
-import { exportReportToSinglePagePdf } from "@/lib/docx/export-pdf";
+import { exportReportPdf } from "@/lib/docx/export-pdf";
 import { defaultReportFileName, DOCX_MIME, fillTemplate } from "@/lib/docx/fill";
 import { resolveTemplateTexts, type DetectedField } from "@/lib/docx/types";
 import type { ReportData } from "@/lib/report-schema";
@@ -140,7 +140,7 @@ export function QuickDocxPreviewModal({
     if (!filledBytes || exportingPdf) return;
     setExportingPdf(true);
     try {
-      const savedName = await exportReportToSinglePagePdf({
+      const savedName = await exportReportPdf({
         filledBytes,
         customTexts,
         data,

@@ -217,10 +217,10 @@ export const AI_PROVIDER_PRESETS: Record<AiProviderKind, AiProviderPreset> = {
     name: "OpenRouter",
     format: "openai_compatible",
     defaultEndpoint: "https://openrouter.ai/api/v1",
-    defaultModel: "google/gemini-3.5-flash-lite",
-    suggestedModels: ["google/gemini-3.5-flash-lite", "anthropic/claude-sonnet-4", "openai/gpt-4o-mini"],
+    defaultModel: "openrouter/free",
+    suggestedModels: ["openrouter/free"],
     keyPlaceholder: "sk-or-v1-...",
-    notes: "Access multiple frontier models behind one unified OpenAI-compatible endpoint.",
+    notes: "The default routes to available free models. OpenRouter account limits apply.",
   },
   custom: {
     kind: "custom",

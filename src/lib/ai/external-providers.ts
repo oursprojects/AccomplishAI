@@ -7,9 +7,9 @@ import {
   applyTokenSaverToMessages,
   isCompactGemmaModel,
   isThinkingCapableModel,
-  modelSupportsTools,
   stripThinkingTags,
 } from "./token-saver";
+import { markExternalModelCooldown } from "./provider-model-pool";
 import { ThinkingStreamSplitter } from "./thinking-stream";
 
 export interface StreamCallbacks {
@@ -1022,43 +1022,6 @@ export async function streamExternalProvider(
     return callGeminiNativeStream(opts);
   }
   return callOpenAiCompatibleStream(opts);
-}
-
-const providerCursorMap = new Map<string, number>();
-const externalCooldownMap = new Map<string, number>();
-
-export function markExternalModelCooldown(providerId: string, model: string, ms = 25_000): void {
-  externalCooldownMap.set(`${providerId}:${model}`, Date.now() + ms);
-}
-
-export function buildProviderModelCandidates(
-  provider: AiProviderConnection,
-  requiresTools = false,
-): string[] {
-  const unique = Array.from(
-    new Set([provider.defaultModel, ...(provider.fallbackModels ?? [])].map((m) => m.trim()).filter(Boolean)),
-  );
-  if (unique.length === 0) return [];
-
-  // When strict OpenAI tool-calling is required, filter out Gemma unless it's the only model listed
-  const toolFiltered = requiresTools
-    ? unique.filter((m) => modelSupportsTools(m))
-    : unique;
-  const pool = toolFiltered.length > 0 ? toolFiltered : unique;
-
-  const now = Date.now();
-  const healthy = pool.filter((m) => (externalCooldownMap.get(`${provider.id}:${m}`) ?? 0) <= now);
-  const cooling = pool.filter((m) => (externalCooldownMap.get(`${provider.id}:${m}`) ?? 0) > now);
-
-  if (healthy.length > 1 && provider.autoChooseModel) {
-    // Rotate starting model across healthy free tiers to distribute RPM/RPD smoothly
-    const cursor = providerCursorMap.get(provider.id) ?? 0;
-    const startIdx = cursor % healthy.length;
-    providerCursorMap.set(provider.id, cursor + 1);
-    return [...healthy.slice(startIdx), ...healthy.slice(0, startIdx), ...cooling];
-  }
-
-  return [...healthy, ...cooling];
 }
 
 export async function resolveConnectedGeminiApiKey(): Promise<string | null> {

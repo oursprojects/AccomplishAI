@@ -2,7 +2,10 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { getUserQuotaStatus } from "@/lib/admin";
+import { getUserQuotaStatus, isAdminUser, loadAdminDashboardData } from "@/lib/admin";
+import { accomplishmentHoursChart } from "@/lib/ai/accomplishment-chart";
+import { listSavedReports } from "@/lib/supabase/report-list";
+import { getPhilippinePublicHolidays } from "@/lib/public-holidays";
 import {
   addDays,
   formatLongDate,
@@ -36,6 +39,7 @@ const INLINE_MARKDOWN = /[*_`]/g;
 export interface McpSessionUser {
   id: string;
   email?: string;
+  email_confirmed_at?: string | null;
   user_metadata?: Record<string, unknown>;
 }
 
@@ -166,6 +170,83 @@ export function createAccomplishMcpServer(ctx: AccomplishMcpSessionState): McpSe
     if (ctx.onToolCall) {
       await ctx.onToolCall(toolName);
     }
+  }
+
+  server.registerTool(
+    "get_weekly_hours_chart",
+    { description: "Build a chart of the signed-in intern's recorded weekly hours from their saved reports.",
+      inputSchema: { type: z.enum(["line", "bar"]).optional() }, annotations: { readOnlyHint: true } },
+    async ({ type }) => {
+      await audit("get_weekly_hours_chart");
+      return jsonContent({ chart: accomplishmentHoursChart(await listSavedReports(ctx.supabase, ctx.user.id), type) });
+    },
+  );
+
+  server.registerTool(
+    "list_philippine_public_holidays",
+    { description: "Find nationwide Philippine public holiday suggestions, without changing the intern's schedule.",
+      inputSchema: { year: z.number().int().min(2000).max(2100) }, annotations: { readOnlyHint: true } },
+    async ({ year }) => {
+      await audit("list_philippine_public_holidays");
+      return jsonContent({ holidays: await getPhilippinePublicHolidays(year), source: "Nager.Date" });
+    },
+  );
+
+  server.registerTool(
+    "verify_report_revisions",
+    { description: "Verify the saved revision chain for one of the signed-in intern's reports.",
+      inputSchema: { reportId: z.string().uuid() }, annotations: { readOnlyHint: true } },
+    async ({ reportId }) => {
+      await audit("verify_report_revisions");
+      const { data, error } = await ctx.supabase.rpc("verify_report_integrity", { p_report_id: reportId, p_user_id: ctx.user.id });
+      return jsonContent(error ? { error: "Could not verify the report's revisions." } : data ?? { error: "Report not found." });
+    },
+  );
+
+  if (isAdminUser(ctx.user)) {
+    server.registerTool(
+      "admin_workspace_summary",
+      { description: "Read workspace-wide internship, report, and usage totals as the verified administrator.",
+        inputSchema: {}, annotations: { readOnlyHint: true } },
+      async () => {
+        await audit("admin_workspace_summary");
+        const { members, usageMonitor } = await loadAdminDashboardData(ctx.supabase);
+        return jsonContent({
+          internCount: members.filter((member) => !member.isAdmin).length,
+          reportCount: members.reduce((count, member) => count + member.reportsCount, 0),
+          members: members.slice(0, 50).map(({ userId, nameLastFirst, office, reportsCount, isBlocked }) =>
+            ({ userId, name: nameLastFirst, office, reportsCount, paused: isBlocked })),
+          latestUsage: usageMonitor.dailySeries,
+        });
+      },
+    );
+    server.registerTool(
+      "admin_list_intern_reports",
+      { description: "Read an intern's recent saved reports by user ID. Available only to the verified administrator.",
+        inputSchema: { userId: z.string().uuid(), limit: z.number().int().min(1).max(12).optional() },
+        annotations: { readOnlyHint: true } },
+      async ({ userId, limit }) => {
+        await audit("admin_list_intern_reports");
+        const { data, error } = await ctx.supabase.from("reports").select("id, title, structured_data, created_at")
+          .eq("user_id", userId).order("created_at", { ascending: false }).limit(limit ?? 5);
+        if (error) return jsonContent({ error: "The reports could not be loaded." });
+        return jsonContent({ reports: data });
+      },
+    );
+    server.registerTool(
+      "admin_list_access_requests",
+      { description: "Read recent internship access requests and their review status as the verified administrator.",
+        inputSchema: { status: z.enum(["pending", "approved", "rejected"]).optional() }, annotations: { readOnlyHint: true } },
+      async ({ status }) => {
+        await audit("admin_list_access_requests");
+        const query = ctx.supabase.from("account_requests")
+          .select("full_name, office, auth_provider, status, created_at, reviewed_at")
+          .order("created_at", { ascending: false }).limit(30);
+        const { data, error } = await (status ? query.eq("status", status) : query);
+        if (error) return jsonContent({ error: "The access requests could not be loaded." });
+        return jsonContent({ requests: data });
+      },
+    );
   }
 
   // Tool 1: List saved reports from Supabase (previous & current weeks)

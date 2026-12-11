@@ -14,7 +14,7 @@ import {
   Slash,
   Square,
   X,
-} from "lucide-react";
+} from "@/components/icons/UiIcons";
 import type { QuotaStatus } from "@/lib/admin";
 import { consumeChatSseStream } from "@/lib/ai/chat-stream";
 import { AppIcon, type AppIconName } from "@/components/icons/AppIcon";

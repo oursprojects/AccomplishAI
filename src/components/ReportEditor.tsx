@@ -7,7 +7,7 @@ import {
   RotateCcw,
   Save,
   X,
-} from "lucide-react";
+} from "@/components/icons/UiIcons";
 import { AppIcon } from "@/components/icons/AppIcon";
 import {
   addDays, getReportWeekMondayIso, normalizeDateToLongFormat, parseHoursNumber, parseIsoDate, toIsoDate,

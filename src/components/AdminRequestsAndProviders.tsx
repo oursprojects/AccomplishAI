@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronDown, ChevronUp, Loader2, Pencil, Save, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronUp, Loader2, Pencil, Save, Trash2 } from "@/components/icons/UiIcons";
 import {
   AI_PROVIDER_PRESETS,
   GEMINI_FREE_CHAT_MODELS,
@@ -469,7 +469,7 @@ export function AdminRequestsAndProviders({
                     </span>
                     <Badge variant="outline" className="gap-1 text-[11px]">
                       <AppIcon
-                        name={reqRow.auth_provider === "google" ? "google" : "mail"}
+                        name={reqRow.auth_provider === "google" ? "account-link" : "mail"}
                         className="size-3.5"
                       />
                       <span>{reqRow.auth_provider === "google" ? "Google" : "Email"}</span>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { Code2, Loader2 } from "lucide-react";
+import { Code2, Loader2 } from "@/components/icons/UiIcons";
 import { AppIcon } from "@/components/icons/AppIcon";
 
 let mermaidInitialized = false;

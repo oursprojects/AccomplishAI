@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Check, Copy } from "lucide-react";
+import { Check, Copy } from "@/components/icons/UiIcons";
 import { parseChatFileSpec, type MessageVisualBlock } from "@/lib/chat-file-export";
 import { ChatChart, parseChartSpec } from "./ChatChart";
 import { ChatFileExport } from "./ChatFileExport";
@@ -120,6 +120,13 @@ function splitCells(line: string): string[] {
     .map((c) => c.trim());
 }
 
+function fenceLanguage(language: string): string {
+  const lang = language.toLowerCase();
+  if (lang === "graph") return "chart";
+  if (lang === "diagram" || lang === "flowchart") return "mermaid";
+  return lang;
+}
+
 /**
  * Rich, safe ChatGPT-style Markdown renderer supporting interactive ```chart blocks,
  * fenced code blocks with copy button, tables, blockquotes, links, lists, headings, and inline formatting.
@@ -133,7 +140,7 @@ function collectMessageVisuals(lines: string[]): MessageVisualBlock[] {
       idx++;
       continue;
     }
-    const lang = (m[1] ?? "").toLowerCase();
+    const lang = fenceLanguage(m[1] ?? "");
     idx++;
     const buf: string[] = [];
     while (idx < lines.length && !lines[idx].trim().startsWith("```")) {
@@ -166,7 +173,7 @@ export function ChatMarkdown({ content, streaming = false }: { content: string; 
     // Fenced code or chart block (```lang ... ```)
     const fenceMatch = line.trim().match(/^```([a-zA-Z0-9_-]*)\s*$/);
     if (fenceMatch) {
-      const lang = (fenceMatch[1] ?? "").toLowerCase();
+      const lang = fenceLanguage(fenceMatch[1] ?? "");
       i++;
       const codeLines: string[] = [];
       while (i < lines.length && !lines[i].trim().startsWith("```")) {
@@ -186,7 +193,8 @@ export function ChatMarkdown({ content, streaming = false }: { content: string; 
         blocks.push(
           <div
             key={`pending-${i}`}
-            className="my-2 rounded-lg border border-line bg-canvas px-3 py-2 text-xs text-secondary-ink font-medium"
+            role="status"
+            className="my-2 border-l-2 border-brand bg-canvas px-3 py-2 text-xs font-medium text-secondary-ink"
           >
             {lang === "mermaid"
               ? "Drawing diagram…"
@@ -213,6 +221,9 @@ export function ChatMarkdown({ content, streaming = false }: { content: string; 
         if (spec && (lang === "chart" || /"(?:type|chartType|series|datasets)"\s*:/.test(rawCode))) {
           blocks.push(<ChatChart key={`chart-${i}`} spec={spec} />);
           continue;
+        }
+        if (lang === "chart") {
+          blocks.push(<p key={`chart-error-${i}`} className="my-2 text-sm text-secondary-ink">This chart is incomplete. Ask the assistant to redraw it or use the source below.</p>);
         }
       }
       blocks.push(<CodeBlockCard key={`code-${i}`} lang={lang || "text"} code={rawCode} />);

@@ -10,11 +10,13 @@ import { tagDocx } from "@/lib/docx/tagger";
 import { heuristicFields, resolveFields, type FieldAssignment } from "@/lib/docx/mapping";
 import type { Candidate, DetectedField, TemplateTextOverrides } from "@/lib/docx/types";
 import { DOCX_MIME } from "@/lib/docx/fill";
-import { mapCandidatesWithAI } from "@/lib/ai/field-mapper";
+import { DEFAULT_TEMPLATE_NAME } from "@/lib/docx/template-upload-shared";
 import { ownedTemplatePath, TEMPLATE_BUCKET, templatePaths } from "@/lib/env";
 import { DEFAULT_TEMPLATE_B64 } from "./default-template-b64";
 
 type Supabase = SupabaseClient<Database>;
+
+export class TemplateLayoutError extends Error {}
 
 /** What the "Detected Fields" confirmation screen needs. */
 export interface TemplateReview {
@@ -142,7 +144,7 @@ export async function loadTemplateMasterBuffer(
 }
 
 /**
- * First-open flow: scan → AI map → tag → store original + master.docx →
+ * First-open flow: scan → map → tag → store original and master.docx →
  * insert the (new) active template row with status "pending_review".
  */
 export async function scanAndStoreTemplate(
@@ -166,11 +168,11 @@ export async function scanAndStoreTemplate(
 
   const scan = scanDocx(original);
   // The bundled template has a known layout. Automatic setup should not wait for an AI provider.
-  const { fields, aiUsed, error } = replaceActive
-    ? await mapCandidatesWithAI(scan.candidates)
-    : { fields: heuristicFields(scan.candidates), aiUsed: false, error: undefined };
-  if (!fields.length) throw new Error("No fillable areas were detected in this document.");
-  const tagged = tagDocx(original, fields);
+  const fields = heuristicFields(scan.candidates);
+  if (!scan.candidates.some((candidate) => !candidate.locked)) {
+    throw new TemplateLayoutError("No editable table cells were found. Add a table with blank cells for the report fields and upload it again.");
+  }
+  const tagged = fields.length > 0 ? tagDocx(original, fields) : original;
 
   const id = randomUUID();
   const paths = templatePaths(userId, id);
@@ -212,8 +214,8 @@ export async function scanAndStoreTemplate(
     template: row,
     fields,
     ...summarize(scan.candidates, fields),
-    aiUsed,
-    warnings: [...scan.warnings, ...(error ? [`AI mapping skipped: ${error}. Used built-in detection.`] : [])],
+    aiUsed: false,
+    warnings: fields.length > 0 ? scan.warnings : [...scan.warnings, "Select at least one report field to map, then save your template."],
   };
 }
 
@@ -248,7 +250,7 @@ export async function confirmTemplate(
 
   const scan = scanDocx(original);
   const fields = resolveFields(scan.candidates, assignments, "user");
-  if (!fields.length) throw new Error("Assign at least one field before confirming.");
+  if (!fields.length) throw new TemplateLayoutError("Assign at least one report field before saving the template.");
   if (customTexts && Object.keys(customTexts).length > 0) {
     fields[0] = { ...fields[0], customTexts };
   }
@@ -328,7 +330,6 @@ export async function loadActiveTemplateReview(
   };
 }
 
-const DEFAULT_TEMPLATE_NAME = "2026-Weekly-Accomplishment-Report.docx";
 const DEFAULT_TEMPLATE_PATH = join(process.cwd(), "templates", DEFAULT_TEMPLATE_NAME);
 
 /**

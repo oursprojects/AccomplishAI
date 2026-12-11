@@ -1,13 +1,12 @@
-/* eslint-disable @next/next/no-img-element */
 import {
-  Cable, Calculator, ChartColumn,
+  AccountLink, Cable, Calculator, ChartColumn, ExternalLink,
   ChartPie, Check, CircleCheck, ClipboardPaste, Copy, Database,
   Download, Eye, EyeOff, FilePenLine, FilePlus2, FileSpreadsheet, Folder, Globe,
   History, KeyRound, Lock, LogIn, LogOut, Mail, Paperclip, Pencil,
   Plus, RefreshCw, Save, Search, Send, Settings, ShieldCheck, SlidersHorizontal,
   Target, Trash2, TriangleAlert, Undo2, UserRound, UserRoundMinus, UsersRound,
   Workflow, X,
-} from "lucide-react";
+} from "@/components/icons/UiIcons";
 import { cn } from "@/lib/utils";
 import {
   DraftAssistantIcon, InternshipHoursIcon, InternProfileIcon, PdfReportIcon, ReportArchiveIcon,
@@ -69,25 +68,15 @@ const icons = {
   globe: Globe,
   plus: Plus,
   cancel: X,
+  "account-link": AccountLink,
+  "external-link": ExternalLink,
   "delete-user": UserRoundMinus,
 } as const;
 
-export type AppIconName = keyof typeof icons | "google" | "facebook";
+export type AppIconName = keyof typeof icons;
 
 export function AppIcon({ name, className }: { name: AppIconName; className?: string }) {
   const iconClass = cn("inline-block size-4.5 shrink-0 align-middle", className);
-
-  if (name === "google" || name === "facebook") {
-    return (
-      <img
-        src={name === "google" ? "/icons/google-g.png" : "/icons/icons8/facebook.png"}
-        alt=""
-        width={18}
-        height={18}
-        className={iconClass}
-      />
-    );
-  }
 
   const Icon = icons[name];
   return <Icon aria-hidden="true" focusable="false" className={iconClass} strokeWidth={1.8} />;

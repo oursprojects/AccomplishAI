@@ -9,7 +9,7 @@ import {
   RotateCcw,
   Save,
   X,
-} from "lucide-react";
+} from "@/components/icons/UiIcons";
 import { emptyReport, DAYS, reportDataStrictSchema, type ReportData } from "@/lib/report-schema";
 import { parseJsonResponse } from "@/lib/client-json";
 import { parseHoursNumber, type CalendarDay } from "@/lib/internship-calendar";

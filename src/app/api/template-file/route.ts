@@ -55,13 +55,15 @@ export async function GET(request: Request) {
     return jsonError(500, `Could not download template file (${code}).`, undefined, noStoreHeaders);
   }
 
-  const safeName = tpl.name.replace(/["\r\n]/g, "").slice(0, 120) || "template.docx";
+  const name = tpl.name.replace(/["\\\r\n]/g, "").slice(0, 120) || "template.docx";
+  const safeName = name.replace(/[^ -~]/g, "_");
+  const encodedName = encodeURIComponent(name.toWellFormed()).replace(/[!'()*]/g, (value) => `%${value.charCodeAt(0).toString(16)}`);
   const bytes = new Uint8Array(buffer);
   return new NextResponse(bytes, {
     status: 200,
     headers: {
       "Content-Type": DOCX_MIME,
-      "Content-Disposition": `inline; filename="${safeName}"`,
+      "Content-Disposition": `inline; filename="${safeName}"; filename*=UTF-8''${encodedName}`,
       "Cache-Control": version ? "private, max-age=86400, immutable" : "no-store, private",
       "Vary": "Cookie",
       "X-Content-Type-Options": "nosniff",

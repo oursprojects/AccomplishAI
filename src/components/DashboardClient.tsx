@@ -11,7 +11,7 @@ import {
   ExternalLink,
   Loader2,
   Plus,
-} from "lucide-react";
+} from "@/components/icons/UiIcons";
 import { AppIcon } from "@/components/icons/AppIcon";
 import { PageHeading } from "@/components/ui/page-heading";
 import { Progress } from "@/components/ui/progress";

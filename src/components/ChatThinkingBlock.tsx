@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, ChevronRight, Loader2 } from "lucide-react";
+import { ChevronDown, ChevronRight, Loader2 } from "@/components/icons/UiIcons";
 import { AppIcon } from "@/components/icons/AppIcon";
 
 interface ChatThinkingBlockProps {

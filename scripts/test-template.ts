@@ -13,6 +13,7 @@ import { scanDocx } from "@/lib/docx/scanner";
 import { heuristicFields } from "@/lib/docx/mapping";
 import { tagDocx } from "@/lib/docx/tagger";
 import { fillTemplate } from "@/lib/docx/fill";
+import { validateTemplateUpload } from "@/lib/docx/template-upload";
 import { REPORT_KEYS, type ReportData } from "@/lib/report-schema";
 
 const src = process.argv[2] ?? join("templates", "2026-Weekly-Accomplishment-Report.docx");
@@ -73,6 +74,33 @@ for (const s of mustHave) if (!xml.includes(s)) { ok = false; console.error("Mis
 for (const part of ["word/header2.xml", "word/footer2.xml"]) {
   if (new PizZip(original).file(part)!.asText() !== new PizZip(filled).file(part)!.asText()) {
     ok = false; console.error("Header/footer changed:", part);
+  }
+}
+if (!process.argv[2]) {
+  const officialZip = new PizZip(original);
+  const filledZip = new PizZip(filled);
+  for (const [path, part] of Object.entries(officialZip.files)) {
+    if (path.startsWith("word/media/") && !part.dir) {
+      if (!Buffer.from(part.asUint8Array()).equals(Buffer.from(filledZip.file(path)!.asUint8Array()))) {
+        ok = false; console.error("Artwork changed:", path);
+      }
+    }
+  }
+
+  const headerPath = "word/header2.xml";
+  const originalHeader = officialZip.file(headerPath)!.asText();
+  const customHeader = originalHeader.replace(/Cagayan State University/g, "Sample Training Office");
+  const customZip = new PizZip(original);
+  customZip.file(headerPath, customHeader);
+  const bodyPath = "word/document.xml";
+  const customDocument = customZip.file(bodyPath)!.asText().replace(/<w:pgSz[^>]*\/>/, '<w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/>');
+  customZip.file(bodyPath, customDocument);
+  const customBytes = validateTemplateUpload(customZip.generate({ type: "uint8array", compression: "DEFLATE" }));
+  const customFields = heuristicFields(scanDocx(customBytes).candidates);
+  const custom = new PizZip(fillTemplate(tagDocx(customBytes, customFields), sample, customFields));
+  if (custom.file(headerPath)?.asText() !== customHeader || !custom.file(bodyPath)?.asText().includes('w:orient="landscape"') ||
+    custom.file("word/_rels/settings.xml.rels")?.asText().includes("attachedTemplate")) {
+    ok = false; console.error("Uploaded template lost its custom header or page orientation.");
   }
 }
 console.log(ok ? "\nPASS: tmp/master.tagged.docx + tmp/sample.filled.docx written" : "\nFAIL");

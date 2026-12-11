@@ -249,6 +249,10 @@ export type Database = {
     };
     Views: { [_ in never]: never };
     Functions: {
+      verify_report_integrity: {
+        Args: { p_report_id: string; p_user_id: string };
+        Returns: Json | null;
+      };
       get_global_rpm_count: {
         Args: Record<PropertyKey, never>;
         Returns: number;

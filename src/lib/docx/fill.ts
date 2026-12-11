@@ -310,8 +310,11 @@ export function fillTemplate(
   });
   doc.render(buildRenderData(data, fields));
   const outZip = doc.getZip();
-  const texts = resolveTemplateTexts(fields, customTextOverrides);
-  polishCsuTablesXml(outZip, texts);
+  if (outZip.file("word/header2.xml")?.asText().includes("Cagayan State University") &&
+      outZip.file("word/footer2.xml")?.asText().includes("CSU VISION")) {
+    const texts = resolveTemplateTexts(fields, customTextOverrides);
+    polishCsuTablesXml(outZip, texts);
+  }
   return outZip.generate({ type: "uint8array", compression: "DEFLATE" });
 }
 

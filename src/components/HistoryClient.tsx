@@ -13,7 +13,7 @@ import {
   Loader2,
   Trash2,
   X,
-} from "lucide-react";
+} from "@/components/icons/UiIcons";
 import { AppIcon } from "@/components/icons/AppIcon";
 import { fetchCachedTemplateBytes, prefetchTemplatePreview } from "@/lib/docx/client-cache";
 import { defaultReportFileName, DOCX_MIME, fillTemplate } from "@/lib/docx/fill";
@@ -51,6 +51,7 @@ import { getNonWorkingWeekMondays, updateCalendarDay, type CalendarDay } from "@
 import { RequestProgress, useOnline } from "@/components/ConnectionStatus";
 import { InternshipCalendar } from "./InternshipCalendar";
 import { QuickDocxPreviewModal } from "./QuickDocxPreviewModal";
+import { ReportIntegrityButton } from "./ReportIntegrityButton";
 
 export interface ReportSummary {
   id: string;
@@ -394,8 +395,8 @@ export function HistoryClient({
       const bytes = await loadTemplateBytes();
       const customTexts = resolveTemplateTexts(exportTemplate.fields);
       const filled = fillTemplate(bytes, report.structured_data, exportTemplate.fields, customTexts);
-      const { exportReportToSinglePagePdf } = await import("@/lib/docx/export-pdf");
-      const savedName = await exportReportToSinglePagePdf({
+      const { exportReportPdf } = await import("@/lib/docx/export-pdf");
+      const savedName = await exportReportPdf({
         filledBytes: filled,
         customTexts,
         data: report.structured_data,
@@ -438,7 +439,7 @@ export function HistoryClient({
           const data = report.structured_data;
           const filledBytes = fillTemplate(templateBytes, data, exportTemplate.fields, customTexts);
           return pdf
-            ? pdf.renderSinglePageReportPdf({ filledBytes, customTexts, data, reportTitle: report.title.trim() || undefined })
+            ? pdf.renderReportPdf({ filledBytes, customTexts, data, reportTitle: report.title.trim() || undefined })
             : filledBytes;
         },
       });
@@ -886,6 +887,7 @@ export function HistoryClient({
                                 {d.total_hours_worked && <span>· {d.total_hours_worked} total hrs</span>}
                               </p>
                               {report.raw_notes && <p className="mt-2 max-w-prose text-sm text-foreground line-clamp-3">{report.raw_notes}</p>}
+                              <ReportIntegrityButton reportId={report.id} />
                               <div className="report-entry-actions">
                                 <Button type="button" variant="ghost" disabled={isBusy || !online} onClick={() => startRename(report)}>
                                   <AppIcon name="edit" className="size-4" /> Rename

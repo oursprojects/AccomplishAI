@@ -10,8 +10,9 @@ import type { TemplateTextOverrides } from "./types";
 
 const PT_TO_PX = 96 / 72;
 const RENDER_SCALE = 2.5; // ~240 DPI equivalent inside Letter 612pt x 792pt PDF
+type PageDimensions = { widthPt: number; heightPt: number };
 
-export interface SinglePagePdfOptions {
+export interface ReportPdfOptions {
   /** Existing rendered docx-preview root container if already on screen */
   renderedContainer?: HTMLElement | null;
   /** Filled .docx bytes (required when rendering offscreen or falling back) */
@@ -79,77 +80,7 @@ async function inlineNonDataImages(section: HTMLElement): Promise<void> {
   );
 }
 
-/**
- * Ensures any rendered preview (CSU or custom uploaded DOCX) occupies strictly ONE
- * 8.5" x 11" (612pt x 792pt) page so exported PDFs never spill onto page 2.
- */
-function ensureSingleLetterPage(root: HTMLElement): HTMLElement | null {
-  const sections = Array.from(root.querySelectorAll<HTMLElement>("section.docx"));
-  if (sections.length === 0) return null;
-
-  const first = sections[0];
-  const isCsu = Boolean(first.querySelector(".csu-wave-layer"));
-
-  if (sections.length > 1) {
-    const firstArticle = first.querySelector("article");
-    for (let i = 1; i < sections.length; i++) {
-      const extra = sections[i];
-      const text = (extra.textContent ?? "").trim();
-      if (text && !isCsu && firstArticle) {
-        const extraArticle = extra.querySelector("article");
-        if (extraArticle) {
-          while (extraArticle.firstChild) {
-            firstArticle.appendChild(extraArticle.firstChild);
-          }
-        }
-      }
-      extra.remove();
-    }
-  }
-
-  const dims = PAPER_DIMENSIONS.letter;
-  const pagePxH = dims.heightPt * PT_TO_PX;
-
-  first.style.width = `${dims.widthPt}pt`;
-  first.style.height = `${dims.heightPt}pt`;
-  first.style.minHeight = `${dims.heightPt}pt`;
-  first.style.maxHeight = `${dims.heightPt}pt`;
-  first.style.overflow = "hidden";
-  first.style.boxSizing = "border-box";
-  first.style.background = "#ffffff";
-  first.style.margin = "0";
-  first.style.boxShadow = "none";
-
-  // For non-CSU templates, proportionally scale article content if it exceeds one Letter page height
-  if (!isCsu) {
-    const article = first.querySelector<HTMLElement>("article");
-    if (article) {
-      article.style.transform = "none";
-      article.style.marginBottom = "0";
-      const headerH = first.querySelector("header")?.getBoundingClientRect().height ?? 0;
-      const footerH = first.querySelector("footer")?.getBoundingClientRect().height ?? 0;
-      const computed = getComputedStyle(first);
-      const padTop = parseFloat(computed.paddingTop) || 48;
-      const padBottom = parseFloat(computed.paddingBottom) || 48;
-      const avail = Math.max(240, pagePxH - padTop - padBottom - headerH - footerH - 12);
-      const artH = article.scrollHeight;
-      if (artH > avail && artH > 0) {
-        const scale = Math.max(0.55, avail / artH);
-        article.style.transform = `scale(${scale})`;
-        article.style.transformOrigin = "top center";
-        article.style.marginBottom = `-${Math.ceil(artH * (1 - scale))}px`;
-      }
-    }
-  }
-
-  return first;
-}
-
-async function rasterizeSectionToLetterPng(root: HTMLElement): Promise<string> {
-  const section = root.querySelector<HTMLElement>("section.docx");
-  if (!section) throw new Error("No preview page found to export.");
-
-  const dims = PAPER_DIMENSIONS.letter;
+async function rasterizeSectionToPng(root: HTMLElement, section: HTMLElement, dims: PageDimensions): Promise<string> {
   const widthPx = Math.round(dims.widthPt * PT_TO_PX);
   const heightPx = Math.round(dims.heightPt * PT_TO_PX);
 
@@ -205,14 +136,15 @@ async function rasterizeSectionToLetterPng(root: HTMLElement): Promise<string> {
   });
 
   const canvas = document.createElement("canvas");
-  canvas.width = Math.round(widthPx * RENDER_SCALE);
-  canvas.height = Math.round(heightPx * RENDER_SCALE);
+  const scale = Math.min(RENDER_SCALE, 4096 / Math.max(widthPx, heightPx));
+  canvas.width = Math.round(widthPx * scale);
+  canvas.height = Math.round(heightPx * scale);
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Canvas context unavailable.");
 
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.scale(RENDER_SCALE, RENDER_SCALE);
+  ctx.scale(scale, scale);
   ctx.drawImage(svgImg, 0, 0, widthPx, heightPx);
 
   return canvas.toDataURL("image/png");
@@ -319,11 +251,12 @@ async function renderStructuredSinglePageFallback(
   return new Uint8Array(doc.output("arraybuffer"));
 }
 
-/** Renders the same Letter PDF for single downloads and report archives. */
-export async function renderSinglePageReportPdf(opts: SinglePagePdfOptions): Promise<ArrayBuffer> {
+/** Keeps the official report on Letter and preserves the rendered pages of uploaded templates. */
+export async function renderReportPdf(opts: ReportPdfOptions): Promise<ArrayBuffer> {
   const dims = PAPER_DIMENSIONS.letter;
   let cleanupEl: HTMLDivElement | null = null;
   let workingRoot: HTMLElement | null = opts.renderedContainer ?? null;
+  let customLayout = Boolean(opts.filledBytes?.length);
 
   try {
     // Always render into a fresh, unscaled offscreen 612pt x 792pt mount when filledBytes are available
@@ -359,23 +292,38 @@ export async function renderSinglePageReportPdf(opts: SinglePagePdfOptions): Pro
 
     if (!workingRoot) return new Uint8Array(await renderStructuredSinglePageFallback(opts.data, opts.reportTitle)).buffer;
 
-    ensureSingleLetterPage(workingRoot);
+    customLayout = !workingRoot.querySelector(".csu-wave-layer");
+    const sections = Array.from(workingRoot.querySelectorAll<HTMLElement>("section.docx"));
+    if (!sections.length) throw new Error("No document pages were ready to export.");
     await waitForImagesAndFonts(workingRoot);
 
-    const pngDataUrl = await rasterizeSectionToLetterPng(workingRoot);
+    const pages = (customLayout ? sections : sections.slice(0, 1)).map((section) => {
+      if (!customLayout) return { section, dimensions: dims };
+      const style = getComputedStyle(section);
+      const widthPt = (parseFloat(style.width) || section.offsetWidth) / PT_TO_PX;
+      const heightPt = Math.max(parseFloat(style.height) || 0, section.scrollHeight) / PT_TO_PX;
+      if (widthPt < 1 || heightPt < 1 || widthPt > 14_400 || heightPt > 14_400) throw new Error("Invalid PDF page size.");
+      return { section, dimensions: { widthPt, heightPt } };
+    });
     const { jsPDF } = await import("jspdf");
+    const first = pages[0].dimensions;
     const doc = new jsPDF({
-      orientation: "portrait",
+      orientation: first.widthPt > first.heightPt ? "landscape" : "portrait",
       unit: "pt",
-      format: [dims.widthPt, dims.heightPt],
+      format: [first.widthPt, first.heightPt],
       compress: true,
     });
 
-    // Strict 1-page Letter image covering exact 612pt x 792pt bounds — cannot create page 2
-    doc.addImage(pngDataUrl, "PNG", 0, 0, dims.widthPt, dims.heightPt, undefined, "FAST");
+    for (const [index, { section, dimensions }] of pages.entries()) {
+      const { widthPt, heightPt } = dimensions;
+      if (index > 0) doc.addPage([widthPt, heightPt], widthPt > heightPt ? "landscape" : "portrait");
+      const image = await rasterizeSectionToPng(workingRoot, section, dimensions);
+      doc.addImage(image, "PNG", 0, 0, widthPt, heightPt, undefined, "FAST");
+    }
     return doc.output("arraybuffer");
   } catch (err) {
-    console.warn("[exportReportToSinglePagePdf] Vector capture failed, falling back:", err);
+    if (customLayout) throw new Error("Could not preserve this template’s layout in PDF. Download the Word copy instead.");
+    console.warn("[exportReportPdf] Vector capture failed, falling back:", err);
     return new Uint8Array(await renderStructuredSinglePageFallback(opts.data, opts.reportTitle)).buffer;
   } finally {
     if (cleanupEl && cleanupEl.parentNode) {
@@ -384,14 +332,14 @@ export async function renderSinglePageReportPdf(opts: SinglePagePdfOptions): Pro
   }
 }
 
-export async function exportReportToSinglePagePdf(opts: SinglePagePdfOptions): Promise<string> {
+export async function exportReportPdf(opts: ReportPdfOptions): Promise<string> {
   const defaultName = defaultReportFileName(opts.data, opts.reportTitle);
   const baseName = (opts.fileName ?? defaultName)
     .trim()
     .replace(/[<>:"/\\|?*]+/g, "-")
     .replace(/\.pdf$/i, "");
   const finalName = `${baseName || defaultName}.pdf`;
-  const bytes = await renderSinglePageReportPdf(opts);
+  const bytes = await renderReportPdf(opts);
   saveAs(new Blob([bytes], { type: "application/pdf" }), finalName);
   return finalName;
 }

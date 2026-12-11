@@ -3,7 +3,7 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import { AlertCircle, CheckCircle2, Info, X } from "lucide-react";
+import { AlertCircle, CheckCircle2, Info, X } from "@/components/icons/UiIcons";
 import { cn } from "@/lib/utils";
 
 export type ToastTone = "success" | "error" | "info";

@@ -5,14 +5,15 @@ import { getUser } from "@/lib/supabase/server";
 import { isReportKey } from "@/lib/report-schema";
 import type { FieldAssignment } from "@/lib/docx/mapping";
 import { DEFAULT_TEMPLATE_TEXTS, type TemplateTextOverrides } from "@/lib/docx/types";
+import { readTemplateUpload } from "@/lib/docx/template-upload";
+import { DEFAULT_TEMPLATE_NAME, TEMPLATE_UPLOAD_TYPE } from "@/lib/docx/template-upload-shared";
 import {
   confirmTemplate,
   loadActiveTemplateReview,
   readDefaultTemplateBuffer,
   scanAndStoreTemplate,
+  TemplateLayoutError,
 } from "@/lib/templates/pipeline";
-
-const DEFAULT_TEMPLATE_NAME = "2026-Weekly-Accomplishment-Report.docx";
 
 const customTextKeys = Object.keys(DEFAULT_TEMPLATE_TEXTS) as Array<keyof TemplateTextOverrides>;
 const customTextsSchema = z
@@ -53,15 +54,28 @@ export async function GET() {
   }
 }
 
-export async function POST() {
+export async function POST(request: Request) {
   const { supabase, user } = await getUser();
   if (!user) return jsonError(401, "Unauthorized");
 
+  const uploaded = request.headers.get("content-type") === TEMPLATE_UPLOAD_TYPE;
+  const requestedName = uploaded ? new URL(request.url).searchParams.get("filename")?.trim() : DEFAULT_TEMPLATE_NAME;
+  const fileName = uploaded && requestedName === DEFAULT_TEMPLATE_NAME ? `Custom - ${requestedName}` : requestedName;
+  if (!fileName || fileName.length > 120 || !/^[^/\\\u0000-\u001f]+\.docx$/i.test(fileName)) {
+    return jsonError(400, "Choose a .docx file with a filename shorter than 121 characters.");
+  }
+  let buffer: Buffer;
   try {
-    const buffer = await readDefaultTemplateBuffer();
-    const review = await scanAndStoreTemplate(supabase, user.id, buffer, DEFAULT_TEMPLATE_NAME, true);
+    buffer = uploaded ? await readTemplateUpload(request) : await readDefaultTemplateBuffer();
+  } catch (error) {
+    if (uploaded) return jsonError(400, error instanceof Error ? error.message : "Could not read the Word template.");
+    return safeServerError("api/scan-template POST original", error, "Could not load the official template.");
+  }
+  try {
+    const review = await scanAndStoreTemplate(supabase, user.id, buffer, fileName, true);
     return NextResponse.json({ review }, { status: 201 });
   } catch (err) {
+    if (err instanceof TemplateLayoutError) return jsonError(422, err.message);
     return safeServerError("api/scan-template POST", err, "Failed to scan template.");
   }
 }
@@ -90,6 +104,7 @@ export async function PATCH(request: Request) {
     if (!review) return jsonError(404, "Your active template has changed or is unavailable. Reload the Template page.");
     return NextResponse.json({ review });
   } catch (err) {
+    if (err instanceof TemplateLayoutError) return jsonError(422, err.message);
     return safeServerError("api/scan-template PATCH", err, "Failed to confirm template.");
   }
 }

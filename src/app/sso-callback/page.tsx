@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useClerk } from "@clerk/nextjs";
-import { Loader2 } from "lucide-react";
+import { Loader2 } from "@/components/icons/UiIcons";
 import { sanitizeRedirectPath } from "@/lib/redirect-safety";
 
 function boundedSignOut(signOut: () => Promise<void>, timeoutMs = 1200): Promise<void> {

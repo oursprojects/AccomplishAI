@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getUser } from "@/lib/supabase/server";
+import { listSavedReports } from "@/lib/supabase/report-list";
+import { hoursChartReply, requestedAccomplishmentChart } from "@/lib/ai/accomplishment-chart";
 import { checkBurstRateLimit, getManilaTodayIso, getQuotaAndAiSettings, getUserQuotaStatus } from "@/lib/admin";
 import {
   buildInternshipWeeks,
@@ -107,13 +109,21 @@ export async function POST(request: Request) {
   let mcpSession: AccomplishMcpSession | null = null;
   try {
     const { quota: quotaBefore, aiSettings } = await getQuotaAndAiSettings(supabase, user.id, user.email);
-    const contextWindowSize = Math.max(16, aiSettings.maxChatMessages);
+    const contextWindowSize = Math.max(2, aiSettings.maxChatMessages);
 
     if (quotaBefore.isBlocked) {
       return NextResponse.json(
         { error: "Your AI prompt access is currently paused by the admin." },
         { status: 403 },
       );
+    }
+    const latest = body.data.messages.at(-1);
+    const chartType = latest?.role === "user" && body.data.images.length === 0
+      ? requestedAccomplishmentChart(latest.content)
+      : null;
+    if (chartType) {
+      const reply = hoursChartReply(await listSavedReports(supabase, user.id), chartType);
+      return NextResponse.json({ reply });
     }
     const personalGroq = await getPersonalGroqClient(supabase, user.id);
     if (!personalGroq && !quotaBefore.allowed) {
@@ -231,9 +241,9 @@ RULES:
 5. Accomplishments (\`mon_accomplishments\`-\`fri_accomplishments\`): Translate Tagalog/shorthand into past-tense English work tasks ONLY (no arrival/departure times, breaks, commute, markdown bullets). Max 1-${aiSettings.maxBulletsPerDay} lines/day (<=12 words/line, separated by \`\\n\`). Same for trainings/problems/solutions (1-2 short lines).
 6. Directness: Answer directly in 1-3 crisp sentences or concise bullets (zero filler greetings, apologies, or repeating unchanged table data unless requested). Supports \`\`\`chart, \`\`\`mermaid, and \`\`\`file blocks when asked; no HTML tags like \`<br>\`.`;
 
-    const recentMessages = body.data.messages.slice(-Math.min(10, contextWindowSize));
+    const recentMessages = body.data.messages.slice(-contextWindowSize);
     const loopMessages: GroqMessage[] = [
-      { role: "system", content: systemPrompt },
+      { role: "system", content: systemPrompt + "\nFor a chart, return a fenced chart JSON block with type, title, and data as an array of {label,value} objects. Use get_weekly_hours_chart for recorded hours. Only answer workspace-wide questions when verified admin tools are present." },
       ...recentMessages.map((m, idx) => {
         const isLastUser = idx === recentMessages.length - 1 && m.role === "user";
         if (isLastUser && body.data.images.length > 0) {
@@ -255,6 +265,8 @@ RULES:
     const updatedKeys = new Set<ReportKey>();
     const toolActions: string[] = [];
     let usedModel = "";
+    let usedProviderId: string | undefined;
+    const requestsVisual = latest?.role === "user" && /\b(?:chart|graph|plot|mermaid|flowchart|diagram|export)\b/i.test(latest.content);
     let didMutateThisTurn = false;
     let forcedToolRetryUsed = false;
     let nextToolChoice: "auto" | "required" = "auto";
@@ -307,8 +319,9 @@ RULES:
               tools: reportTools,
               toolChoice: nextToolChoice,
               temperature: 0.2,
-              maxTokens: body.data.images.length > 0 || body.data.reasoningMode === "think" ? 1300 : 900,
-              preferredModel: usedModel || aiSettings.activeTextModel,
+              maxTokens: requestsVisual ? 2000 : body.data.images.length > 0 || body.data.reasoningMode === "think" ? 1300 : 900,
+              preferredModel: aiSettings.activeTextModel,
+              continuation: usedModel ? { model: usedModel, providerId: usedProviderId } : undefined,
               reasoningEffort: body.data.reasoningMode === "think" ? "medium" : "low",
               signal: request.signal,
               personalGroq,
@@ -337,6 +350,7 @@ RULES:
             const { completion, model } = answer;
             nextToolChoice = "auto";
             usedModel = model;
+            usedProviderId = answer.providerId;
 
             const msg = completion.choices[0]?.message;
             if (!msg) break;

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { WifiOff } from "lucide-react";
+import { WifiOff } from "@/components/icons/UiIcons";
 
 function subscribe(listener: () => void) {
   window.addEventListener("online", listener);

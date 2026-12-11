@@ -1,6 +1,6 @@
 "use client";
 
-import { Loader2 } from "lucide-react";
+import { Loader2 } from "@/components/icons/UiIcons";
 import { useSmoothStreamText } from "@/lib/use-smooth-stream";
 import { AppIcon } from "@/components/icons/AppIcon";
 import { Badge } from "@/components/ui/badge";

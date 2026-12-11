@@ -2,7 +2,6 @@ import "server-only";
 import Groq from "groq-sdk";
 import { PoolBusyError, runWithGroqLoadBalancer, shouldTryNextModel } from "./rate-limiter";
 import {
-  buildProviderModelCandidates,
   getActiveExternalProvidersPlan,
   invokeExternalProvider,
   ProviderHttpError,
@@ -11,6 +10,7 @@ import {
   type UnifiedMessage,
   type UnifiedTool,
 } from "./external-providers";
+import { buildProviderModelCandidates } from "./provider-model-pool";
 import type { AiProviderConnection } from "@/lib/ai-providers-shared";
 import { stripThinkingTags } from "./token-saver";
 import { ThinkingStreamSplitter } from "./thinking-stream";
@@ -225,6 +225,7 @@ async function tryExternalProvidersChatStream(
     temperature?: number;
     maxTokens?: number;
     reasoningEffort?: ReasoningEffort;
+    continuation?: { model: string; providerId?: string };
     onResetDraft?: () => void;
     onStatus?: (status: string) => void;
   } & StreamCallbacks,
@@ -232,13 +233,17 @@ async function tryExternalProvidersChatStream(
   completion: Groq.Chat.Completions.ChatCompletion;
   model: string;
   thinking: string;
+  providerId: string;
 } | null> {
-  const unifiedMessages = toUnifiedMessages(opts.messages);
+  const unifiedMessages = toUnifiedMessages(trimMessagesToBudget(opts.messages));
   const unifiedTools = toUnifiedTools(opts.tools);
 
   for (const provider of providers) {
     const hasTools = Boolean(opts.tools?.length);
-    const models = buildProviderModelCandidates(provider, hasTools);
+    const preferred = opts.continuation?.providerId === provider.id
+      ? opts.continuation.model.slice(provider.kind.length + 1)
+      : undefined;
+    const models = buildProviderModelCandidates(provider, hasTools, preferred);
     for (const candidateModel of models) {
       if (opts.signal?.aborted) throw opts.signal.reason ?? new DOMException("Aborted", "AbortError");
       let emittedAnything = false;
@@ -272,12 +277,14 @@ async function tryExternalProvidersChatStream(
           completion: res.completion as unknown as Groq.Chat.Completions.ChatCompletion,
           model: `${provider.kind}:${candidateModel}`,
           thinking: res.thinking,
+          providerId: provider.id,
         };
       } catch (err) {
         if (opts.signal?.aborted) throw err;
         if (emittedAnything) {
           opts.onResetDraft?.();
         }
+        opts.onStatus?.("Trying another AI connection…");
         console.warn(`[ai-router] ${provider.label} (${candidateModel}) stream failed:`, err);
       }
     }
@@ -483,6 +490,7 @@ export async function groqChatWithToolsStream(opts: {
   temperature?: number;
   maxTokens?: number;
   preferredModel?: string;
+  continuation?: { model: string; providerId?: string };
   reasoningEffort?: ReasoningEffort;
   onThinkingDelta?: (delta: string) => void;
   onContentDelta?: (delta: string) => void;
@@ -491,7 +499,7 @@ export async function groqChatWithToolsStream(opts: {
   signal?: AbortSignal;
   personalGroq?: Groq | null;
   localChatGptUserId?: string;
-}): Promise<{ completion: Groq.Chat.Completions.ChatCompletion; model: string; thinking: string }> {
+}): Promise<{ completion: Groq.Chat.Completions.ChatCompletion; model: string; thinking: string; providerId?: string }> {
   if (!opts.personalGroq && opts.localChatGptUserId) {
     opts.onStatus?.("Responding with ChatGPT…");
     const { completion, model } = await runLocalChatGpt({
@@ -505,14 +513,12 @@ export async function groqChatWithToolsStream(opts: {
     return { completion: completion as unknown as Groq.Chat.Completions.ChatCompletion, model, thinking: "" };
   }
   const plan = opts.personalGroq ? { routingMode: "manual", orderedProviders: [] } : await getActiveExternalProvidersPlan();
-  const primaryExternal =
-    plan.routingMode === "auto"
-      ? plan.orderedProviders
-      : plan.orderedProviders.filter((p) => p.priority < 50);
-  const secondaryExternal =
-    plan.routingMode === "auto"
-      ? []
-      : plan.orderedProviders.filter((p) => p.priority >= 50);
+  const continuingGroq = Boolean(opts.continuation && !opts.continuation.providerId);
+  const previousProvider = plan.orderedProviders.find((p) => p.id === opts.continuation?.providerId);
+  const remainingProviders = plan.orderedProviders.filter((p) => p.id !== previousProvider?.id);
+  const primaryExternal = continuingGroq ? [] : remainingProviders.filter((p) => plan.routingMode === "auto" || p.priority < 50);
+  if (previousProvider) primaryExternal.unshift(previousProvider);
+  const secondaryExternal = remainingProviders.filter((p) => continuingGroq || (plan.routingMode === "manual" && p.priority >= 50));
 
   if (primaryExternal.length > 0) {
     const ext = await tryExternalProvidersChatStream(primaryExternal, opts);
@@ -521,9 +527,10 @@ export async function groqChatWithToolsStream(opts: {
 
   const hasImages = opts.messages.some((m) => Array.isArray(m.content));
   const all = hasImages ? [GROQ_VISION_MODEL] : [GROQ_TEXT_MODEL, ...GROQ_TEXT_FALLBACK_MODELS];
+  const preferredModel = continuingGroq ? opts.continuation?.model : opts.preferredModel;
   const models =
-    !hasImages && opts.preferredModel && !opts.preferredModel.includes(":")
-      ? [opts.preferredModel, ...all.filter((m) => m !== opts.preferredModel)]
+    !hasImages && preferredModel && !preferredModel.includes(":")
+      ? [preferredModel, ...all.filter((m) => m !== preferredModel)]
       : all;
   const trimmedMessages = trimMessagesToBudget(opts.messages);
 
@@ -669,13 +676,17 @@ export async function groqChatWithToolsStream(opts: {
       }
       throw lastError;
     }
-    const { result, model } = await runWithGroqLoadBalancer({ models, preferredModel: opts.preferredModel, execute });
+    if (!process.env.GROQ_API_KEY?.trim() && plan.orderedProviders.length > 0) {
+      throw new EmptyChatCompletionError();
+    }
+    const { result, model } = await runWithGroqLoadBalancer({ models, preferredModel, execute });
 
     return { completion: result.completion, model, thinking: result.thinking };
   } catch (err) {
     if (opts.signal?.aborted) throw err;
     if (opts.personalGroq) throw personalGroqFailure(err);
     if (secondaryExternal.length > 0) {
+      opts.onStatus?.("Trying another AI connection…");
       const ext = await tryExternalProvidersChatStream(secondaryExternal, opts);
       if (ext) return ext;
     }

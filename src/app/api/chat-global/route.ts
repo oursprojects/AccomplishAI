@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getUser } from "@/lib/supabase/server";
+import { isAdminUser } from "@/lib/admin";
+import { listSavedReports } from "@/lib/supabase/report-list";
+import { hoursChartReply, requestedAccomplishmentChart } from "@/lib/ai/accomplishment-chart";
 import { checkBurstRateLimit, getManilaTodayIso, getQuotaAndAiSettings, getUserQuotaStatus } from "@/lib/admin";
 import {
   buildInternshipWeeks,
@@ -93,13 +96,21 @@ export async function POST(request: Request) {
   let mcpSession: AccomplishMcpSession | null = null;
   try {
     const { quota: quotaBefore, aiSettings } = await getQuotaAndAiSettings(supabase, user.id, user.email);
-    const contextWindowSize = Math.max(16, aiSettings.maxChatMessages);
+    const contextWindowSize = Math.max(2, aiSettings.maxChatMessages);
 
     if (quotaBefore.isBlocked) {
       return NextResponse.json(
         { error: "Your AI prompt access is currently paused by the admin." },
         { status: 403 },
       );
+    }
+    const latest = body.data.messages.at(-1);
+    const chartType = latest?.role === "user" && body.data.images.length === 0 && body.data.attachments.length === 0
+      ? requestedAccomplishmentChart(latest.content)
+      : null;
+    if (chartType) {
+      const reply = hoursChartReply(await listSavedReports(supabase, user.id), chartType);
+      return NextResponse.json({ reply });
     }
     const personalGroq = await getPersonalGroqClient(supabase, user.id);
     if (!personalGroq && !quotaBefore.allowed) {
@@ -258,8 +269,9 @@ Rules:
 4. Report fields: past-tense English tasks only, ALL CAPS names, Month Day Year dates.
 5. Directness: Give direct answers with zero filler greetings, apologies, restating the question, or wrap-ups. Keep replies tight unless the user asks for code, charts, diagrams, or exported files.`;
 
-    const recentMessages = body.data.messages.slice(-Math.min(10, contextWindowSize));
-    const attachWorkspaceTools = needsWorkspaceTools(recentMessages, body.data.currentPath);
+    const recentMessages = body.data.messages.slice(-contextWindowSize);
+    const attachWorkspaceTools = needsWorkspaceTools(recentMessages.slice(-4), body.data.currentPath) ||
+      (isAdminUser(user) && /\b(interns?|team|workspace|approvals?|requests?|usage|members?|students?|staff)\b/i.test(recentMessages.at(-1)?.content ?? ""));
     const lastUserText = recentMessages[recentMessages.length - 1]?.content ?? "";
     const mightNeedWeb =
       body.data.webSearch ||
@@ -271,7 +283,7 @@ Rules:
       body.data.images.length > 0 ||
       body.data.webSearch ||
       body.data.reasoningMode === "think" ||
-      /\b(?:chart|mermaid|flowchart|diagram|pdf|docx|xlsx|excel|export|code|script|example|table|essay|letter|explain|how|why|compare|analyze|detail|breakdown)\b/i.test(
+      /\b(?:chart|graph|plot|mermaid|flowchart|diagram|pdf|docx|xlsx|excel|export|code|script|example|table|essay|letter|explain|how|why|compare|analyze|detail|breakdown)\b/i.test(
         lastUserText,
       );
     const maxReplyTokens = wantsDetailedOutput ? 1800 : 950;
@@ -315,6 +327,7 @@ Rules:
     let updatedReport: { id: string; structuredData: ReportData } | undefined;
     let mutated = false;
     let usedModel = "";
+    let usedProviderId: string | undefined;
     let forcedToolRetryUsed = false;
     let nextToolChoice: "auto" | "required" = "auto";
 
@@ -392,7 +405,8 @@ Rules:
               toolChoice: activeTools ? nextToolChoice : undefined,
               temperature: 0.3,
               maxTokens: maxReplyTokens,
-              preferredModel: usedModel || aiSettings.activeTextModel,
+              preferredModel: aiSettings.activeTextModel,
+              continuation: usedModel ? { model: usedModel, providerId: usedProviderId } : undefined,
               reasoningEffort: body.data.reasoningMode === "think" ? "medium" : "low",
               signal: request.signal,
               personalGroq,
@@ -421,6 +435,7 @@ Rules:
             const { completion, model } = answer;
             nextToolChoice = "auto";
             usedModel = model;
+            usedProviderId = answer.providerId;
 
             const msg = completion.choices[0]?.message;
             if (!msg) break;

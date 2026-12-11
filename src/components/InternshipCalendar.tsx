@@ -1,7 +1,8 @@
 "use client";
 
 import { useId, useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "@/components/icons/UiIcons";
+import { PublicHolidaySuggestions } from "./PublicHolidaySuggestions";
 import { AppIcon } from "@/components/icons/AppIcon";
 import {
   addDays,
@@ -290,6 +291,10 @@ export function InternshipCalendar({
         <div className="rounded-xl border border-warning-line bg-warning-soft px-3 py-2 text-xs text-warning">
           Select a date to add a holiday or event. Holidays are days off. Events keep the day on your work schedule.
         </div>
+      )}
+
+      {editingHolidays && onChangeDay && !draftDay && (
+        <PublicHolidaySuggestions key={viewYear} year={viewYear} month={monthPrefix} existing={calendarDays} onSelect={setDraftDay} />
       )}
 
       {customRangeOpen && !editingHolidays && mode === "week" && (

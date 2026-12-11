@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Download, Loader2 } from "lucide-react";
+import { Download, Loader2 } from "@/components/icons/UiIcons";
 import { AppIcon, type AppIconName } from "@/components/icons/AppIcon";
 import { exportChatFile, type ChatFileSpec, type ExportFileFormat, type MessageVisualBlock } from "@/lib/chat-file-export";
 

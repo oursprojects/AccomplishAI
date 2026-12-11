@@ -114,6 +114,9 @@ export function scanDocx(input: ArrayBuffer | Uint8Array | Buffer | PizZip): Sca
         seen.add(id);
         const paras = cellParagraphs(grid[r][c]).slice(fromParagraph);
         const currentText = paras.map((p) => textOf(p)).join("\n").trim();
+        locked ||= part !== "word/document.xml" || paras.some((p) =>
+          ["w:drawing", "w:pict", "w:object"].some((name) => descendants(p, name).length > 0),
+        );
         candidates.push({
           id,
           ref,

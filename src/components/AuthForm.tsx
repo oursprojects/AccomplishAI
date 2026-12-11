@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useClerk, useSignIn } from "@clerk/nextjs";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { ArrowLeft, Loader2 } from "@/components/icons/UiIcons";
 import type { AntiBotChallenge } from "@/lib/anti-bot";
 import { AppIcon } from "@/components/icons/AppIcon";
 import { PwaInstallButton } from "@/components/PwaInstall";
@@ -723,7 +723,7 @@ export function AuthForm({ mode, initialChallenge, unapprovedSession }: AuthForm
                       {busyAction === "google" ? (
                         <Loader2 className="size-4 animate-spin" />
                       ) : (
-                        <AppIcon name="google" />
+                        <AppIcon name="account-link" />
                       )}
                       <span>Continue with Google</span>
                     </Button>
@@ -794,7 +794,7 @@ export function AuthForm({ mode, initialChallenge, unapprovedSession }: AuthForm
                       {busyAction === "google" ? (
                         <Loader2 className="size-4 animate-spin" />
                       ) : (
-                        <AppIcon name="google" />
+                        <AppIcon name="account-link" />
                       )}
                       <span>Request access with Google</span>
                     </Button>

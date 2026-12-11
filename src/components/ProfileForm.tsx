@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Save } from "lucide-react";
+import { Save } from "@/components/icons/UiIcons";
 import { updateCalendarDay, type CalendarDay } from "@/lib/internship-calendar";
 import { parseJsonResponse } from "@/lib/client-json";
 import type { Profile } from "@/lib/supabase/database.types";

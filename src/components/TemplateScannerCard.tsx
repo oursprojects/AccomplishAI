@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, ChevronUp } from "lucide-react";
+import { ChevronDown, ChevronUp } from "@/components/icons/UiIcons";
 import { AppIcon } from "@/components/icons/AppIcon";
 import {
   DEFAULT_TEMPLATE_TEXTS,
@@ -14,6 +14,7 @@ import type { TemplateReview } from "@/lib/templates/pipeline";
 import { PageHeading } from "@/components/ui/page-heading";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
+import { DEFAULT_TEMPLATE_NAME, MAX_TEMPLATE_BYTES, TEMPLATE_UPLOAD_TYPE } from "@/lib/docx/template-upload-shared";
 
 interface TemplateScannerCardProps {
   initialReview: TemplateReview | null;
@@ -127,16 +128,21 @@ export function TemplateScannerCard({ initialReview, onConfirmed }: TemplateScan
   const [saving, setSaving] = useState(false);
 
   const hasChanges = JSON.stringify({ rows, texts: customTexts }) !== baselineJson;
+  const officialCopy = review?.template.name === DEFAULT_TEMPLATE_NAME;
   const isBusy = scanning || saving;
   const confirmDisabled = isBusy || (review?.template.status === "confirmed" && !hasChanges);
 
-  async function scanDefault() {
+  async function scanDefault(file?: File) {
+    if (file && (!file.name.toLowerCase().endsWith(".docx") || file.size > MAX_TEMPLATE_BYTES)) {
+      toast.error("Choose a Word .docx file under 3 MB.");
+      return;
+    }
     setScanning(true);
     try {
-      const res = await fetch("/api/scan-template", {
+      const url = file ? `/api/scan-template?filename=${encodeURIComponent(file.name)}` : "/api/scan-template";
+      const res = await fetch(url, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ useDefault: true }),
+        ...(file ? { headers: { "Content-Type": TEMPLATE_UPLOAD_TYPE }, body: file } : {}),
       });
       const json = (await res.json()) as { review?: TemplateReview; error?: string };
       if (!res.ok || !json.review) throw new Error(json.error ?? "Scan failed.");
@@ -169,7 +175,7 @@ export function TemplateScannerCard({ initialReview, onConfirmed }: TemplateScan
             key: r.key || null,
             label: r.label,
           })),
-          customTexts,
+          customTexts: officialCopy ? customTexts : undefined,
         }),
       });
       const json = (await res.json()) as { review?: TemplateReview; error?: string };
@@ -202,11 +208,24 @@ export function TemplateScannerCard({ initialReview, onConfirmed }: TemplateScan
     <div className="space-y-6">
       <PageHeading
         title="Your report template"
-        description="Customize the fields and printed labels for your reports. The official template stays read-only."
-        actions={<Button type="button" onClick={scanDefault} disabled={isBusy}>
-          {scanning ? "Preparing copy…" : review ? "Create fresh copy" : "Create your copy"}
-        </Button>}
+        description="Upload a Word document or create a personal copy of the official weekly report. Map the fields you want to fill."
+        actions={<>
+          <Button asChild variant="outline">
+            <label className="relative cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand">
+              <AppIcon name="template" className="size-4" /> Upload Word template
+              <input type="file" accept=".docx" className="sr-only" disabled={isBusy} onChange={(event) => {
+                const file = event.currentTarget.files?.[0];
+                event.currentTarget.value = "";
+                if (file) void scanDefault(file);
+              }} />
+            </label>
+          </Button>
+          <Button type="button" onClick={() => void scanDefault()} disabled={isBusy}>
+            {scanning ? "Scanning template…" : "Create official copy"}
+          </Button>
+        </>}
       />
+      {review && <p className="text-sm text-secondary-ink break-words">Active template · {review.template.name}</p>}
 
       {!review && (
         <div className="workspace-section flex items-start gap-3">
@@ -228,7 +247,7 @@ export function TemplateScannerCard({ initialReview, onConfirmed }: TemplateScan
 
       {review && (
         <div className="space-y-6">
-          {/* Editable Static Texts across the entire DOCX */}
+          {officialCopy && (
           <section className="workspace-section">
             <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-line">
               <button
@@ -303,6 +322,7 @@ export function TemplateScannerCard({ initialReview, onConfirmed }: TemplateScan
             )}
           </section>
 
+          )}
           {/* Dynamic Field Mappings Card */}
           <section className="workspace-section space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">

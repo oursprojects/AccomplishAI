@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useClerk } from "@clerk/nextjs";
-import { Loader2, Trash2 } from "lucide-react";
+import { Loader2, Trash2 } from "@/components/icons/UiIcons";
 import { AppIcon } from "@/components/icons/AppIcon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -69,7 +69,7 @@ export function AccountSecurityPanel({
       <section className="workspace-section space-y-4">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <AppIcon name="google" className="size-5 shrink-0" />
+            <AppIcon name="account-link" className="size-5 shrink-0" />
             <div>
               <h2 className="text-base font-medium text-foreground">Connected Google Account</h2>
               <p className="text-xs text-secondary-ink">
@@ -101,7 +101,7 @@ export function AccountSecurityPanel({
                 />
               ) : (
                 <div className="size-10 rounded-full border border-control bg-white flex items-center justify-center shrink-0">
-                  <AppIcon name="google" className="size-5" />
+                  <AppIcon name="account-link" className="size-5" />
                 </div>
               )}
               <div className="min-w-0">

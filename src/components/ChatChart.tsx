@@ -210,29 +210,32 @@ function describeArc(cx: number, cy: number, r: number, startAngle: number, endA
 }
 
 export function ChatChart({ spec }: { spec: ParsedChartSpec }) {
-  const canSwitchToPie = spec.series.length === 1 && spec.labels.length <= 10;
+  const canSwitchToPie = spec.series.length === 1 && spec.labels.length <= 10 &&
+    spec.series[0].values.every((value) => value >= 0) && spec.series[0].values.some((value) => value > 0);
   const [activeType, setActiveType] = useState<ChartType>(spec.type);
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
 
-  const maxVal = useMemo(() => {
-    let m = 0;
+  const { minVal, maxVal } = useMemo(() => {
+    let min = 0;
+    let max = 0;
     for (const s of spec.series) {
       for (const v of s.values) {
-        if (v > m) m = v;
+        min = Math.min(min, v);
+        max = Math.max(max, v);
       }
     }
-    return m > 0 ? m : 1;
+    return { minVal: min, maxVal: max === min ? 1 : max };
   }, [spec.series]);
 
   const effectiveType: ChartType =
     !canSwitchToPie && (activeType === "pie" || activeType === "donut") ? "bar" : activeType;
 
   return (
-    <div className="my-2.5 rounded-xl border border-line bg-canvas p-3.5">
+    <figure aria-label={spec.title} className="my-3 min-w-0 border-y border-line bg-canvas px-2 py-3 sm:px-4">
       {/* Header + chart mode switcher */}
       <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <h4 className="text-xs sm:text-sm font-medium text-foreground leading-snug">{spec.title}</h4>
+        <div className="min-w-0 break-words">
+          <p className="text-sm font-semibold leading-snug text-foreground">{spec.title}</p>
           {spec.subtitle && <p className="text-[11px] text-secondary-ink">{spec.subtitle}</p>}
         </div>
 
@@ -240,8 +243,9 @@ export function ChatChart({ spec }: { spec: ParsedChartSpec }) {
           <button
             type="button"
             onClick={() => setActiveType("bar")}
+            aria-pressed={effectiveType === "bar"}
             title="Bar chart"
-            className={`inline-flex items-center gap-1 rounded px-2 py-0.5 transition-colors duration-150 cursor-pointer ${
+            className={`inline-flex min-h-8 cursor-pointer items-center gap-1 rounded px-2 transition-colors duration-150 ${
               effectiveType === "bar" ? "bg-foreground text-canvas" : "text-secondary-ink hover:bg-inset"
             }`}
           >
@@ -251,8 +255,9 @@ export function ChatChart({ spec }: { spec: ParsedChartSpec }) {
           <button
             type="button"
             onClick={() => setActiveType("area")}
+            aria-pressed={effectiveType === "line" || effectiveType === "area"}
             title="Line / Area chart"
-            className={`inline-flex items-center gap-1 rounded px-2 py-0.5 transition-colors duration-150 cursor-pointer ${
+            className={`inline-flex min-h-8 cursor-pointer items-center gap-1 rounded px-2 transition-colors duration-150 ${
               effectiveType === "line" || effectiveType === "area"
                 ? "bg-foreground text-canvas"
                 : "text-secondary-ink hover:bg-inset"
@@ -265,8 +270,9 @@ export function ChatChart({ spec }: { spec: ParsedChartSpec }) {
             <button
               type="button"
               onClick={() => setActiveType("donut")}
+              aria-pressed={effectiveType === "pie" || effectiveType === "donut"}
               title="Pie / Donut chart"
-              className={`inline-flex items-center gap-1 rounded px-2 py-0.5 transition-colors duration-150 cursor-pointer ${
+              className={`inline-flex min-h-8 cursor-pointer items-center gap-1 rounded px-2 transition-colors duration-150 ${
                 effectiveType === "pie" || effectiveType === "donut"
                   ? "bg-foreground text-canvas"
                   : "text-secondary-ink hover:bg-inset"
@@ -381,6 +387,9 @@ export function ChatChart({ spec }: { spec: ParsedChartSpec }) {
         const n = spec.labels.length;
         const yTicks = [0, 0.25, 0.5, 0.75, 1];
         const colW = plotW / Math.max(1, n);
+        const range = maxVal - minVal;
+        const yForValue = (value: number) => padTop + ((maxVal - value) / range) * plotH;
+        const baseline = yForValue(0);
 
         return (
           <div className="space-y-1.5">
@@ -388,7 +397,7 @@ export function ChatChart({ spec }: { spec: ParsedChartSpec }) {
               {/* Gridlines & Y labels */}
               {yTicks.map((t) => {
                 const y = padTop + plotH * (1 - t);
-                const val = maxVal * t;
+                const val = minVal + range * t;
                 return (
                   <g key={t}>
                     <line x1={padLeft} y1={y} x2={w - padRight} y2={y} stroke="#E6DFD3" strokeDasharray="3 3" />
@@ -411,7 +420,7 @@ export function ChatChart({ spec }: { spec: ParsedChartSpec }) {
                       key={i}
                       tabIndex={0}
                       role="button"
-                      aria-label={`${label}: ${spec.series.map((s) => `${s.name} ${formatVal(Math.max(0, s.values[i] ?? 0), spec.unit)}`).join(", ")}`}
+                      aria-label={`${label}: ${spec.series.map((s) => `${s.name} ${formatVal(s.values[i] ?? 0, spec.unit)}`).join(", ")}`}
                       onMouseEnter={() => setHoverIdx(i)}
                       onMouseLeave={() => setHoverIdx(null)}
                       onFocus={() => setHoverIdx(i)}
@@ -419,10 +428,11 @@ export function ChatChart({ spec }: { spec: ParsedChartSpec }) {
                       className="cursor-pointer focus-visible:outline-none"
                     >
                       {spec.series.map((s, sIdx) => {
-                        const v = Math.max(0, s.values[i] ?? 0);
-                        const barH = Math.max(v > 0 ? 3 : 0, (v / maxVal) * plotH);
+                        const v = s.values[i] ?? 0;
+                        const valueY = yForValue(v);
+                        const barH = Math.abs(baseline - valueY);
                         const bx = groupX + sIdx * (barW + (spec.series.length > 1 ? 2 : 0));
-                        const by = padTop + plotH - barH;
+                        const by = Math.min(valueY, baseline);
                         const fill =
                           spec.series.length === 1 && spec.pointColors?.[i] ? spec.pointColors[i] : s.color;
                         return (
@@ -468,14 +478,14 @@ export function ChatChart({ spec }: { spec: ParsedChartSpec }) {
                 spec.series.map((s) => {
                   const pts = spec.labels.map((_, i) => {
                     const x = n === 1 ? padLeft + plotW / 2 : padLeft + (plotW * i) / (n - 1);
-                    const v = Math.max(0, s.values[i] ?? 0);
-                    const y = padTop + plotH - (v / maxVal) * plotH;
+                    const v = s.values[i] ?? 0;
+                    const y = yForValue(v);
                     return { x, y, v };
                   });
                   const linePath = pts.map((p, idx) => `${idx === 0 ? "M" : "L"} ${p.x} ${p.y}`).join(" ");
                   const areaPath =
                     pts.length > 0
-                      ? `${linePath} L ${pts[pts.length - 1].x} ${padTop + plotH} L ${pts[0].x} ${padTop + plotH} Z`
+                      ? `${linePath} L ${pts[pts.length - 1].x} ${baseline} L ${pts[0].x} ${baseline} Z`
                       : "";
 
                   return (
@@ -555,6 +565,32 @@ export function ChatChart({ spec }: { spec: ParsedChartSpec }) {
           </div>
         );
       })()}
-    </div>
+      <details className="mt-2 border-t border-line pt-1 text-xs">
+        <summary className="flex min-h-8 w-fit cursor-pointer items-center gap-1.5 font-medium text-brand">
+          <AppIcon name="chart" className="size-4" /> View chart data
+        </summary>
+        <div className="max-w-full overflow-x-auto">
+          <table className="w-full text-left text-secondary-ink tabular-nums">
+            <caption className="sr-only">{spec.title}</caption>
+            <thead>
+              <tr>
+                <th scope="col" className="p-2">Label</th>
+                {spec.series.map((series, index) => <th scope="col" key={index} className="p-2">{series.name}</th>)}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {spec.labels.map((label, index) => (
+                <tr key={index}>
+                  <th scope="row" className="p-2 text-left font-medium">{label}</th>
+                  {spec.series.map((series, seriesIndex) => (
+                    <td key={seriesIndex} className="whitespace-nowrap p-2">{formatVal(series.values[index] ?? 0, spec.unit)}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </figure>
   );
 }
