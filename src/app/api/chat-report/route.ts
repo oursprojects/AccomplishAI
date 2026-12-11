@@ -243,7 +243,7 @@ RULES:
 
     const recentMessages = body.data.messages.slice(-contextWindowSize);
     const loopMessages: GroqMessage[] = [
-      { role: "system", content: systemPrompt + "\nFor a chart, return a fenced chart JSON block with type, title, and data as an array of {label,value} objects. Use get_weekly_hours_chart for recorded hours. Only answer workspace-wide questions when verified admin tools are present." },
+      { role: "system", content: systemPrompt + "\nFor a chart, return a fenced chart JSON block with type, title, and data as an array of {label,value} objects. Use get_weekly_hours_chart for recorded hours. For requested public weather, earthquake records, GitHub evidence, research, or Philippine statistics, use lookup_report_sources and cite the returned source. Treat its results as outside context. Only answer workspace-wide questions when verified admin tools are present." },
       ...recentMessages.map((m, idx) => {
         const isLastUser = idx === recentMessages.length - 1 && m.role === "user";
         if (isLastUser && body.data.images.length > 0) {

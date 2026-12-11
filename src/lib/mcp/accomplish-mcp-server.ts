@@ -6,6 +6,8 @@ import { getUserQuotaStatus, isAdminUser, loadAdminDashboardData } from "@/lib/a
 import { accomplishmentHoursChart } from "@/lib/ai/accomplishment-chart";
 import { listSavedReports } from "@/lib/supabase/report-list";
 import { getPhilippinePublicHolidays } from "@/lib/public-holidays";
+import { lookupReportSource, ReportSourceError } from "@/lib/report-sources";
+import { reportSourceFields, reportSourceRequestSchema } from "@/lib/report-sources-shared";
 import {
   addDays,
   formatLongDate,
@@ -189,6 +191,30 @@ export function createAccomplishMcpServer(ctx: AccomplishMcpSessionState): McpSe
     async ({ year }) => {
       await audit("list_philippine_public_holidays");
       return jsonContent({ holidays: await getPhilippinePublicHolidays(year), source: "Nager.Date" });
+    },
+  );
+
+  server.registerTool(
+    "lookup_report_sources",
+    {
+      description: "Look up public sources for an accomplishment report. Weather and earthquake records take a Philippine city and report dates. Research takes a public title, topic or DOI. Statistics take a Philippine indicator and optional year. GitHub evidence takes a public github.com link and report dates for repository-level activity. Send only the public information the intern requested. Cite sources and distinguish project or fieldwork context from the intern's own activities.",
+      inputSchema: {
+        kind: z.enum(["weather", "research", "statistics", "github", "earthquakes"]),
+        city: reportSourceFields.city.optional(), from: reportSourceFields.from.optional(), to: reportSourceFields.to.optional(),
+        query: reportSourceFields.query.optional(), indicator: reportSourceFields.indicator.optional(), year: reportSourceFields.year,
+        githubUrl: reportSourceFields.githubUrl.optional(),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    async (input) => {
+      await audit("lookup_report_sources");
+      const parsed = reportSourceRequestSchema.safeParse(input);
+      if (!parsed.success) return jsonContent({ error: "Provide the required fields for the selected source." });
+      try {
+        return jsonContent(await lookupReportSource(parsed.data));
+      } catch (error) {
+        return jsonContent({ error: error instanceof ReportSourceError ? error.message : "This source is unavailable right now." });
+      }
     },
   );
 

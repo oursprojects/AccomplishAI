@@ -7,6 +7,7 @@ import { consumeChatSseStream } from "@/lib/ai/chat-stream";
 import { runWithGroqLoadBalancer } from "@/lib/ai/rate-limiter";
 import type { Database } from "@/lib/supabase/database.types";
 import { listSavedReports } from "@/lib/supabase/report-list";
+import { lookupReportSource } from "@/lib/report-sources";
 import { createAccomplishMcpServer } from "@/lib/mcp/accomplish-mcp-server";
 import { ADMIN_EMAIL } from "@/lib/admin";
 import { accomplishmentHoursChart, requestedAccomplishmentChart } from "@/lib/ai/accomplishment-chart";
@@ -115,4 +116,71 @@ test("provider routing continues on a healthy model and skips a cooled-down mode
   assert.equal(buildProviderModelCandidates(provider, false, "working")[0], "working");
   markExternalModelCooldown(provider.id, "working");
   assert.deepEqual(buildProviderModelCandidates(provider, false, "working"), ["primary", "other"]);
+});
+
+test("report statistics stay within the report year and keep an attributable source", async ({ mock }) => {
+  mock.method(globalThis, "fetch", async (input: URL) => {
+    assert.equal(input.hostname, "api.worldbank.org");
+    assert.equal(input.searchParams.get("date"), "1960:2022");
+    assert.equal(input.searchParams.has("mrnev"), false);
+    return Response.json([{}, [{ date: "2024", value: 81 }, { date: "2021", value: 67 }, { date: "2022", value: 75 }]]);
+  });
+  const result = await lookupReportSource({ kind: "statistics", indicator: "IT.NET.USER.ZS", year: 2022 });
+  assert.equal(result.items[0].details, "Philippines · 2022 · 75%");
+  assert.match(result.items[0].note, /World Bank Open Data/);
+});
+
+test("report weather uses only public location and completed dates and preserves zero rainfall", async ({ mock }) => {
+  let requests = 0;
+  mock.method(globalThis, "fetch", async (input: URL) => {
+    requests++;
+    if (input.hostname === "geocoding-api.open-meteo.com") {
+      assert.equal(input.searchParams.get("name"), "Gonzaga");
+      assert.equal(input.searchParams.get("countryCode"), "PH");
+      return Response.json({ results: [{ name: "Gonzaga", admin2: "Cagayan", latitude: 18.26, longitude: 122, country_code: "PH" }] });
+    }
+    assert.equal(input.hostname, "archive-api.open-meteo.com");
+    assert.equal(input.searchParams.get("timezone"), "Asia/Manila");
+    return Response.json({ daily: { time: ["2024-11-18", "2024-11-19"], precipitation_sum: [0, null], temperature_2m_max: [30, null] } });
+  });
+  const result = await lookupReportSource({ kind: "weather", city: "Gonzaga", from: "2024-11-18", to: "2024-11-19" });
+  assert.equal(result.items.length, 1);
+  assert.match(result.items[0].note, /Modeled weather.*0 mm precipitation/);
+  assert.equal((await lookupReportSource({ kind: "weather", city: "Gonzaga", from: "2099-11-18", to: "2099-11-19" })).items.length, 0);
+  assert.equal(requests, 2);
+});
+
+test("GitHub evidence only uses the public API and filters repository activity by Manila dates", async ({ mock }) => {
+  const fetch = mock.method(globalThis, "fetch", async (url: URL) => {
+    assert.equal(url.host, "api.github.com");
+    assert.equal(url.pathname, "/repos/octocat/Hello-World/commits");
+    assert.equal(url.searchParams.get("since"), "2026-12-06T16:00:00.000Z");
+    const commit = (message: string, date: string, fill: string) => ({
+      sha: fill.repeat(40), commit: { message, committer: { date } }, author: null,
+    });
+    return Response.json([
+      commit("Made an in-range update", "2026-12-06T16:01:00Z", "a"),
+      commit("Older update", "2026-12-06T15:59:00Z", "b"),
+    ]);
+  });
+  await assert.rejects(lookupReportSource({ kind: "github", githubUrl: "https://github.com.example.org/octocat/Hello-World" }), /public github.com/);
+  assert.equal(fetch.mock.callCount(), 0);
+  const result = await lookupReportSource({ kind: "github", githubUrl: "https://github.com/octocat/Hello-World", from: "2026-12-07", to: "2026-12-11" });
+  assert.equal(result.items.length, 1);
+  assert.match(result.items[0].note, /GitHub commit aaaaaaa, 2026-12-07/);
+});
+
+test("earthquake citations include the local date, radius, and preliminary status", async ({ mock }) => {
+  mock.method(globalThis, "fetch", async (url: URL) => {
+    if (url.host === "geocoding-api.open-meteo.com") {
+      return Response.json({ results: [{ name: "Bogo", latitude: 11.05, longitude: 124, country_code: "PH" }] });
+    }
+    assert.equal(url.host, "earthquake.usgs.gov");
+    assert.equal(url.searchParams.get("maxradiuskm"), "100");
+    assert.equal(url.searchParams.get("starttime"), "2025-09-29T16:00:00.000Z");
+    return Response.json({ features: [{ id: "example1", properties: { mag: 5.1, place: "Near Bogo", status: "automatic", time: Date.parse("2025-09-29T17:00:00Z") } }] });
+  });
+  const result = await lookupReportSource({ kind: "earthquakes", city: "Bogo", from: "2025-09-30", to: "2025-10-01" });
+  assert.match(result.items[0].details, /2025-09-30 · Within 100 km of Bogo · Preliminary/);
+  assert.match(result.items[0].note, /USGS earthquake record on 2025-09-30/);
 });

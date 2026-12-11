@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { getFastUser } from "@/lib/supabase/server";
 import { listSavedReports } from "@/lib/supabase/report-list";
-import { getUserQuotaStatus } from "@/lib/admin";
+import { getManilaTodayIso, getUserQuotaStatus } from "@/lib/admin";
 import { getNonWorkingWeekMondays } from "@/lib/internship-calendar";
 import { ensureFastActiveTemplateReview } from "@/lib/templates/pipeline";
 import type { ReportData } from "@/lib/report-schema";
@@ -53,6 +53,8 @@ async function DashboardContent() {
       <DashboardClient
         reports={reports}
         quota={quota}
+        todayIso={getManilaTodayIso()}
+        calendarDays={user.user_metadata.calendar_days}
         holidayMondays={getNonWorkingWeekMondays(user.user_metadata.holiday_mondays, user.user_metadata.calendar_days)}
         templateStatus={templateStatus}
         templateName={review?.template.name}

@@ -505,7 +505,7 @@ export function WorkspaceClient({
             title="Paste a whole week of raw notes and fill the report in 1 prompt"
           >
             <AppIcon name="paste" className="size-4" />
-            <span>Paste Notes</span>
+            <span>Draft with AI</span>
           </Button>
           {undoStack.length > 0 && (
             <Button type="button" size="sm" variant="outline" onClick={handleUndo} disabled={workspaceBusy}>
@@ -665,6 +665,7 @@ export function WorkspaceClient({
               }`}
           >
             <ReportEditor
+              reportScope={`${userId}:${initialReport.id}`}
               title={title}
               onTitleChange={handleTitleChange}
               data={data}

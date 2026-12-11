@@ -3,6 +3,7 @@ import { ClerkProvider } from "@clerk/nextjs";
 import localFont from "next/font/local";
 import { Providers } from "@/components/Providers";
 import { PwaInstallProvider } from "@/components/PwaInstall";
+import { FocusMusicProvider } from "@/components/FocusMusic";
 import { Toaster } from "@/components/ui/toast";
 import "./globals.css";
 
@@ -63,7 +64,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         >
           <Providers>
             <PwaInstallProvider>
-              {children}
+              <FocusMusicProvider>{children}</FocusMusicProvider>
               <Toaster />
             </PwaInstallProvider>
           </Providers>

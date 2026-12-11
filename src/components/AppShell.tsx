@@ -13,6 +13,7 @@ import {
   X,
 } from "@/components/icons/UiIcons";
 import { useClerk } from "@clerk/nextjs";
+import { FocusMusicButton, useFocusMusic } from "@/components/FocusMusic";
 import type { QuotaStatus } from "@/lib/admin";
 import { QuotaGaugeIcon } from "@/components/icons/AccomplishIcons";
 import { AppIcon, type AppIconName } from "@/components/icons/AppIcon";
@@ -179,6 +180,7 @@ export function AppShell({
   const pathname = usePathname();
   const router = useRouter();
   const { signOut } = useClerk();
+  const focusMusic = useFocusMusic();
   const isAdmin = quota?.isAdmin ?? false;
   const navItems: NavItem[] = isAdmin
     ? [...BASE_NAV, { href: "/admin", label: "Admin", iconName: "shield" }]
@@ -228,6 +230,7 @@ export function AppShell({
     if (signingOut) return;
     setSigningOut(true);
     try {
+      focusMusic?.stop();
       await signOut({ redirectUrl: "/login" });
     } finally {
       setSigningOut(false);
@@ -324,7 +327,8 @@ export function AppShell({
           <div className="hidden sm:inline-flex">
             <HeaderClock compact />
           </div>
-          <AllowancePill quota={quota} />
+          <div className="hidden min-[380px]:block"><AllowancePill quota={quota} /></div>
+          <FocusMusicButton compact />
           <Button
             type="button"
             variant="outline"
@@ -579,6 +583,7 @@ export function AppShell({
           <div className="flex items-center gap-3">
             <HeaderClock />
             <AllowancePill quota={quota} />
+            <FocusMusicButton />
             <Button
               type="button"
               variant="outline"

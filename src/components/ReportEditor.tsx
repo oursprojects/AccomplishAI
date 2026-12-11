@@ -10,9 +10,10 @@ import {
 } from "@/components/icons/UiIcons";
 import { AppIcon } from "@/components/icons/AppIcon";
 import {
-  addDays, getReportWeekMondayIso, normalizeDateToLongFormat, parseHoursNumber, parseIsoDate, toIsoDate,
+  addDays, getReportWeekMondayIso, normalizeDateToLongFormat, parseDisplayDate, parseHoursNumber, parseIsoDate, toIsoDate,
 } from "@/lib/internship-calendar";
 import { DAYS, type ReportData, type ReportKey } from "@/lib/report-schema";
+import { applyReportShiftMinutes } from "@/lib/report-time-log";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -25,6 +26,9 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { InternshipCalendar } from "./InternshipCalendar";
+import { ReportSources } from "./ReportSources";
+import { ReportWritingTools } from "./ReportWritingTools";
+import { ReportTimeLog } from "./ReportTimeLog";
 
 const DAY_LABELS: Record<(typeof DAYS)[number], { short: string; full: string }> = {
   mon: { short: "M", full: "Monday" },
@@ -55,6 +59,7 @@ function getWorkweekDates(offsetWeeks = 0): { from: string; to: string } {
 }
 
 interface ReportEditorProps {
+  reportScope: string;
   title: string;
   onTitleChange: (title: string) => void;
   data: ReportData;
@@ -72,6 +77,7 @@ interface ReportEditorProps {
 }
 
 export function ReportEditor({
+  reportScope,
   title,
   onTitleChange,
   data,
@@ -153,6 +159,17 @@ export function ReportEditor({
   const mondayIso = getReportWeekMondayIso(data.date_from, data.date_to);
   const monday = mondayIso ? parseIsoDate(mondayIso) : null;
   const weekOff = mondayIso ? holidayMondays.includes(mondayIso) : false;
+  const start = parseDisplayDate(data.date_from);
+  const end = parseDisplayDate(data.date_to);
+  const startIso = start ? toIsoDate(start) : "";
+  const endIso = end ? toIsoDate(end) : "";
+  const timeLogKey = `accomplish:time-log:v1:${reportScope}:${startIso}:${endIso}`;
+  const timeLogDays = monday && startIso && endIso ? DAYS.flatMap((key, i) => {
+    const date = toIsoDate(addDays(monday, i));
+    if (date < startIso || date > endIso) return [];
+    const holiday = calendarDays.find((entry) => entry.date === date && entry.kind === "holiday");
+    return [{ key, name: DAY_LABELS[key].full, date, holiday: holiday?.label || (holiday || weekOff ? "Holiday" : undefined) }];
+  }) : [];
   const reviewItems = [
     { label: "Intern name", field: "editor-intern-name", done: Boolean(data.intern_name_last_first.trim()) },
     { label: "Office", field: "editor-office", done: Boolean(data.office.trim()) },
@@ -262,6 +279,14 @@ export function ReportEditor({
         </div>
       </section>
 
+      <ReportSources data={data} onAdd={(section, note) => {
+        const current = data[section].trim();
+        if (current.split("\n").some((line) => line.trim() === note)) return;
+        setField(section, !current || /^none\.?$/i.test(current) ? note : `${current}\n${note}`);
+      }} />
+
+      <ReportWritingTools data={data} onChange={onChange} />
+
       {/* Daily M-F accomplishments */}
       <section className="workspace-section space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -355,6 +380,9 @@ export function ReportEditor({
             </Button>
           </div>
         </div>
+
+        <ReportTimeLog key={timeLogKey} storageKey={timeLogKey} days={timeLogDays} weeklyHours={data.hours_this_week}
+          onApply={(minutes) => onChange({ ...data, ...applyReportShiftMinutes(minutes, data.hours_this_week, data.total_hours_worked, previousTotalHours) })} />
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>

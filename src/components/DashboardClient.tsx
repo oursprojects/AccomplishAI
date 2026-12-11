@@ -7,7 +7,6 @@ import { useRouter } from "next/navigation";
 import {
   ArrowRight,
   Calendar,
-  CheckCircle2,
   ExternalLink,
   Loader2,
   Plus,
@@ -16,14 +15,16 @@ import { AppIcon } from "@/components/icons/AppIcon";
 import { PageHeading } from "@/components/ui/page-heading";
 import { Progress } from "@/components/ui/progress";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { OjtWeekTracker } from "@/components/OjtWeekTracker";
 import type { QuotaStatus } from "@/lib/admin";
+import { calculateOjtProgress } from "@/lib/ojt-progress";
 import {
-  buildInternshipWeeks,
   getReportWeekMondayIso,
   inferNextWeekRange,
   normalizeDateToLongFormat,
   parseHoursNumber,
   resolveWeekCategory,
+  type CalendarDay,
 } from "@/lib/internship-calendar";
 import { DAYS, type ReportData } from "@/lib/report-schema";
 import { Button } from "@/components/ui/button";
@@ -41,6 +42,8 @@ export interface DashboardReportSummary {
 
 interface DashboardClientProps {
   reports: DashboardReportSummary[];
+  todayIso: string;
+  calendarDays: CalendarDay[];
   profile: {
     name_last_first: string;
     name_first_last: string;
@@ -74,6 +77,8 @@ function OpenLinkButtonLabel() {
 
 export function DashboardClient({
   reports,
+  todayIso,
+  calendarDays,
   profile,
   holidayMondays = [],
   quota,
@@ -87,39 +92,11 @@ export function DashboardClient({
   const [isNavPending, startNavTransition] = useTransition();
   const isBusy = creating || isNavPending;
 
-  const stats = useMemo(() => {
-    let maxTotal = 0;
-    let sumWeekly = 0;
-    let readyCount = 0;
-
-    for (const r of reports) {
-      if (isReady(r.structured_data)) readyCount += 1;
-      const t = parseHoursNumber(r.structured_data.total_hours_worked);
-      const w = parseHoursNumber(r.structured_data.hours_this_week);
-      if (t !== null && t > maxTotal) maxTotal = t;
-      if (w !== null) sumWeekly += w;
-    }
-
-    const completedHours = Math.max(maxTotal, sumWeekly);
-    const target = Math.max(40, profile.target_ojt_hours || 486);
-    const ojtPct = Math.min(100, Math.round((completedHours / target) * 100));
-    const remainingHours = Math.max(0, target - completedHours);
-    const avgPerWeek =
-      reports.length > 0 && sumWeekly > 0
-        ? sumWeekly / reports.length
-        : Math.max(8, (profile.default_daily_hours || 8) * 5);
-    const estWeeksLeft = remainingHours > 0 ? Math.ceil(remainingHours / Math.max(8, avgPerWeek)) : 0;
-
-    return {
-      completedHours,
-      target,
-      ojtPct,
-      remainingHours,
-      estWeeksLeft,
-      readyCount,
-      draftCount: reports.length - readyCount,
-    };
-  }, [reports, profile.target_ojt_hours, profile.default_daily_hours]);
+  const ojt = useMemo(() => calculateOjtProgress({
+    reports, todayIso, calendarDays, holidayMondays, startIso: profile.internship_start_date,
+    target: profile.target_ojt_hours, dailyHours: profile.default_daily_hours,
+  }), [reports, todayIso, calendarDays, holidayMondays, profile.internship_start_date, profile.target_ojt_hours, profile.default_daily_hours]);
+  const readyCount = reports.filter((row) => isReady(row.structured_data)).length;
 
   const reportByMondayIso = useMemo(() => {
     const map = new Map<string, DashboardReportSummary>();
@@ -166,10 +143,6 @@ export function DashboardClient({
   }, [reports, profile.internship_start_date, holidayMondays]);
 
   const maxChartHours = Math.max(40, ...weeklyChartItems.map((i) => i.hours));
-  const scheduleWeeks = useMemo(
-    () => buildInternshipWeeks(profile.internship_start_date, 8, holidayMondays),
-    [profile.internship_start_date, holidayMondays],
-  );
 
   async function handleCreateWeekReport(opts?: {
     weekStartDate?: string;
@@ -339,12 +312,12 @@ export function DashboardClient({
           <div className="workspace-record">
             <dt className="text-sm font-semibold text-secondary-ink">Hours logged</dt>
             <dd className="mt-2 flex items-baseline gap-1.5 font-heading text-2xl font-semibold tabular-nums sm:text-3xl">
-              {stats.completedHours}
-              <span className="font-sans text-sm font-medium text-secondary-ink">/ {stats.target} hrs</span>
+              {ojt.completedHours}
+              <span className="font-sans text-sm font-medium text-secondary-ink">/ {ojt.requiredHours} hrs</span>
             </dd>
             <dd className="mt-3 space-y-2 text-xs text-secondary-ink">
-              <Progress aria-label="Internship hours completed" value={stats.ojtPct} className="h-1.5" />
-              <span>{stats.remainingHours === 0 ? "Target reached" : `${stats.remainingHours} hrs left · about ${stats.estWeeksLeft} wk`}</span>
+              <Progress aria-label="Internship hours completed" value={Math.min(100, ojt.completedHours / ojt.requiredHours * 100)} className="h-1.5" />
+              <span>{ojt.remainingHours === 0 ? "Target reached" : `${ojt.remainingHours} hrs left`}</span>
             </dd>
           </div>
           <div className="workspace-record">
@@ -352,14 +325,14 @@ export function DashboardClient({
             <dd className="mt-2 font-heading text-2xl font-semibold tabular-nums sm:text-3xl">
               {reports.length}{quota.maxReports !== null && <span className="ml-1 font-sans text-sm text-secondary-ink">/ {quota.maxReports}</span>}
             </dd>
-            <dd className="mt-2 text-xs text-secondary-ink">{stats.readyCount} ready · {stats.draftCount} draft</dd>
+            <dd className="mt-2 text-xs text-secondary-ink">{readyCount} ready · {reports.length - readyCount} draft</dd>
           </div>
           <div className="workspace-record">
-            <dt className="text-sm font-semibold text-secondary-ink">AI prompts left today</dt>
-            <dd className="mt-2 font-heading text-2xl font-semibold tabular-nums sm:text-3xl">
-              {quota.isBlocked ? "Paused" : quota.isAdmin ? "Unlimited" : quota.remaining}
+            <dt className="text-sm font-semibold text-secondary-ink">Estimated OJT finish</dt>
+            <dd className="mt-2 font-heading text-xl font-semibold tabular-nums sm:text-2xl">
+              {ojt.finishIso ? <time dateTime={ojt.finishIso}>{normalizeDateToLongFormat(ojt.finishIso)}</time> : ojt.remainingHours === 0 ? "Target reached" : <Link className="report-text-link text-sm" href="/profile">Set your schedule</Link>}
             </dd>
-            {!quota.isAdmin && !quota.isBlocked && <dd className="mt-2 text-xs text-secondary-ink">{quota.usedToday} used · {quota.dailyLimit} daily limit</dd>}
+            {ojt.finishIso && <dd className="mt-2 text-xs text-secondary-ink">{ojt.hoursPerDay} hrs/day from your next workday. Skips weekends and saved holidays.</dd>}
           </div>
           <div className="workspace-record">
             <dt className="text-sm font-semibold text-secondary-ink">Next report</dt>
@@ -385,7 +358,7 @@ export function DashboardClient({
             </div>
             <span className="inline-flex items-center gap-1.5 font-mono text-xs text-secondary-ink tabular-nums">
               <AppIcon name="clock" className="size-4" />
-              <span>Total {stats.completedHours} hrs</span>
+              <span>Total {ojt.completedHours} hrs</span>
             </span>
           </div>
 
@@ -435,89 +408,20 @@ export function DashboardClient({
           )}
         </section>
 
-        <section className="workspace-section xl:col-span-4 space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <h2 className="workspace-section-heading"><AppIcon name="calendar" /> Week tracker</h2>
-              <p className="text-xs text-secondary-ink">One sheet per Monday–Friday week</p>
-            </div>
-            <Link href="/" className="text-xs font-medium text-brand-strong hover:underline shrink-0">
-              Calendar
-            </Link>
-          </div>
-
-          {scheduleWeeks.length === 0 ? (
-            <div className="workspace-record space-y-2">
-              <p className="text-xs font-medium text-foreground">Set internship start date</p>
-              <p className="text-xs text-secondary-ink">
-                Pick Week 1 Monday in Profile so weekly ranges calculate automatically
-              </p>
-              <Link
-                href="/profile"
-                className="inline-flex items-center gap-1 text-xs font-medium text-brand-strong hover:underline"
-              >
-                <span>Open Profile</span>
-                <ArrowRight className="size-3.5" />
-              </Link>
-            </div>
-          ) : (
-            <div className={`space-y-1.5 max-h-60 overflow-y-auto pr-1 ${isBusy ? "pointer-events-none opacity-60" : ""}`}>
-              {scheduleWeeks.map((wk) => {
-                const existing = reportByMondayIso.get(wk.mondayIso);
-                const weekKey = `week-${wk.weekNumber}`;
-                const creatingThisWeek = isBusy && creatingTarget === weekKey;
-                return existing ? (
-                  <Link
-                    key={wk.weekNumber}
-                    href={`/reports/${existing.id}`}
-                    className="workspace-record flex items-center justify-between gap-2 text-xs hover:text-brand-strong transition-colors"
-                  >
-                    <div className="min-w-0 flex items-center gap-2">
-                      <span className="size-1.5 rounded-full bg-positive shrink-0" />
-                      <span className="font-medium text-foreground shrink-0 tabular-nums">W{wk.weekNumber}</span>
-                      <span className="text-secondary-ink truncate tabular-nums">
-                        {wk.fromText} – {wk.toText}
-                      </span>
-                    </div>
-                    <span className="inline-flex items-center gap-1 text-xs font-medium text-positive shrink-0">
-                      <CheckCircle2 className="size-3.5" />
-                      <span>Open</span>
-                    </span>
-                  </Link>
-                ) : (
-                  <div
-                    key={wk.weekNumber}
-                    className="workspace-record flex items-center justify-between gap-2 text-xs"
-                  >
-                    <div className="min-w-0 flex items-center gap-2">
-                      <span className="size-1.5 rounded-full bg-brand/60 shrink-0" />
-                      <span className="font-medium text-foreground shrink-0 tabular-nums">W{wk.weekNumber}</span>
-                      <span className="text-muted-ink truncate tabular-nums">
-                        {wk.fromText} – {wk.toText}
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      disabled={!quota.canCreateReport || isBusy || !online}
-                      onClick={() =>
-                        void handleCreateWeekReport({
-                          weekStartDate: wk.fromText,
-                          weekEndDate: wk.toText,
-                          title: `Week ${wk.weekNumber}`,
-                          sourceKey: weekKey,
-                        })
-                      }
-                      className="inline-flex items-center gap-1 text-xs font-medium text-brand-strong hover:underline cursor-pointer disabled:pointer-events-none disabled:opacity-50 shrink-0"
-                    >
-                      {creatingThisWeek && <Loader2 className="size-3 animate-spin" />}
-                      <span>{creatingThisWeek ? "Creating…" : "Create"}</span>
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </section>
+        <OjtWeekTracker
+          weeks={ojt.weeks}
+          hasStartDate={Boolean(profile.internship_start_date)}
+          busy={isBusy}
+          creatingTarget={creatingTarget}
+          canCreate={quota.canCreateReport}
+          online={online}
+          onCreate={(week) => void handleCreateWeekReport({
+            weekStartDate: week.fromText,
+            weekEndDate: week.toText,
+            title: `Week ${week.weekNumber}`,
+            sourceKey: `week-${week.weekNumber}`,
+          })}
+        />
       </div>
 
       {/* Recent Reports */}

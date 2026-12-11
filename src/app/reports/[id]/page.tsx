@@ -4,7 +4,7 @@ import { connection } from "next/server";
 import { z } from "zod";
 import { getFastUser } from "@/lib/supabase/server";
 import { getQuotaAndAiSettings } from "@/lib/admin";
-import { normalizeHolidayMondays } from "@/lib/internship-calendar";
+import { getReportWeekMondayIso, normalizeHolidayMondays, parseHoursNumber } from "@/lib/internship-calendar";
 import { ensureFastActiveTemplateReview } from "@/lib/templates/pipeline";
 import { reportDataSchema, type ReportData } from "@/lib/report-schema";
 import { AppShell } from "@/components/AppShell";
@@ -67,10 +67,10 @@ async function ReportDetailContent({
       .maybeSingle(),
     supabase
       .from("reports")
-      .select("id, structured_data, created_at")
+      .select("id, created_at, date_from:structured_data->>date_from, date_to:structured_data->>date_to, total_hours_worked:structured_data->>total_hours_worked")
       .eq("user_id", user.id)
       .order("created_at", { ascending: false })
-      .limit(12),
+      .limit(100),
   ]);
 
   if (reportRes.error) throw new Error("Could not load the report.");
@@ -95,19 +95,13 @@ async function ReportDetailContent({
     chat_messages: parseChatTurns(reportRes.data.chat_messages),
   };
 
-  // Pick the most recent report created BEFORE this report (or any other latest report with total_hours_worked)
-  const candidates = (latestReportsRes.data ?? []).filter((r) => r.id !== id);
-  const prior =
-    candidates.find((r) => r.created_at < reportRes.data!.created_at) ??
-    candidates[0] ??
-    null;
-
-  const previousTotalHours =
-    prior?.structured_data &&
-    typeof prior.structured_data === "object" &&
-    !Array.isArray(prior.structured_data)
-      ? String((prior.structured_data as Record<string, unknown>).total_hours_worked ?? "")
-      : "";
+  const reportWeek = getReportWeekMondayIso(initialReport.structured_data.date_from, initialReport.structured_data.date_to);
+  const prior = (latestReportsRes.data ?? [])
+    .filter((row) => row.id !== id && parseHoursNumber(row.total_hours_worked) !== null)
+    .map((row) => ({ ...row, week: getReportWeekMondayIso(row.date_from, row.date_to) }))
+    .filter((row) => reportWeek ? row.week && row.week < reportWeek : row.created_at < reportRes.data!.created_at)
+    .sort((a, b) => reportWeek ? (b.week ?? "").localeCompare(a.week ?? "") : b.created_at.localeCompare(a.created_at))[0];
+  const previousTotalHours = prior?.total_hours_worked ?? "";
 
   return (
     <AppShell userEmail={user.email ?? ""} quota={quota}>
