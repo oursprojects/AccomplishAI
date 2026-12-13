@@ -122,7 +122,7 @@ export async function POST(request: Request) {
       ? requestedAccomplishmentChart(latest.content)
       : null;
     if (chartType) {
-      const reply = hoursChartReply(await listSavedReports(supabase, user.id), chartType);
+      const reply = hoursChartReply(await listSavedReports(supabase, user.id), chartType, latest?.content);
       return NextResponse.json({ reply });
     }
     const personalGroq = await getPersonalGroqClient(supabase, user.id);
@@ -150,18 +150,13 @@ export async function POST(request: Request) {
       );
     }
 
-    const [{ data: profile }, { data: recentReports }] = await Promise.all([
+    const [{ data: profile }, recentReports] = await Promise.all([
       supabase
         .from("profiles")
         .select("name_last_first, name_first_last, office, default_verifier, default_daily_hours, internship_start_date")
         .eq("id", user.id)
         .maybeSingle(),
-      supabase
-        .from("reports")
-        .select("id, title, structured_data, created_at")
-        .eq("user_id", user.id)
-        .order("created_at", { ascending: false })
-        .limit(12),
+      listSavedReports(supabase, user.id),
     ]);
 
     const localChatGptUserId = personalGroq ? undefined : await localChatGptUser(request, user.id);
@@ -192,6 +187,7 @@ export async function POST(request: Request) {
           date_from: dateFrom,
           date_to: dateTo,
           monIso,
+          created_at: r.created_at,
           hours_this_week: String(sd.hours_this_week ?? ""),
           total_hours_worked: String(sd.total_hours_worked ?? ""),
         };
@@ -204,14 +200,20 @@ export async function POST(request: Request) {
       if (monIso) occupiedWeekMondays.set(monIso, prev.title || prev.date_from);
     }
 
-    const latestPrev = previousReports[0] ?? null;
+    const currentMonday = getReportWeekMondayIso(workingData.date_from, workingData.date_to);
+    const currentCreated = recentReports.find(r => r.id === body.data.reportId)?.created_at;
+    const latestPrev = previousReports.find(row => {
+      if (parseHoursNumber(row.total_hours_worked) === null) return false;
+      const week = getReportWeekMondayIso(row.date_from, row.date_to);
+      return currentMonday ? week && week < currentMonday : !currentCreated || row.created_at < currentCreated;
+    }) ?? null;
     const prevTotalRaw = latestPrev?.total_hours_worked ?? "";
     const prevTotalNum = parseHoursNumber(prevTotalRaw) ?? 0;
 
     const startIso = profile?.internship_start_date ?? null;
     const holidayMondays = getNonWorkingWeekMondays(user.user_metadata.holiday_mondays, user.user_metadata.calendar_days);
-    const calendarWeeks = buildInternshipWeeks(startIso, 16, holidayMondays);
     const currentWeekNumber = resolveWeekNumber(startIso, workingData.date_from, holidayMondays);
+    const calendarWeeks = buildInternshipWeeks(startIso, Math.min(520, Math.max(16, (currentWeekNumber ?? 1) + 4)), holidayMondays);
 
     const relevantWeeks = calendarWeeks.slice(
       Math.max(0, (currentWeekNumber ?? 1) - 2),

@@ -18,7 +18,7 @@ export function Dialog({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  placement?: "center" | "start";
+  placement?: "center" | "start" | "end";
   children: React.ReactNode;
 }) {
   const id = React.useId();
@@ -95,7 +95,7 @@ export function Dialog({
         ref={overlayRef}
         className={cn(
           "fixed inset-0 z-50 flex overflow-y-auto bg-foreground/45",
-          placement === "start" ? "items-stretch justify-start" : "items-center justify-center p-3 sm:p-6",
+          placement === "start" ? "items-stretch justify-start" : placement === "end" ? "items-stretch justify-end" : "items-center justify-center p-3 sm:p-6",
         )}
         onMouseDown={(event) => {
           if (event.target === event.currentTarget) onOpenChange(false);

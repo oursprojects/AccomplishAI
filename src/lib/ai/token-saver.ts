@@ -101,7 +101,7 @@ export function needsWorkspaceTools(
   if (!tail.trim()) return false;
 
   if (
-    /\b(?:report|ojt|week|hours|accomplish|accomplishment|holiday|template|profile|verifier|supervisor|intern|monday|tuesday|wednesday|thursday|friday|november|december|january|february|march|april|may|june|july|august|september|october|log|add to|fill|update|clear|delete|create report|forecast|quota|dnx)\b/i.test(
+    /\b(?:reports?|ojt|weeks?|wk\s*\d+|hours?|accomplish|accomplishments?|holidays?|templates?|profile|verifier|supervisor|intern|monday|tuesday|wednesday|thursday|friday|november|december|january|february|march|april|may|june|july|august|september|october|log|add to|fill|update|clear|delete|create report|forecast|quota|dnx)\b/i.test(
       tail,
     )
   ) {

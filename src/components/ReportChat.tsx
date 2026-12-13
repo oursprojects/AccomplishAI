@@ -22,6 +22,7 @@ import { DAYS, type ReportData, type ReportKey } from "@/lib/report-schema";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Sticker } from "./Sticker";
 import { ChatMarkdown } from "./ChatMarkdown";
 import { ChatThinkingBlock } from "./ChatThinkingBlock";
 import { ChatListenButton } from "./ChatListenButton";
@@ -475,15 +476,13 @@ export function ReportChat({
       {/* Header */}
       <div className="border-b border-line px-3.5 sm:px-4 py-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-2 bg-inset">
         <div className="flex items-center gap-2.5 min-w-0">
-          <span className="flex size-7 items-center justify-center rounded-lg border border-control bg-white shrink-0">
-            <AppIcon name="bot" className="size-5" />
-          </span>
+          <Sticker design="journal" size={40} />
           <div className="min-w-0">
             <h2 className="text-sm font-medium text-foreground leading-tight">Report Assistant</h2>
             <p className="text-xs text-secondary-ink truncate">
               {missing.length === 0
                 ? "Main sections complete — ask anytime for refinements"
-                : "Share notes in English or Tagalog to build your weekly preview"}
+                : "Add notes in English or Tagalog."}
             </p>
           </div>
         </div>
@@ -532,15 +531,15 @@ export function ReportChat({
         role="log"
         aria-live="polite"
         aria-label="Accomplish AI conversation"
-        className="flex-1 h-[calc(100dvh-17rem)] min-h-[320px] sm:h-[calc(100dvh-16rem)] xl:h-[calc(100dvh-13.5rem)] xl:max-h-[740px] overflow-y-auto px-3 sm:px-4 py-3.5 space-y-4 bg-canvas"
+        className="flex-1 h-[calc(100dvh-17rem)] min-h-[190px] sm:h-[calc(100dvh-16rem)] xl:h-[calc(100dvh-13.5rem)] xl:max-h-[740px] overflow-y-auto px-3 sm:px-4 py-3.5 space-y-4 bg-canvas"
       >
         {messages.map((m, mIdx) => (
           <div key={m.id} className={`flex flex-col ${m.role === "user" ? "items-end" : "items-start"}`}>
             <div
               className={`rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
                 m.role === "user"
-                  ? "max-w-[88%] bg-foreground text-canvas rounded-br-sm whitespace-pre-wrap shadow-xs"
-                  : "w-full max-w-[96%] bg-white border border-line text-foreground rounded-bl-sm shadow-[0_1px_3px_rgba(31,27,22,0.04)]"
+                  ? "max-w-[88%] bg-foreground text-canvas rounded-br-sm whitespace-pre-wrap wrap-anywhere shadow-xs"
+                  : "w-full min-w-0 px-0! text-foreground"
               }`}
             >
               {m.role === "assistant" ? (
@@ -750,10 +749,10 @@ export function ReportChat({
             disabled={sending}
             aria-label="Report message"
             placeholder="Ask AI, paste notes, or paste screenshots"
-            className="chat-prompt w-full bg-transparent py-1 text-base sm:text-sm leading-snug text-foreground placeholder:text-muted-ink resize-none overflow-hidden max-h-[120px] disabled:opacity-60"
+            className="chat-prompt w-full bg-transparent py-1 text-base sm:text-sm leading-snug text-foreground placeholder:text-muted-ink resize-none overflow-y-auto max-h-[120px] disabled:opacity-60"
           />
 
-          <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-line/80 pt-1.5">
+          <div className="composer-tools mt-1.5 flex flex-wrap items-center justify-between gap-2 border-t border-line/80 pt-1.5">
             <div className="flex items-center gap-1 sm:gap-1.5">
               <button
                 type="button"

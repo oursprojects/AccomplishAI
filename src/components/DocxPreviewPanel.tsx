@@ -306,7 +306,7 @@ export function DocxPreviewPanel({ templateId, templateVersion, fields, data, re
       <Card className="overflow-hidden flex flex-col">
         {/* Toolbar */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-canvas px-3 sm:px-4 py-2.5">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <AppIcon name="document" className="size-4 text-brand" />
             <h3 className="text-sm font-medium text-foreground">Live Document Preview</h3>
             {(loadingTemplate || rendering) && (
@@ -322,14 +322,14 @@ export function DocxPreviewPanel({ templateId, templateVersion, fields, data, re
               {dims.label}
             </span>
 
-            <div className="flex items-center rounded-lg border border-control bg-white text-xs overflow-hidden h-8">
+            <div className="flex items-center rounded-lg border border-control bg-white text-xs overflow-hidden h-11 sm:h-9">
               <button
                 type="button"
                 onClick={() => {
                   setManualZoom(true);
                   setZoom((z) => Math.max(0.28, +(z - 0.08).toFixed(2)));
                 }}
-                className="px-2 h-full text-secondary-ink hover:bg-inset cursor-pointer"
+                className="px-3 h-full text-secondary-ink hover:bg-inset cursor-pointer"
                 title="Zoom out"
                 aria-label="Zoom out"
               >
@@ -342,7 +342,7 @@ export function DocxPreviewPanel({ templateId, templateVersion, fields, data, re
                   setManualZoom(true);
                   setZoom((z) => Math.min(1.25, +(z + 0.08).toFixed(2)));
                 }}
-                className="px-2 h-full text-secondary-ink hover:bg-inset cursor-pointer"
+                className="px-3 h-full text-secondary-ink hover:bg-inset cursor-pointer"
                 title="Zoom in"
                 aria-label="Zoom in"
               >
@@ -424,7 +424,7 @@ export function DocxPreviewPanel({ templateId, templateVersion, fields, data, re
         {/* Transform-scaled stage so mobile & desktop render identically */}
         <div
           ref={inlineStageRef}
-          className="docx-preview-stage overflow-auto bg-inset p-2.5 sm:p-4 flex justify-center min-h-[340px] max-h-[72dvh] xl:max-h-[calc(100dvh-10rem)]"
+          className="docx-preview-stage overflow-auto bg-inset p-2.5 sm:p-4 flex min-h-[280px] max-h-[72dvh] xl:max-h-[calc(100dvh-10rem)]"
         >
           <div
             className="mx-auto shrink-0"
@@ -459,14 +459,14 @@ export function DocxPreviewPanel({ templateId, templateVersion, fields, data, re
                 {dims.label}
               </span>
 
-              <div className="flex items-center rounded-lg border border-control bg-white text-xs overflow-hidden h-8">
+              <div className="flex items-center rounded-lg border border-control bg-white text-xs overflow-hidden h-11 sm:h-9">
                 <button
                   type="button"
                   onClick={() => {
                     setModalManualZoom(true);
                     setModalZoom((z) => Math.max(0.3, +(z - 0.1).toFixed(2)));
                   }}
-                  className="px-2 h-full text-secondary-ink hover:bg-inset cursor-pointer"
+                  className="px-3 h-full text-secondary-ink hover:bg-inset cursor-pointer"
                   aria-label="Zoom out"
                 >
                   <ZoomOut className="h-3.5 w-3.5" />
@@ -480,7 +480,7 @@ export function DocxPreviewPanel({ templateId, templateVersion, fields, data, re
                     setModalManualZoom(true);
                     setModalZoom((z) => Math.min(1.4, +(z + 0.1).toFixed(2)));
                   }}
-                  className="px-2 h-full text-secondary-ink hover:bg-inset cursor-pointer"
+                  className="px-3 h-full text-secondary-ink hover:bg-inset cursor-pointer"
                   aria-label="Zoom in"
                 >
                   <ZoomIn className="h-3.5 w-3.5" />

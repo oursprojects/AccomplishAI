@@ -81,7 +81,7 @@ export function ReportTimeLog({ storageKey, days, weeklyHours, onApply }: {
                   {result.status === "valid" && <span className="font-semibold tabular-nums">{formatShiftMinutes(result.minutes)}</span>}
                 </span>
               </div>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-2">
                 <label className="min-w-0 space-y-1 text-xs font-medium">Start time
                   <Input type="time" value={shift.start} onChange={(event) => update(key, { start: event.target.value })} className="block min-w-0" />
                 </label>
@@ -92,7 +92,7 @@ export function ReportTimeLog({ storageKey, days, weeklyHours, onApply }: {
                   <Input type="number" min={0} step={1} inputMode="numeric" placeholder="0" value={shift.breakMinutes}
                     onChange={(event) => update(key, { breakMinutes: event.target.value })} className="block min-w-0" />
                 </label>
-                <label className="flex min-h-10 items-center gap-2 text-xs text-secondary-ink sm:col-span-3">
+                <label className="flex min-h-10 items-center gap-2 text-xs text-secondary-ink col-span-full">
                   <input type="checkbox" checked={shift.nextDay} onChange={(event) => update(key, { nextDay: event.target.checked })} className="size-4 accent-brand" />
                   Ends next day
                 </label>

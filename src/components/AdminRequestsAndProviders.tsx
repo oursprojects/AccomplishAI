@@ -402,12 +402,12 @@ export function AdminRequestsAndProviders({
   return (
     <div className="min-w-0 space-y-6">
       {/* 1. Pending Intern Account Requests */}
-      <section className="workspace-section space-y-4">
+      <section id="requests" className="workspace-section space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="flex flex-wrap items-center gap-2 text-sm font-medium text-foreground">
+            <h2 className="workspace-section-heading flex-wrap">
               <AppIcon name="approval" className="size-4.5 shrink-0" />
-              <span>Intern Account Access Requests</span>
+              <span>Intern access requests</span>
               <Badge variant={pendingRequests.length > 0 ? "warning" : "outline"} className="tabular-nums">
                 {pendingRequests.length} Pending
               </Badge>
@@ -469,7 +469,7 @@ export function AdminRequestsAndProviders({
                     </span>
                     <Badge variant="outline" className="gap-1 text-[11px]">
                       <AppIcon
-                        name={reqRow.auth_provider === "google" ? "account-link" : "mail"}
+                        name={reqRow.auth_provider === "google" ? "google" : "mail"}
                         className="size-3.5"
                       />
                       <span>{reqRow.auth_provider === "google" ? "Google" : "Email"}</span>
@@ -539,12 +539,12 @@ export function AdminRequestsAndProviders({
       </section>
 
       {/* 2. Connected External AI API Services & Multi-Provider Routing */}
-      <section className="workspace-section space-y-4">
+      <section id="providers" className="workspace-section space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
-            <h2 className="flex items-center gap-2 text-sm font-medium text-foreground">
+            <h2 className="workspace-section-heading">
               <AppIcon name="api-settings" className="size-4.5 shrink-0" />
-              <span>AI Service Connections &amp; Fallback Routing</span>
+              <span>AI connections and routing</span>
             </h2>
             <p className="text-xs text-secondary-ink mt-0.5">
               Connect Gemini, Claude, OpenAI, OpenRouter, additional Groq keys, or custom endpoints with fallback chains and model auto-choose

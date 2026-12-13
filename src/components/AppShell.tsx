@@ -13,9 +13,7 @@ import {
   X,
 } from "@/components/icons/UiIcons";
 import { useClerk } from "@clerk/nextjs";
-import { FocusMusicButton, useFocusMusic } from "@/components/FocusMusic";
 import type { QuotaStatus } from "@/lib/admin";
-import { QuotaGaugeIcon } from "@/components/icons/AccomplishIcons";
 import { AppIcon, type AppIconName } from "@/components/icons/AppIcon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -29,6 +27,10 @@ import {
 } from "@/components/ui/dialog";
 import { Separator } from "@/components/ui/separator";
 import { toast } from "@/components/ui/toast";
+
+const WorkspaceTools = dynamic(() => import("./WorkspaceTools").then(m => m.WorkspaceTools), {
+  loading: () => <p role="status">Opening tools…</p>,
+});
 
 const GlobalAssistantDrawer = dynamic(
   () => import("@/components/GlobalAssistantDrawer").then((module) => module.GlobalAssistantDrawer),
@@ -130,7 +132,7 @@ function NavPendingSpinner() {
 }
 
 function AllowancePill({ quota }: { quota?: QuotaStatus }) {
-  if (!quota) return null;
+  if (!quota || quota.isAdmin) return null;
 
   if (quota.personalGroq && !quota.isBlocked) {
     return (
@@ -140,9 +142,7 @@ function AllowancePill({ quota }: { quota?: QuotaStatus }) {
     );
   }
 
-  const variant = quota.isAdmin
-    ? "default"
-    : quota.isBlocked || quota.remaining === 0
+  const variant = quota.isBlocked || quota.remaining === 0
       ? "destructive"
       : quota.remaining <= 3
         ? "warning"
@@ -154,10 +154,7 @@ function AllowancePill({ quota }: { quota?: QuotaStatus }) {
       title="Remaining AI prompts today (resets 12:00 AM Manila time)"
       className="py-1"
     >
-      <QuotaGaugeIcon className="size-3.5 text-secondary-ink shrink-0" />
-      {quota.isAdmin ? (
-        <span>Admin · Unlimited</span>
-      ) : quota.isBlocked ? (
+      {quota.isBlocked ? (
         <span>AI Paused</span>
       ) : (
         <span>
@@ -180,7 +177,6 @@ export function AppShell({
   const pathname = usePathname();
   const router = useRouter();
   const { signOut } = useClerk();
-  const focusMusic = useFocusMusic();
   const isAdmin = quota?.isAdmin ?? false;
   const navItems: NavItem[] = isAdmin
     ? [...BASE_NAV, { href: "/admin", label: "Admin", iconName: "shield" }]
@@ -188,6 +184,7 @@ export function AppShell({
 
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
   const [assistantState, setAssistantState] = useState<"unopened" | "open" | "closed">("unopened");
   const globalAiOpen = assistantState === "open";
   function setGlobalAiOpen(open: boolean) {
@@ -230,7 +227,6 @@ export function AppShell({
     if (signingOut) return;
     setSigningOut(true);
     try {
-      focusMusic?.stop();
       await signOut({ redirectUrl: "/login" });
     } finally {
       setSigningOut(false);
@@ -296,7 +292,7 @@ export function AppShell({
       )}
 
       {/* Mobile top bar */}
-      <header className="lg:hidden sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-line bg-surface px-4 h-16">
+      <header className="lg:hidden sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-line bg-surface px-3 h-16">
         <div className="flex items-center gap-2 min-w-0">
           <button
             type="button"
@@ -319,16 +315,17 @@ export function AppShell({
               height={32}
               className="size-8 rounded-ui object-contain shrink-0"
             />
-            <span className="text-sm font-medium tracking-tight truncate">{currentLabel}</span>
+            <span className="text-sm font-medium tracking-tight truncate">{pathname.startsWith("/reports/") ? "Editor" : "Accomplish AI"}</span>
           </Link>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <div className="hidden sm:inline-flex">
+          <div className="hidden md:inline-flex">
             <HeaderClock compact />
           </div>
-          <div className="hidden min-[380px]:block"><AllowancePill quota={quota} /></div>
-          <FocusMusicButton compact />
+          <div className="hidden min-[560px]:block"><AllowancePill quota={quota} /></div>
+          <Button type="button" variant="ghost" size="icon" className="size-11" onClick={() => setToolsOpen(true)}
+            aria-label="Workspace tools" aria-haspopup="dialog"><AppIcon name="tools" className="size-5" /></Button>
           <Button
             type="button"
             variant="outline"
@@ -345,8 +342,20 @@ export function AppShell({
         </div>
       </header>
 
+      {!pathname.startsWith("/reports/") && (
+        <nav aria-label="Workspace shortcuts" className="flex items-stretch border-b border-line bg-surface px-1 lg:hidden">
+          {navItems.map((item) => (
+            <Link key={item.href} href={item.href} aria-current={isNavActive(item) ? "page" : undefined}
+              className="flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 border-b-2 border-transparent px-0.5 text-center text-[11px] font-semibold text-secondary-ink aria-[current=page]:border-brand aria-[current=page]:text-brand sm:flex-row sm:gap-2 sm:text-sm">
+              <AppIcon name={item.iconName} />
+              {item.href === "/" ? "Reports" : item.href === "/dashboard" ? "Overview" : item.label}
+            </Link>
+          ))}
+        </nav>
+      )}
+
       <Dialog open={mobileOpen} onOpenChange={setMobileOpen} placement="start">
-        <DialogContent label="Workspace navigation" className="flex h-dvh max-h-dvh w-[min(21rem,calc(100%-3rem))] flex-col justify-between gap-8 rounded-none border-y-0 border-l-0 bg-surface p-4">
+        <DialogContent label="Workspace navigation" className="flex h-dvh max-h-dvh w-[min(21rem,calc(100%_-_1.5rem))] flex-col justify-between gap-8 rounded-none border-y-0 border-l-0 bg-surface p-4">
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <Link
@@ -452,7 +461,7 @@ export function AppShell({
       {/* Desktop sticky sidebar */}
       <aside
         aria-label="Sidebar navigation"
-        className={`relative z-20 hidden lg:flex sticky top-0 h-dvh shrink-0 flex-col justify-between border-r border-line bg-surface ${collapsed ? "w-[72px] p-3" : "w-60 p-4"
+        className={`z-20 hidden lg:flex sticky top-0 h-dvh overflow-y-auto shrink-0 flex-col justify-between gap-6 border-r border-line bg-surface ${collapsed ? "w-[72px] p-3" : "w-60 p-4"
           }`}
       >
         <div className="space-y-4">
@@ -515,7 +524,7 @@ export function AppShell({
                   aria-current={active ? "page" : undefined}
                   aria-label={collapsed ? item.label : undefined}
                   title={collapsed ? item.label : undefined}
-                  className={`workspace-nav-link flex h-9 items-center text-sm font-medium ${collapsed ? "justify-center px-2" : "gap-2.5 px-3"}`}
+                  className={`workspace-nav-link flex min-h-11 items-center text-sm font-medium ${collapsed ? "justify-center px-2" : "gap-2.5 px-3"}`}
                 >
                   <AppIcon name={item.iconName} className="size-4.5" />
                   {!collapsed && <span className="flex-1 truncate">{item.label}</span>}
@@ -580,10 +589,12 @@ export function AppShell({
               </span>
             )}
           </div>
-          <div className="flex items-center gap-3">
-            <HeaderClock />
+          <div className="flex items-center gap-2 xl:gap-3">
+            <div className="hidden xl:block"><HeaderClock /></div>
             <AllowancePill quota={quota} />
-            <FocusMusicButton />
+            <Button type="button" variant="ghost" size="sm" onClick={() => setToolsOpen(true)} aria-haspopup="dialog">
+              <AppIcon name="tools" /> Tools
+            </Button>
             <Button
               type="button"
               variant="outline"
@@ -601,13 +612,22 @@ export function AppShell({
         <main
           id="main-content"
           tabIndex={-1}
-          className="flex-1 min-w-0 px-[var(--page-inline)] py-6 sm:py-8 pb-[max(2rem,env(safe-area-inset-bottom))] focus:outline-none"
+          className="flex-1 min-w-0 px-[var(--page-inline)] pt-5 sm:pt-8 pb-[max(2rem,env(safe-area-inset-bottom))] focus:outline-none"
         >
           <div key={pathname} className="route-arrival mx-auto w-full max-w-[1360px]">
             {children}
           </div>
         </main>
       </div>
+
+      <Dialog open={toolsOpen} onOpenChange={setToolsOpen}>
+        <DialogContent label="Workspace tools" className="interface-enter relative max-w-lg p-4 sm:p-6">
+          <Button variant="ghost" size="icon" className="absolute right-2 top-2 size-11" aria-label="Close tools" onClick={() => setToolsOpen(false)}>
+            <AppIcon name="cancel" />
+          </Button>
+          <WorkspaceTools />
+        </DialogContent>
+      </Dialog>
 
       {assistantState !== "unopened" && <GlobalAssistantDrawer
         open={globalAiOpen}

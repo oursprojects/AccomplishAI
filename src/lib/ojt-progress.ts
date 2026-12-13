@@ -11,8 +11,20 @@ export type OjtWeek = {
   fromText: string;
   toText: string;
   status: "missing" | "current" | "ready" | "draft";
+  hours: number | null;
   reportId?: string;
 };
+
+export function isReportReady(data: Partial<ReportData>) {
+  return Boolean(data.date_from?.trim() && data.date_to?.trim() &&
+    DAYS.some((day) => data[`${day}_accomplishments`]?.trim()) && parseHoursNumber(data.hours_this_week) !== null);
+}
+
+export function weekTrackerCsv(weeks: OjtWeek[]) {
+  return ["Week,Monday,Status,Hours", ...weeks.map(({ weekNumber, mondayIso, status, hours }) =>
+    [weekNumber, mondayIso, status, hours ?? ""].join(",")
+  )].join("\r\n");
+}
 
 function advanceWeekdays(first: Date, count: number): Date {
   const elapsed = count - 1;
@@ -94,19 +106,19 @@ export function calculateOjtProgress({ startIso, todayIso, reports, holidayMonda
       if (!lastWorkday) continue;
       const report = dated.get(mondayIso);
       const data = report?.structured_data;
-      const ready = data && data.date_from?.trim() && data.date_to?.trim() &&
-        DAYS.some((day) => data[`${day}_accomplishments`]?.trim()) && parseHoursNumber(data.hours_this_week) !== null;
+      const ready = data && isReportReady(data);
       weeks.push({
         mondayIso, weekNumber,
         fromText: formatLongDate(monday < start ? start : monday), toText: formatLongDate(friday),
         status: report ? (ready ? "ready" : "draft") : toIsoDate(lastWorkday) < todayIso ? "missing" : "current",
+        hours: parseHoursNumber(data?.hours_this_week),
         reportId: report?.id,
       });
     }
   }
 
-  let finishIso: string | null = null;
-  if (today && start && hoursPerDay && remainingHours > 0) {
+  function estimateFinish(pace: number) {
+    if (!today || !start || !Number.isFinite(pace) || pace <= 0 || remainingHours <= 0) return null;
     const tomorrow = addDays(today, 1);
     const first = start > tomorrow ? start : tomorrow;
     const forecastHolidays = new Set(holidays);
@@ -114,8 +126,12 @@ export function calculateOjtProgress({ startIso, todayIso, reports, holidayMonda
       const monday = parseIsoDate(week);
       if (monday) DAYS.forEach((_, offset) => forecastHolidays.add(toIsoDate(addDays(monday, offset))));
     }
-    finishIso = forecastFinish(first, Math.max(1, Math.ceil(remainingHours / hoursPerDay - 1e-8)), forecastHolidays);
+    const days = Math.max(1, Math.ceil(remainingHours / pace - 1e-8));
+    const iso = forecastFinish(first, days, forecastHolidays);
+    return iso ? { iso, days } : null;
   }
 
-  return { completedHours, remainingHours, requiredHours, hoursPerDay, finishIso, weeks };
+  const finishIso = estimateFinish(hoursPerDay ?? 0)?.iso ?? null;
+  const percent = remainingHours === 0 ? 100 : Math.min(99, Math.round(completedHours * 100 / requiredHours));
+  return { completedHours, remainingHours, requiredHours, hoursPerDay, finishIso, estimateFinish, percent, weeks };
 }

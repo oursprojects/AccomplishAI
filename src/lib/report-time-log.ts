@@ -1,5 +1,5 @@
-import type { Day } from "@/lib/report-schema";
-import { parseHoursNumber } from "@/lib/internship-calendar";
+import { DAYS, type ReportData, type Day } from "@/lib/report-schema";
+import { addDays, getReportWeekMondayIso, parseDisplayDate, parseHoursNumber, parseIsoDate, toIsoDate, type CalendarDay } from "@/lib/internship-calendar";
 
 export interface ReportShift {
   start: string;
@@ -68,4 +68,21 @@ export function readReportShifts(raw: string | null): ReportShiftLog {
   } catch {
     return {};
   }
+}
+
+export function reportWorkdays(data: Partial<ReportData>, holidayMondays: string[], calendarDays: CalendarDay[]) {
+  const monday = parseIsoDate(getReportWeekMondayIso(data.date_from, data.date_to));
+  const start = parseDisplayDate(data.date_from);
+  const end = parseDisplayDate(data.date_to);
+  if (!start || !end || !monday || start > end) return [];
+  const weekOff = holidayMondays.includes(toIsoDate(monday));
+  return DAYS.flatMap((key, i) => {
+    const day = addDays(monday, i);
+    if (day < start || day > end) return [];
+    const date = toIsoDate(day);
+    const holiday = calendarDays.find((entry) => entry.date === date && entry.kind === "holiday");
+    const notes = data[`${key}_accomplishments`]?.trim();
+    return [{ key, date, holiday: holiday?.label || (holiday || weekOff ? "Holiday" : undefined),
+      worked: !holiday && !weekOff && Boolean(notes) }];
+  });
 }

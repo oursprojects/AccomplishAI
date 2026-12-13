@@ -17,6 +17,9 @@ import {
 } from "@/components/icons/UiIcons";
 import type { QuotaStatus } from "@/lib/admin";
 import { consumeChatSseStream } from "@/lib/ai/chat-stream";
+import { Dialog } from "./ui/dialog";
+import type { SavedReportUpdate } from "@/lib/report-updates";
+import { Sticker } from "./Sticker";
 import { AppIcon, type AppIconName } from "@/components/icons/AppIcon";
 import { LiveVoiceButton } from "@/components/LiveVoiceButton";
 import {
@@ -72,14 +75,12 @@ interface SavedThread {
   messages: GlobalChatTurn[];
 }
 
-const STARTER_PROMPTS = [
-  "Analyze my OJT analytics & chart weekly + cumulative hours",
-  "Export my OJT progress to Excel & PDF",
-  "Create a Mermaid flowchart of my OJT workflow",
-  "Search across all my reports for challenges & solutions",
-  "Create my next weekly report",
-  "Explain REST vs GraphQL with code examples",
-] as const;
+const STARTER_PROMPTS: [AppIconName, string][] = [
+  ["analytics", "Chart my weekly and cumulative OJT hours"],
+  ["calendar", "Find missing weeks in my reports"],
+  ["search", "Summarize the skills I practiced across my reports"],
+  ["flowchart", "Draw a flowchart of my OJT workflow"],
+];
 
 const SLASH_COMMANDS: ReadonlyArray<{
   cmd: string;
@@ -149,8 +150,7 @@ const SLASH_COMMANDS: ReadonlyArray<{
 const INITIAL_WELCOME: GlobalChatTurn = {
   id: "global-welcome",
   role: "assistant",
-  content:
-    "Hi! I'm **Overall Accomplish AI** — your workspace and general assistant.\n\n- **Ask anything:** coding, writing, emails, math, translations, charts, diagrams, or formatted documents.\n- **Manage your OJT workspace:** attach files (`.docx`, `.csv`, `.json`, `.txt`), type `/` for shortcuts, forecast completion dates, and edit reports.",
+  content: "How can I help with your reports?",
 };
 
 function makeEmptyThread(): SavedThread {
@@ -191,6 +191,8 @@ export function GlobalAssistantDrawer({
   const [reasoningMode, setReasoningMode] = useState<"fast" | "think">("fast");
   const [webSearch, setWebSearch] = useState(false);
   const [wideMode, setWideMode] = useState(false);
+  const [searchChats, setSearchChats] = useState("");
+  const following = useRef(true);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [streamDraft, setStreamDraft] = useState<StreamDraftState | null>(null);
   const [queueNotice, setQueueNotice] = useState<string | null>(null);
@@ -285,20 +287,9 @@ export function GlobalAssistantDrawer({
 
   useEffect(() => {
     if (!open) return;
-    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
+    const panel = scrollRef.current;
+    if (panel && following.current && messages.length > 1) panel.scrollTop = panel.scrollHeight;
   }, [messages, sending, streamDraft?.content, streamDraft?.thinking, open]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        if (historyOpen) setHistoryOpen(false);
-        else onOpenChange(false);
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, onOpenChange, historyOpen]);
 
   async function runChatTurn(
     historyToSend: GlobalChatTurn[],
@@ -306,6 +297,10 @@ export function GlobalAssistantDrawer({
     attempt = 0,
   ): Promise<void> {
     if (historyToSend.length === 0) return;
+    if ((historyToSend.at(-1)?.content.length ?? 0) > 6000) {
+      setError("Shorten your message to 6,000 characters or attach the text as a file.");
+      return;
+    }
 
     const turnId = historyToSend.at(-1)?.id;
     if (turnId && attachedFiles.length) lastAttachments.current = { turnId, files: attachedFiles };
@@ -326,6 +321,7 @@ export function GlobalAssistantDrawer({
     };
     latestDraftRef.current = initialDraft;
     setStreamDraft(initialDraft);
+    following.current = true;
     setSending(true);
 
     const patchDraft = (fn: (prev: StreamDraftState) => StreamDraftState) => {
@@ -334,6 +330,7 @@ export function GlobalAssistantDrawer({
       setStreamDraft(next);
     };
 
+    let receivedSave = false;
     try {
       const textAttachments = filesForTurn
         .filter((a) => a.kind !== "image" && a.textContent)
@@ -357,7 +354,7 @@ export function GlobalAssistantDrawer({
           currentPath: pathname,
           reasoningMode,
           webSearch: useWeb,
-          messages: historyToSend.slice(-60).map((m) => ({ role: m.role, content: m.content })),
+          messages: historyToSend.filter(m => m.id !== "global-welcome").slice(-60).map((m) => ({ role: m.role, content: m.content.slice(0, 6000) })),
           attachments: textAttachments,
           images: imageAttachments,
         }),
@@ -372,7 +369,7 @@ export function GlobalAssistantDrawer({
           toolActions?: string[];
           mcpToolsUsed?: string[];
           createdReportId?: string;
-          updatedReport?: { id: string; structuredData: Record<string, string> };
+          updatedReport?: SavedReportUpdate;
           mutated?: boolean;
           model?: string;
           retryAfterSeconds?: number;
@@ -421,12 +418,17 @@ export function GlobalAssistantDrawer({
         toolActions?: string[];
         mcpToolsUsed?: string[];
         createdReportId?: string;
-        updatedReport?: { id: string; structuredData: Record<string, string> };
+        updatedReport?: SavedReportUpdate;
         mutated?: boolean;
         model?: string;
       };
 
       const donePayload = await consumeChatSseStream<GlobalDonePayload>(res, {
+        onReportSaved: (detail) => {
+          receivedSave = true;
+          window.dispatchEvent(new CustomEvent("accomplish:report-updated", { detail }));
+          patchDraft((prev) => ({ ...prev, status: "Report saved" }));
+        },
         onStatus: (status) => patchDraft((prev) => ({ ...prev, status })),
         onThinking: (delta) => patchDraft((prev) => ({ ...prev, thinking: prev.thinking + delta })),
         onContent: (delta) => patchDraft((prev) => ({ ...prev, content: prev.content + delta })),
@@ -463,7 +465,7 @@ export function GlobalAssistantDrawer({
       };
       updateActiveMessages(() => [...historyToSend, assistantTurn]);
 
-      if (donePayload?.updatedReport) {
+      if (!receivedSave && donePayload?.updatedReport) {
         window.dispatchEvent(new CustomEvent("accomplish:report-updated", { detail: donePayload.updatedReport }));
       }
       if (donePayload?.mutated || donePayload?.createdReportId) {
@@ -471,7 +473,10 @@ export function GlobalAssistantDrawer({
       }
     } catch (err) {
       setQueueNotice(null);
-      if (err instanceof DOMException && err.name === "AbortError") {
+      if (receivedSave) {
+        router.refresh();
+        setError("Report changes were saved, but the reply stopped. Check the updated weeks before retrying.");
+      } else if (err instanceof DOMException && err.name === "AbortError") {
         const partial = latestDraftRef.current?.content.trim();
         const partialThink = latestDraftRef.current?.thinking.trim();
         if (partial) {
@@ -505,6 +510,10 @@ export function GlobalAssistantDrawer({
     const trimmed = promptText.trim();
     if ((!trimmed && attachments.length === 0) || sending) return;
 
+    if (trimmed.length > 6000) {
+      setError("Shorten your message to 6,000 characters or attach the text as a file.");
+      return;
+    }
     const finalText =
       trimmed ||
       (attachments.some((a) => a.kind === "image")
@@ -541,6 +550,10 @@ export function GlobalAssistantDrawer({
   async function handleSaveEdit(msgId: string) {
     const trimmed = editingText.trim();
     if (!trimmed || sending) return;
+    if (trimmed.length > 6000) {
+      setError("Shorten your message to 6,000 characters or attach the text as a file.");
+      return;
+    }
     const idx = messages.findIndex((m) => m.id === msgId);
     if (idx === -1) return;
 
@@ -625,6 +638,13 @@ export function GlobalAssistantDrawer({
   }
 
   if (!open) return null;
+  const reportOpen = /^\/reports\/[0-9a-f-]{36}/i.test(pathname);
+  const prompts: [AppIconName, string][] = reportOpen
+    ? [["checklist", "Review my open report for missing entries"], ...STARTER_PROMPTS.slice(0, 3)]
+    : STARTER_PROMPTS;
+  const term = searchChats.trim().toLowerCase();
+  const results = !term ? threads : threads.filter(t => t.title.toLowerCase().includes(term)
+    || t.messages.some(m => m.id !== "global-welcome" && m.content.toLowerCase().includes(term)));
 
   const blocked = quota ? quota.isBlocked || (!quota.allowed && !quota.personalGroq) : false;
   const lastAssistantIdx = messages.reduce(
@@ -638,16 +658,19 @@ export function GlobalAssistantDrawer({
       : [];
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end">
-      <div
-        aria-hidden="true"
-        className="fixed inset-0 bg-foreground/40"
-        onClick={() => onOpenChange(false)}
-      />
+    <Dialog open={open} onOpenChange={onOpenChange} placement="end">
       <aside
         role="dialog"
+        tabIndex={-1}
+        data-app-dialog
         aria-modal="true"
-        aria-label="Overall Accomplish AI Assistant"
+        aria-label="Workspace assistant"
+        onKeyDown={event => {
+          if (historyOpen && event.key === "Escape") {
+            event.preventDefault();
+            setHistoryOpen(false);
+          }
+        }}
         onDragOver={(e) => {
           e.preventDefault();
           setDraggingFile(true);
@@ -658,7 +681,7 @@ export function GlobalAssistantDrawer({
           setDraggingFile(false);
           void handleFilesSelected(e.dataTransfer.files);
         }}
-        className={`relative z-10 flex h-dvh w-full flex-col border-l border-line bg-canvas shadow-[0_8px_24px_rgba(31,27,22,0.1)] transition-[max-width] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] ${wideMode ? "max-w-3xl" : "max-w-lg"
+        className={`assistant-sheet focus:outline-none relative z-10 flex h-dvh w-full flex-col border-l border-line bg-white shadow-[0_8px_24px_rgba(31,27,22,0.1)] transition-[max-width] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] ${wideMode ? "max-w-3xl" : "max-w-lg"
           }`}
       >
         {/* Drag overlay */}
@@ -676,9 +699,9 @@ export function GlobalAssistantDrawer({
           <div className="flex items-center gap-2.5 min-w-0">
             <AppIcon name="assistant" className="size-6 shrink-0" />
             <div className="min-w-0">
-              <h2 className="text-sm font-medium text-foreground truncate">Overall Accomplish AI</h2>
+              <h2 className="text-sm font-medium text-foreground truncate"><span className="hidden min-[390px]:inline">Workspace </span>Assistant</h2>
               <p className="text-xs text-secondary-ink truncate">
-                General &amp; OJT workspace assistant
+                {reportOpen ? "Open report and saved weeks" : "All your saved weeks"}
               </p>
             </div>
           </div>
@@ -691,7 +714,7 @@ export function GlobalAssistantDrawer({
               onClick={() => {
                 setHistoryOpen((v) => !v);
               }}
-              title="Saved chat history"
+              title="Saved chat history" aria-label="Saved chat history" aria-expanded={historyOpen}
             >
               {historyOpen ? <History className="size-3.5" /> : <AppIcon name="history" className="size-4" />}
               <span className="hidden sm:inline text-xs tabular-nums">{threads.length}</span>
@@ -703,7 +726,7 @@ export function GlobalAssistantDrawer({
               variant="outline"
               disabled={sending}
               onClick={handleNewChat}
-              title="Start new chat thread"
+              title="Start new chat thread" aria-label="Start new chat thread"
             >
               <AppIcon name="add-file" className="size-4" />
               <span className="hidden sm:inline text-xs">New</span>
@@ -725,7 +748,7 @@ export function GlobalAssistantDrawer({
               size="icon"
               variant="ghost"
               onClick={() => onOpenChange(false)}
-              aria-label="Close Overall AI"
+              aria-label="Close assistant"
             >
               <X className="size-4" />
             </Button>
@@ -741,6 +764,7 @@ export function GlobalAssistantDrawer({
               </span>
               <button
                 type="button"
+                disabled={sending}
                 onClick={handleNewChat}
                 className="text-xs font-medium text-brand-strong hover:underline cursor-pointer"
               >
@@ -748,7 +772,11 @@ export function GlobalAssistantDrawer({
               </button>
             </div>
             <div className="space-y-1">
-              {threads.map((t) => {
+              <input type="search" aria-label="Search conversations" placeholder="Search titles and messages" value={searchChats}
+                onChange={event => setSearchChats(event.target.value)}
+                className="w-full rounded-md border border-control bg-white px-3 py-2 text-base sm:text-sm" />
+              {!results.length && <p className="text-sm py-2">No conversations found. Try a week number or a shorter phrase.</p>}
+              {results.map((t) => {
                 const isActive = t.id === activeThread?.id;
                 return (
                   <div
@@ -758,7 +786,9 @@ export function GlobalAssistantDrawer({
                   >
                     <button
                       type="button"
+                      disabled={sending}
                       onClick={() => {
+                        following.current = true;
                         setActiveThreadId(t.id);
                         setHistoryOpen(false);
                         setError(null);
@@ -788,50 +818,29 @@ export function GlobalAssistantDrawer({
           </div>
         )}
 
-        {/* Starter suggestions when thread is fresh */}
-        {messages.length === 1 && (
-          <div className="border-b border-line bg-inset/70 px-3.5 sm:px-4 py-2.5 space-y-1.5 shrink-0">
-            <p className="text-xs font-medium text-secondary-ink">
-              Suggested prompts
-            </p>
-            <div className="flex items-stretch gap-1.5 overflow-x-auto pb-1 sm:grid sm:grid-cols-2 sm:overflow-visible sm:pb-0">
-              {(
-                /^\/reports\/[0-9a-f-]{36}/i.test(pathname)
-                  ? ["Review my currently open report & fill missing sections", ...STARTER_PROMPTS.slice(0, 5)]
-                  : STARTER_PROMPTS
-              ).map((q) => {
-                const iconName: AppIconName = q.includes("chart")
-                  ? "chart"
-                  : q.includes("Excel")
-                    ? "excel"
-                    : q.includes("Mermaid")
-                      ? "flowchart"
-                      : q.includes("Search")
-                        ? "search"
-                        : q.includes("report")
-                          ? "document"
-                          : "assistant";
-                return (
-                  <button
-                    key={q}
-                    type="button"
-                    disabled={sending || blocked}
-                    onClick={() => void submitPrompt(q)}
-                    className="inline-flex shrink-0 sm:shrink items-center gap-2 rounded-xl border border-control bg-white px-3 py-2 text-left text-xs font-medium text-secondary-ink hover:bg-brand-soft hover:border-brand-line hover:text-brand transition-colors duration-150 cursor-pointer disabled:opacity-50 max-w-[230px] sm:max-w-none"
-                  >
-                    <AppIcon name={iconName} className="size-4 shrink-0" />
-                    <span className="line-clamp-2 leading-snug">{q}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* Messages */}
-        <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto px-3 sm:px-5 py-4">
+        {blocked && <p className="border-b border-line bg-inset px-4 py-3 text-sm" role="status">
+          {quota?.isBlocked ? "Assistant access is paused. Contact your administrator to restore access."
+            : "Daily limit reached. Try again after midnight Manila time or connect your Groq key in Profile."}
+        </p>}
+        <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 py-4"
+          onScroll={({currentTarget: el}) => { following.current = el.scrollHeight - el.scrollTop - el.clientHeight < 72; }}>
           <div className={`mx-auto w-full space-y-4 ${wideMode ? "max-w-2xl" : ""}`}>
-          {messages.map((m, mIdx) => (
+          {messages.length === 1 && !sending && (
+            <section className="mx-auto max-w-md py-2 sm:py-6">
+              <Sticker design="coffee" size={78} />
+              <h3 className="mt-3 text-2xl font-semibold tracking-tight">What are you working on?</h3>
+              <p className="mt-2 mb-5 text-sm text-secondary-ink">Ask about a week, attach a document or type / for shortcuts.</p>
+              <div className="divide-y divide-line border-y border-line">
+                {prompts.map(([icon, q]) => (
+                  <button key={q} type="button" disabled={sending || blocked} onClick={() => void submitPrompt(q)}
+                    className="flex w-full items-center gap-3 py-3.5 text-left text-sm hover:text-brand-strong disabled:opacity-50">
+                    <AppIcon name={icon} className="size-5 text-brand shrink-0" />{q}
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+          {messages.map((m, mIdx) => m.id === "global-welcome" ? null : (
             <div key={m.id} className={`group flex flex-col ${m.role === "user" ? "items-end" : "items-start"}`}>
               {m.role === "user" && editingId === m.id ? (
                 <div className="w-full max-w-[90%] rounded-2xl border border-brand bg-white p-2.5 space-y-2">
@@ -859,9 +868,9 @@ export function GlobalAssistantDrawer({
                 </div>
               ) : (
                 <div
-                  className={`rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${m.role === "user"
-                    ? "max-w-[85%] bg-foreground text-canvas rounded-br-sm whitespace-pre-wrap shadow-xs"
-                    : "w-full max-w-[96%] bg-white border border-line text-foreground rounded-bl-sm shadow-[0_1px_3px_rgba(31,27,22,0.04)]"
+                  className={`text-sm leading-relaxed ${m.role === "user"
+                    ? "rounded-2xl px-4 py-2.5 max-w-[85%] bg-foreground text-canvas rounded-br-sm whitespace-pre-wrap wrap-anywhere shadow-xs"
+                    : "w-full min-w-0 text-foreground"
                     }`}
                 >
                   {m.role === "assistant" ? (
@@ -1145,15 +1154,15 @@ export function GlobalAssistantDrawer({
               disabled={sending || blocked}
               placeholder={
                 blocked
-                  ? "Daily prompt limit reached"
+                  ? "Assistant unavailable"
                   : "Ask anything, paste a screenshot, or type /"
               }
               aria-label="Assistant message"
-              className="chat-prompt w-full bg-transparent py-1 text-base sm:text-sm leading-snug text-foreground placeholder:text-muted-ink resize-none overflow-hidden max-h-36 disabled:opacity-60"
+              className="chat-prompt w-full bg-transparent py-1 text-base sm:text-sm leading-snug text-foreground placeholder:text-muted-ink resize-none overflow-y-auto max-h-36 disabled:opacity-60"
             />
 
-            <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-line/80 pt-1.5">
-              <div className="flex items-center gap-1 sm:gap-1.5 overflow-x-auto">
+            <div className="composer-tools mt-1.5 flex flex-wrap items-center justify-between gap-2 border-t border-line/80 pt-1.5">
+              <div className="flex flex-wrap items-center gap-1 sm:gap-1.5">
                 <button
                   type="button"
                   disabled={sending || blocked}
@@ -1249,6 +1258,6 @@ export function GlobalAssistantDrawer({
           </p>
         </form>
       </aside>
-    </div>
+    </Dialog>
   );
 }

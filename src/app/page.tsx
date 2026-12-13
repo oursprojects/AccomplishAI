@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { getFastUser } from "@/lib/supabase/server";
 import { listSavedReports } from "@/lib/supabase/report-list";
-import { getUserQuotaStatus } from "@/lib/admin";
+import { getManilaTodayIso, getUserQuotaStatus } from "@/lib/admin";
 import { normalizeHolidayMondays } from "@/lib/internship-calendar";
 import { ensureFastActiveTemplateReview } from "@/lib/templates/pipeline";
 import type { ReportData } from "@/lib/report-schema";
@@ -55,6 +55,7 @@ async function ReportsHomeContent({
   return (
     <AppShell userEmail={user.email ?? ""} quota={quota}>
       <HistoryClient
+        todayIso={getManilaTodayIso()}
         initialReports={reports}
         archiveNeedsMoreReports={quota.reportsCount > reports.length}
         maxReports={quota.maxReports}

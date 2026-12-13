@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { Sticker } from "./Sticker";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import Link, { useLinkStatus } from "next/link";
 import { RequestProgress, useOnline } from "@/components/ConnectionStatus";
 import { useRouter } from "next/navigation";
@@ -13,11 +14,12 @@ import {
 } from "@/components/icons/UiIcons";
 import { AppIcon } from "@/components/icons/AppIcon";
 import { PageHeading } from "@/components/ui/page-heading";
-import { Progress } from "@/components/ui/progress";
+import { applySavedReport, listenForReports } from "@/lib/report-updates";
+import { InternshipProgress } from "./InternshipProgress";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { OjtWeekTracker } from "@/components/OjtWeekTracker";
 import type { QuotaStatus } from "@/lib/admin";
-import { calculateOjtProgress } from "@/lib/ojt-progress";
+import { calculateOjtProgress, isReportReady as isReady } from "@/lib/ojt-progress";
 import {
   getReportWeekMondayIso,
   inferNextWeekRange,
@@ -26,7 +28,7 @@ import {
   resolveWeekCategory,
   type CalendarDay,
 } from "@/lib/internship-calendar";
-import { DAYS, type ReportData } from "@/lib/report-schema";
+import type { ReportData } from "@/lib/report-schema";
 import { Button } from "@/components/ui/button";
 
 import { toast } from "@/components/ui/toast";
@@ -58,25 +60,18 @@ interface DashboardClientProps {
   templateName?: string;
 }
 
-function isReady(d: Partial<ReportData>): boolean {
-  const hasDates = Boolean(d.date_from?.trim() && d.date_to?.trim());
-  const hasTasks = DAYS.some((day) => Boolean(d[`${day}_accomplishments`]?.trim()));
-  const hasHours = Boolean(d.hours_this_week?.trim());
-  return hasDates && hasTasks && hasHours;
-}
-
 function OpenLinkButtonLabel() {
   const { pending } = useLinkStatus();
   return (
     <>
       {pending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ExternalLink className="h-3.5 w-3.5" />}
-      <span>{pending ? "Opening..." : "Open & Chat"}</span>
+      <span>{pending ? "Opening..." : "Open report"}</span>
     </>
   );
 }
 
 export function DashboardClient({
-  reports,
+  reports: serverReports,
   todayIso,
   calendarDays,
   profile,
@@ -86,6 +81,13 @@ export function DashboardClient({
   templateName,
 }: DashboardClientProps) {
   const router = useRouter();
+  const [reports, setReports] = useState(serverReports);
+  const [previous, setPrevious] = useState(serverReports);
+  if (previous !== serverReports) {
+    setPrevious(serverReports);
+    setReports(serverReports);
+  }
+  useEffect(() => listenForReports((update) => setReports((rows) => applySavedReport(rows, update))), []);
   const online = useOnline();
   const [creating, setCreating] = useState(false);
   const [creatingTarget, setCreatingTarget] = useState<string | null>(null);
@@ -96,16 +98,17 @@ export function DashboardClient({
     reports, todayIso, calendarDays, holidayMondays, startIso: profile.internship_start_date,
     target: profile.target_ojt_hours, dailyHours: profile.default_daily_hours,
   }), [reports, todayIso, calendarDays, holidayMondays, profile.internship_start_date, profile.target_ojt_hours, profile.default_daily_hours]);
-  const readyCount = reports.filter((row) => isReady(row.structured_data)).length;
+  const recent = useMemo(() => [...reports].sort((a, b) => b.updated_at.localeCompare(a.updated_at)), [reports]);
+  const upcoming = calendarDays.filter((entry) => entry.date >= todayIso).slice(0, 3);
 
   const reportByMondayIso = useMemo(() => {
     const map = new Map<string, DashboardReportSummary>();
-    for (const r of reports) {
+    for (const r of recent) {
       const monIso = getReportWeekMondayIso(r.structured_data.date_from, r.structured_data.date_to);
       if (monIso && !map.has(monIso)) map.set(monIso, r);
     }
     return map;
-  }, [reports]);
+  }, [recent]);
 
   const nextWeekPreview = useMemo(
     () =>
@@ -122,7 +125,7 @@ export function DashboardClient({
 
   // Chronological bar chart items (sorted earliest week -> latest, up to 10 weeks)
   const weeklyChartItems = useMemo(() => {
-    const items = reports.map((r) => {
+    const items = [...reportByMondayIso.entries()].filter(([iso]) => iso <= todayIso).map(([iso, r]) => {
       const cat = resolveWeekCategory({
         dateFrom: r.structured_data.date_from,
         dateTo: r.structured_data.date_to,
@@ -132,7 +135,7 @@ export function DashboardClient({
       const hours = parseHoursNumber(r.structured_data.hours_this_week) ?? 0;
       return {
         id: r.id,
-        sortKey: cat.mondayIso ?? r.created_at,
+        sortKey: iso,
         label: cat.weekNumber !== null ? `W${cat.weekNumber}` : cat.shortLabel,
         fullLabel: cat.label,
         hours,
@@ -140,7 +143,7 @@ export function DashboardClient({
       };
     });
     return items.sort((a, b) => a.sortKey.localeCompare(b.sortKey)).slice(-10);
-  }, [reports, profile.internship_start_date, holidayMondays]);
+  }, [reportByMondayIso, profile.internship_start_date, holidayMondays, todayIso]);
 
   const maxChartHours = Math.max(40, ...weeklyChartItems.map((i) => i.hours));
 
@@ -195,12 +198,12 @@ export function DashboardClient({
 
   const displayName = profile.name_first_last?.trim() || "Intern";
   const needsProfileSetup = !profile.name_last_first?.trim() || !profile.name_first_last?.trim();
-  const latestDraft = reports.find((report) => !isReady(report.structured_data));
+  const latestDraft = recent.find((report) => !isReady(report.structured_data));
 
   return (
     <div className="workspace-page">
       <PageHeading
-        title="Internship Overview"
+        title="Internship overview"
         description={[
           displayName,
           profile.office,
@@ -212,16 +215,6 @@ export function DashboardClient({
               <Link href={`/reports/${latestDraft.id}`}><AppIcon name="edit" className="size-4" /> Continue draft</Link>
             </Button>
           )}
-          <Button
-            asChild
-            variant="outline"
-            className={isBusy ? "pointer-events-none opacity-50" : undefined}
-          >
-            <Link href="/" aria-disabled={isBusy}>
-              <AppIcon name="document" className="size-4.5" />
-              <span>My Reports</span>
-            </Link>
-          </Button>
           <Button
             type="button"
             variant="accent"
@@ -257,9 +250,11 @@ export function DashboardClient({
 
       {isBusy && <RequestProgress label="Preparing your report…" slowLabel="Still preparing your report. Keep this page open while it loads." />}
 
+      <InternshipProgress progress={ojt} />
+      {!quota.canCreateReport && <p className="text-sm text-warning">Your saved report limit has been reached. Ask your admin to increase it or continue editing an existing report.</p>}
       {/* Setup attention callouts */}
       {(needsProfileSetup || templateStatus !== "confirmed") && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,20rem),1fr))] gap-3">
           {needsProfileSetup && (
             <Alert variant="warning" className="items-center justify-between gap-3 p-4">
               <div className="flex items-center gap-2.5 min-w-0">
@@ -268,7 +263,7 @@ export function DashboardClient({
                   <AlertTitle className="text-xs font-medium text-foreground">
                     Complete Intern Profile
                   </AlertTitle>
-                  <AlertDescription className="text-xs text-warning truncate opacity-100">
+                  <AlertDescription className="text-xs text-warning wrap-anywhere opacity-100">
                     Save your full name &amp; verifier to prefill weekly sheets
                   </AlertDescription>
                 </div>
@@ -290,7 +285,7 @@ export function DashboardClient({
                   <AlertTitle className="text-xs font-medium text-foreground">
                     {templateStatus === "pending_review" ? "Confirm Word Template" : "Scan Word Template"}
                   </AlertTitle>
-                  <AlertDescription className="text-xs text-secondary-ink truncate opacity-100">
+                  <AlertDescription className="text-xs text-secondary-ink wrap-anywhere opacity-100">
                     {templateName ?? "2026-Weekly-Accomplishment-Report.docx"}
                   </AlertDescription>
                 </div>
@@ -306,94 +301,52 @@ export function DashboardClient({
         </div>
       )}
 
-      <section className="workspace-section">
-        <h2 className="sr-only">Internship summary</h2>
-        <dl className="grid gap-x-6 gap-y-4 min-[360px]:grid-cols-2 xl:grid-cols-4">
-          <div className="workspace-record">
-            <dt className="text-sm font-semibold text-secondary-ink">Hours logged</dt>
-            <dd className="mt-2 flex items-baseline gap-1.5 font-heading text-2xl font-semibold tabular-nums sm:text-3xl">
-              {ojt.completedHours}
-              <span className="font-sans text-sm font-medium text-secondary-ink">/ {ojt.requiredHours} hrs</span>
-            </dd>
-            <dd className="mt-3 space-y-2 text-xs text-secondary-ink">
-              <Progress aria-label="Internship hours completed" value={Math.min(100, ojt.completedHours / ojt.requiredHours * 100)} className="h-1.5" />
-              <span>{ojt.remainingHours === 0 ? "Target reached" : `${ojt.remainingHours} hrs left`}</span>
-            </dd>
-          </div>
-          <div className="workspace-record">
-            <dt className="text-sm font-semibold text-secondary-ink">Saved reports</dt>
-            <dd className="mt-2 font-heading text-2xl font-semibold tabular-nums sm:text-3xl">
-              {reports.length}{quota.maxReports !== null && <span className="ml-1 font-sans text-sm text-secondary-ink">/ {quota.maxReports}</span>}
-            </dd>
-            <dd className="mt-2 text-xs text-secondary-ink">{readyCount} ready · {reports.length - readyCount} draft</dd>
-          </div>
-          <div className="workspace-record">
-            <dt className="text-sm font-semibold text-secondary-ink">Estimated OJT finish</dt>
-            <dd className="mt-2 font-heading text-xl font-semibold tabular-nums sm:text-2xl">
-              {ojt.finishIso ? <time dateTime={ojt.finishIso}>{normalizeDateToLongFormat(ojt.finishIso)}</time> : ojt.remainingHours === 0 ? "Target reached" : <Link className="report-text-link text-sm" href="/profile">Set your schedule</Link>}
-            </dd>
-            {ojt.finishIso && <dd className="mt-2 text-xs text-secondary-ink">{ojt.hoursPerDay} hrs/day from your next workday. Skips weekends and saved holidays.</dd>}
-          </div>
-          <div className="workspace-record">
-            <dt className="text-sm font-semibold text-secondary-ink">Next report</dt>
-            {nextWeekPreview ? (
-              <>
-                <dd className="mt-2 font-heading text-2xl font-semibold">Week {nextWeekPreview.weekNumber}</dd>
-                <dd className="mt-2 text-xs leading-relaxed text-secondary-ink">{nextWeekPreview.fromText} – {nextWeekPreview.toText}</dd>
-              </>
-            ) : (
-              <dd className="mt-3"><Link href="/profile" className="text-sm font-semibold text-brand-strong underline underline-offset-4">Set internship start date</Link></dd>
-            )}
-          </div>
-        </dl>
-      </section>
-
-      {/* Main data section: two-thirds Weekly Hours chart + one-third Week Tracker list */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
-        <section className="workspace-section xl:col-span-8 space-y-4">
+      <div className="dashboard-work">
+        <section className="workspace-section min-w-0 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="workspace-section-heading"><AppIcon name="clock" /> Weekly hours</h2>
-              <p className="text-xs text-secondary-ink">Click a week column to open its report</p>
+              <p className="text-xs text-secondary-ink">Select a week to open its report.</p>
             </div>
             <span className="inline-flex items-center gap-1.5 font-mono text-xs text-secondary-ink tabular-nums">
-              <AppIcon name="clock" className="size-4" />
-              <span>Total {ojt.completedHours} hrs</span>
+              {weeklyChartItems.length > 0 && <span>Last {weeklyChartItems.length} reported {weeklyChartItems.length === 1 ? "week" : "weeks"}</span>}
             </span>
           </div>
 
           {weeklyChartItems.length === 0 ? (
             <div className="workspace-record">
+              <Sticker design="graph" size={80} />
               <p className="text-sm font-medium text-foreground">No weekly hours logged yet</p>
               <p className="mt-1 text-xs text-secondary-ink">
-                Create a Weekly Accomplishment Report to see weekly hours charted here
+                Add dates and hours to a report to see your progress through this week.
               </p>
             </div>
           ) : (
             <div
-              className={`relative flex items-end gap-2 sm:gap-3 h-56 pt-6 pb-1 px-2 border-b border-line overflow-x-auto ${isBusy ? "pointer-events-none opacity-60" : ""}`}
+              className={`weekly-plot ${isBusy ? "pointer-events-none opacity-60" : ""}`}
             >
               {weeklyChartItems.map((item, idx) => {
-                const heightPct = Math.max(10, Math.round((item.hours / maxChartHours) * 100));
+                const heightPct = Math.max(0, Math.round((item.hours / maxChartHours) * 100));
                 const isLatestWeek = idx === weeklyChartItems.length - 1;
                 return (
                   <Link
                     key={item.id}
                     href={`/reports/${item.id}`}
+                    aria-label={`Open ${item.fullLabel}, ${item.hours} hours`}
                     title={`${item.fullLabel}: ${item.hours} hrs`}
-                    className="group flex-1 min-w-[44px] h-full flex flex-col items-center gap-2"
+                    className="group flex-1 flex flex-col items-center justify-end gap-1.5 h-full"
                   >
-                    <span className="text-xs font-mono text-secondary-ink group-hover:text-foreground tabular-nums">
+                    <span className="max-w-full truncate text-xs font-semibold text-secondary-ink tabular-nums">
                       {item.hours}h
                     </span>
-                    <div className="w-full flex-1 flex items-end justify-center">
+                    <div className="w-full h-2/3 flex items-end justify-center">
                       <div
-                        className={`w-full max-w-[44px] rounded-t-md transition-[height,background-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                        className={`w-full max-w-[36px] rounded-t-sm transition-[height,background-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                           isLatestWeek
                             ? "bg-brand group-hover:bg-brand-strong"
                             : item.ready
-                              ? "bg-line group-hover:bg-muted-ink"
-                              : "bg-line group-hover:bg-line"
+                              ? "bg-[#7497d6] group-hover:bg-brand-strong"
+                              : "bg-brand-line group-hover:bg-brand-strong"
                         }`}
                         style={{ height: `${heightPct}%` }}
                       />
@@ -406,6 +359,15 @@ export function DashboardClient({
               })}
             </div>
           )}
+          {upcoming.length > 0 && <div className="border-t border-line pt-3">
+            <h3 className="text-sm font-semibold">Coming up</h3>
+            <ul className="mt-1 text-sm">
+              {upcoming.map((entry) => <li key={entry.date} className="flex flex-wrap gap-x-3 py-1.5">
+                <time dateTime={entry.date} className="text-secondary-ink">{normalizeDateToLongFormat(entry.date)}</time>
+                <span className="wrap-anywhere">{entry.label || (entry.kind === "holiday" ? "Holiday" : "Event")}</span>
+              </li>)}
+            </ul>
+          </div>}
         </section>
 
         <OjtWeekTracker
@@ -429,23 +391,24 @@ export function DashboardClient({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="workspace-section-heading"><AppIcon name="document" /> Recent reports</h2>
           <Link href="/" className="text-xs font-medium text-brand-strong hover:underline">
-            View all ({reports.length})
+            My Reports ({reports.length}{quota.maxReports !== null && ` / ${quota.maxReports}`})
           </Link>
         </div>
 
         {reports.length === 0 ? (
           <div className="p-6 text-center space-y-1.5">
             <p className="text-sm font-medium text-foreground">No reports created yet</p>
-            <p className="text-xs text-secondary-ink">Click New Week 1 above to start your first report</p>
+            <p className="text-xs text-secondary-ink">Start a report above to log your first workweek.</p>
           </div>
         ) : (
           <div className="divide-y divide-line">
-            {reports.slice(0, 4).map((r) => {
+            {recent.slice(0, 4).map((r) => {
               const d = r.structured_data;
               const cat = resolveWeekCategory({
                 dateFrom: d.date_from,
                 dateTo: d.date_to,
                 startDateIso: profile.internship_start_date,
+                holidayMondays,
               });
               const ready = isReady(d);
               const titleText = r.title.trim() || (cat.weekNumber !== null ? `Week ${cat.weekNumber}` : cat.rangeText);

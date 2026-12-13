@@ -73,6 +73,8 @@ export function AdminClient({
   const [maxChatMessages, setMaxChatMessages] = useState(initialAiSettings.maxChatMessages);
   const [globalRpmLimit, setGlobalRpmLimit] = useState(initialAiSettings.globalRpmLimit);
 
+  const [memberSearch, setMemberSearch] = useState("");
+  const [memberStatus, setMemberStatus] = useState("all");
   const [members, setMembers] = useState<AdminMember[]>(initialMembers);
   const [draftLimits, setDraftLimits] = useState<Record<string, string>>(() =>
     Object.fromEntries(initialMembers.map((m) => [m.userId, m.customDailyLimit === null ? "" : String(m.customDailyLimit)])),
@@ -395,24 +397,20 @@ export function AdminClient({
     }
   }
 
+  const filteredMembers = members.filter((member) => {
+    const status = member.isAdmin ? "admin" : member.isBlocked ? "paused" : "active";
+    return (memberStatus === "all" || memberStatus === status) &&
+      [member.email, member.nameLastFirst, member.office].join(" ").toLowerCase().includes(memberSearch.trim().toLowerCase());
+  });
   const totalReports = members.reduce((acc, m) => acc + m.reportsCount, 0);
   const totalInterns = members.filter((m) => !m.isAdmin).length;
   const maxDayCount = Math.max(1, ...usageMonitor.dailySeries.map((d) => d.count));
-  const rpdPct = Math.min(100, Math.round((usageMonitor.requestsToday / 1000) * 100));
-  const rpmPct = Math.min(100, Math.round((usageMonitor.requestsLastMinute / 30) * 100));
+  const rpmPct = Math.round((usageMonitor.requestsLastMinute / Math.max(1, aiSettings.globalRpmLimit)) * 100);
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-6xl space-y-6 pb-8">
+    <div className="workspace-page pb-8">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-medium tracking-tight text-foreground">
-            Interns, AI Controls &amp; API Usage
-          </h1>
-          <p className="mt-1 text-sm text-secondary-ink">
-            Monitor Groq API utilization, enforce per-intern limits, and manage team access
-          </p>
-        </div>
-
+        <h2 className="workspace-section-heading">Team and usage</h2>
         <Button type="button" variant="accent" onClick={openCreateModal} className="self-start sm:self-center">
           <UserPlus className="size-4" />
           <span>Add Intern</span>
@@ -420,7 +418,7 @@ export function AdminClient({
       </div>
 
       {/* Summary metrics (clean figures + comparison, zero decorative progress bars) */}
-      <div className="workspace-section grid gap-x-6 gap-y-4 min-[365px]:grid-cols-2 xl:grid-cols-4">
+      <div className="workspace-section grid gap-x-6 gap-y-4 min-[420px]:grid-cols-2 xl:grid-cols-4">
         <div className="workspace-record space-y-1.5">
           <div className="flex items-center justify-between text-xs font-medium text-secondary-ink">
             <span>Registered Interns</span>
@@ -438,10 +436,9 @@ export function AdminClient({
             <AppIcon name="analytics" className="size-5" />
           </div>
           <p className="text-3xl font-medium leading-none tracking-tight text-foreground tabular-nums">
-            {usageMonitor.requestsToday}{" "}
-            <span className="text-xs font-normal text-muted-ink">/ 1,000 RPD</span>
+            {usageMonitor.requestsToday}
           </p>
-          <p className="text-xs text-secondary-ink tabular-nums pt-0.5">{rpdPct}% of daily ceiling</p>
+          <p className="text-xs text-secondary-ink tabular-nums pt-0.5">Since midnight in Manila</p>
         </div>
 
         <div className="workspace-record space-y-1.5">
@@ -451,9 +448,9 @@ export function AdminClient({
           </div>
           <p className="text-3xl font-medium leading-none tracking-tight text-foreground tabular-nums">
             {usageMonitor.requestsLastMinute}{" "}
-            <span className="text-xs font-normal text-muted-ink">/ 30 RPM</span>
+            <span className="text-xs font-normal text-muted-ink">/ {aiSettings.globalRpmLimit} RPM</span>
           </p>
-          <p className="text-xs text-secondary-ink tabular-nums pt-0.5">{rpmPct}% of per-minute capacity</p>
+          <p className="text-xs text-secondary-ink tabular-nums pt-0.5">{rpmPct}% of the shared limit</p>
         </div>
 
         <div className="workspace-record space-y-1.5">
@@ -467,15 +464,15 @@ export function AdminClient({
       </div>
 
       {/* API Usage Monitor */}
-      <section className={`${styles.panel} workspace-section space-y-4`}>
+      <section id="usage" className={`${styles.panel} workspace-section space-y-4`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-sm font-medium text-foreground flex items-center gap-2">
+            <h2 className="workspace-section-heading">
               <AppIcon name="chart" className="size-4.5" />
               <span>API Usage &amp; Security Monitor</span>
             </h2>
             <p className="text-xs text-secondary-ink">
-              Per-user 8 RPM burst guard, {aiSettings.globalRpmLimit} shared RPM cap, and multi-model load balancing (~90 RPM pooled)
+              Shared limit of {aiSettings.globalRpmLimit} requests per minute across models.
             </p>
           </div>
           <span className="font-mono text-xs text-positive tabular-nums">
@@ -577,7 +574,7 @@ export function AdminClient({
         <form onSubmit={handleSaveAiControls} className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div>
-              <h2 className="text-sm font-medium text-foreground flex items-center gap-2">
+              <h2 className="workspace-section-heading">
                 <AppIcon name="bot" className="size-4.5" />
                 <span>AI Model &amp; Output Controls</span>
               </h2>
@@ -666,10 +663,10 @@ export function AdminClient({
       </section>
 
       {/* Global Default Allowances */}
-      <section className={`${styles.panel} workspace-section`}>
+      <section id="limits" className={`${styles.panel} workspace-section`}>
         <form onSubmit={handleSaveDefault} className="space-y-3">
           <div>
-            <h2 className="text-sm font-medium text-foreground flex items-center gap-2">
+            <h2 className="workspace-section-heading">
               <AppIcon name="archive" className="size-4.5" />
               <span>Global Default Limits (All Interns)</span>
             </h2>
@@ -711,17 +708,28 @@ export function AdminClient({
       </section>
 
       {/* Member list */}
-      <section className="workspace-section">
+      <section id="members" className="workspace-section">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3.5 sm:px-5">
-          <h2 className="text-sm font-medium text-foreground">Members ({members.length})</h2>
+          <h2 className="workspace-section-heading"><AppIcon name="users" /> Members ({filteredMembers.length})</h2>
           <span className="font-mono text-xs text-muted-ink tabular-nums">
             Defaults: {defaultLimit}/day ·{" "}
             {defaultMaxReports === "" ? "Unlimited reports" : `${defaultMaxReports} reports`}
           </span>
         </div>
 
+        <div className="flex flex-wrap gap-2 px-4 py-3">
+          <Input type="search" aria-label="Search members" className="max-w-xs" placeholder="Name, email or office" value={memberSearch} onChange={(e) => setMemberSearch(e.target.value)} />
+          <select aria-label="Filter members" className="ui-field max-w-44 text-sm" value={memberStatus} onChange={(e) => setMemberStatus(e.target.value)}>
+            <option value="all">All members</option>
+            <option value="active">Active interns</option>
+            <option value="paused">Paused interns</option>
+            <option value="admin">Admins</option>
+          </select>
+          {(memberSearch || memberStatus !== "all") && <Button type="button" variant="ghost" onClick={() => { setMemberSearch(""); setMemberStatus("all"); }}>Clear filters</Button>}
+        </div>
+        {filteredMembers.length === 0 && <p role="status" className="px-4 py-3 text-sm text-secondary-ink">No matching members. Try a different name or status.</p>}
         <div className="divide-y divide-line">
-          {members.map((m) => {
+          {filteredMembers.map((m) => {
             const anyMutationBusy = creating || savingAi || savingDefault || busyId !== null || deletingId !== null;
             const savedLimit = m.customDailyLimit === null ? "" : String(m.customDailyLimit);
             const savedReports = m.customMaxReports === null ? "" : String(m.customMaxReports);
@@ -736,7 +744,7 @@ export function AdminClient({
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="min-w-0 wrap-anywhere text-sm font-medium text-foreground">{m.email}</p>
                     {m.isAdmin ? (
-                      <Badge variant="default">Admin · Unlimited</Badge>
+                      <span className="text-xs font-semibold text-secondary-ink">Administrator</span>
                     ) : m.isBlocked ? (
                       <Badge variant="destructive">Paused</Badge>
                     ) : (
@@ -753,7 +761,7 @@ export function AdminClient({
                 </div>
 
                 {!m.isAdmin && (
-                  <div className="flex min-w-0 flex-wrap items-end gap-2 sm:items-center xl:shrink-0">
+                  <div className="grid min-w-0 grid-cols-2 items-end gap-2 sm:flex sm:flex-wrap sm:items-center xl:shrink-0">
                     <label className="flex min-w-0 flex-col gap-1.5 text-xs text-secondary-ink sm:flex-row sm:items-center">
                       Prompts:
                       <Input

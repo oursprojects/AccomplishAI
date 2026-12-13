@@ -13,7 +13,7 @@ import {
   addDays, getReportWeekMondayIso, normalizeDateToLongFormat, parseDisplayDate, parseHoursNumber, parseIsoDate, toIsoDate,
 } from "@/lib/internship-calendar";
 import { DAYS, type ReportData, type ReportKey } from "@/lib/report-schema";
-import { applyReportShiftMinutes } from "@/lib/report-time-log";
+import { applyReportShiftMinutes, reportWorkdays } from "@/lib/report-time-log";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -107,7 +107,7 @@ export function ReportEditor({
         onChange({
           ...data,
           hours_this_week: value,
-          total_hours_worked: String(prevNum + weekNum),
+          total_hours_worked: String(Math.round((prevNum + weekNum) * 100) / 100),
         });
         return;
       }
@@ -125,8 +125,8 @@ export function ReportEditor({
       DAYS.map((d) => data[`${d}_verified_by`].trim()).find(Boolean) || defaultVerifier.trim();
     if (!existingVerifier) return;
     const next = { ...data };
-    for (const d of DAYS) {
-      if (next[`${d}_accomplishments`].trim() && !next[`${d}_verified_by`].trim()) {
+    for (const { key: d, worked } of timeLogDays) {
+      if (worked && next[`${d}_accomplishments`].trim() && !next[`${d}_verified_by`].trim()) {
         next[`${d}_verified_by`] = existingVerifier;
       }
     }
@@ -134,15 +134,10 @@ export function ReportEditor({
   }
 
   function autoCalcHours() {
-    const workedDays = DAYS.filter((d) => data[`${d}_accomplishments`].trim().length > 0).length;
     const hoursPerDay = Number(defaultDailyHours) > 0 ? Number(defaultDailyHours) : 8;
-    const weekHours = workedDays * hoursPerDay;
-    const prevNum = parseHoursNumber(previousTotalHours) ?? 0;
-    const totalHours = prevNum + weekHours;
     onChange({
       ...data,
-      hours_this_week: weekHours > 0 ? String(weekHours) : data.hours_this_week,
-      total_hours_worked: weekHours > 0 ? String(totalHours) : data.total_hours_worked,
+      ...applyReportShiftMinutes(workedDaysCount * hoursPerDay * 60, data.hours_this_week, data.total_hours_worked, previousTotalHours),
     });
   }
 
@@ -155,7 +150,7 @@ export function ReportEditor({
     });
   }
 
-  const workedDaysCount = DAYS.filter((d) => data[`${d}_accomplishments`].trim().length > 0).length;
+
   const mondayIso = getReportWeekMondayIso(data.date_from, data.date_to);
   const monday = mondayIso ? parseIsoDate(mondayIso) : null;
   const weekOff = mondayIso ? holidayMondays.includes(mondayIso) : false;
@@ -164,18 +159,24 @@ export function ReportEditor({
   const startIso = start ? toIsoDate(start) : "";
   const endIso = end ? toIsoDate(end) : "";
   const timeLogKey = `accomplish:time-log:v1:${reportScope}:${startIso}:${endIso}`;
-  const timeLogDays = monday && startIso && endIso ? DAYS.flatMap((key, i) => {
-    const date = toIsoDate(addDays(monday, i));
-    if (date < startIso || date > endIso) return [];
-    const holiday = calendarDays.find((entry) => entry.date === date && entry.kind === "holiday");
-    return [{ key, name: DAY_LABELS[key].full, date, holiday: holiday?.label || (holiday || weekOff ? "Holiday" : undefined) }];
-  }) : [];
+  const timeLogDays = reportWorkdays(data, holidayMondays, calendarDays).map((day) => ({ ...day, name: DAY_LABELS[day.key].full }));
+  const workedDaysCount = timeLogDays.filter(({ worked }) => worked).length;
+  const nextBlank = timeLogDays.find(({ worked, holiday }) => !worked && !holiday);
+  const periodError = (data.date_from && !start) || (data.date_to && !end)
+    ? "Enter dates like November 9, 2026."
+    : start && end && start > end ? "The end date must be on or after the start date." : "";
+  const tasks = DAYS.reduce((total, day) => total + data[`${day}_accomplishments`].split("\n").filter((line) => line.trim()).length, 0);
+  function jumpTo(field: string) {
+    const input = document.getElementById(field);
+    input?.focus({ preventScroll: true });
+    input?.scrollIntoView({ block: "center" });
+  }
   const reviewItems = [
     { label: "Intern name", field: "editor-intern-name", done: Boolean(data.intern_name_last_first.trim()) },
     { label: "Office", field: "editor-office", done: Boolean(data.office.trim()) },
-    { label: "Reporting dates", field: "editor-period-start", done: Boolean(data.date_from.trim() && data.date_to.trim()) },
-    { label: "Accomplishments", field: "editor-mon-notes", done: workedDaysCount > 0 },
-    { label: "Weekly and total hours", field: "editor-week-hours", done: Boolean(data.hours_this_week.trim() && data.total_hours_worked.trim()) },
+    { label: "Reporting dates", field: !start ? "editor-period-start" : "editor-period-end", done: Boolean(start && end && !periodError) },
+    { label: "Accomplishments", field: nextBlank ? `editor-${nextBlank.key}-notes` : "editor-mon-notes", done: tasks > 0 },
+    { label: "Weekly and total hours", field: parseHoursNumber(data.hours_this_week) === null ? "editor-week-hours" : "editor-total-hours", done: parseHoursNumber(data.hours_this_week) !== null && parseHoursNumber(data.total_hours_worked) !== null },
     { label: "Prepared by", field: "editor-prepared-by", done: Boolean(data.intern_name_first_last.trim()) },
   ];
   const completedSections = reviewItems.filter((item) => item.done).length;
@@ -186,13 +187,27 @@ export function ReportEditor({
 
   return (
     <div className="space-y-4">
+      <nav aria-label="Jump to report field" className="editor-jumps">
+        {DAYS.map((day) => {
+          const item = timeLogDays.find((d) => d.key === day);
+          return <button key={day} type="button" onClick={() => jumpTo(`editor-${day}-notes`)}
+            data-done={Boolean(item?.worked)} data-off={Boolean(item?.holiday)}
+            aria-label={`${DAY_LABELS[day].full}${item?.holiday ? ", holiday" : item?.worked ? ", logged" : ""}`}>
+            {DAY_LABELS[day].full.slice(0, 3)}
+          </button>;
+        })}
+        <button type="button" className="px-2" onClick={() => jumpTo("editor-week-hours")}>Hours</button>
+        <button type="button" className="flex items-center gap-1.5 px-2" onClick={() => jumpTo(reviewItems.find((item) => !item.done)?.field ?? "editor-prepared-by")}>
+          <AppIcon name="checklist" /> {completedSections === reviewItems.length ? "Review signature" : "Next missing field"}
+        </button>
+      </nav>
       {/* Header metadata */}
       <section className="workspace-section space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="workspace-section-heading"><AppIcon name="document" /> Report details</h2>
             <span className="font-mono text-xs text-muted-ink tabular-nums">
-              · {completedSections}/6 sections · {workedDaysCount}d
+              {completedSections}/{reviewItems.length} complete · {tasks} {tasks === 1 ? "task" : "tasks"}
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
@@ -207,19 +222,6 @@ export function ReportEditor({
               <span>Last Week</span>
             </Button>
           </div>
-        </div>
-
-        <div>
-          <label htmlFor="editor-report-name" className="block text-sm font-medium text-secondary-ink mb-1">Report name</label>
-          <Input
-            id="editor-report-name"
-            type="text"
-            maxLength={120}
-            value={title}
-            onChange={(e) => onTitleChange(e.target.value)}
-            placeholder="Week 1"
-            className="field-name"
-          />
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -249,7 +251,7 @@ export function ReportEditor({
           <div>
             <label htmlFor="editor-period-start" className="block text-sm font-medium text-secondary-ink mb-1">Period from</label>
             <Input
-              id="editor-period-start"
+              id="editor-period-start" aria-invalid={Boolean(data.date_from && !start)} aria-describedby={periodError ? "period-error" : undefined}
               type="text"
               value={data.date_from}
               onChange={(e) => setField("date_from", e.target.value)}
@@ -264,7 +266,7 @@ export function ReportEditor({
           <div>
             <label htmlFor="editor-period-end" className="block text-sm font-medium text-secondary-ink mb-1">Period to</label>
             <Input
-              id="editor-period-end"
+              id="editor-period-end" aria-invalid={Boolean((data.date_to && !end) || (start && end && start > end))} aria-describedby={periodError ? "period-error" : undefined}
               type="text"
               value={data.date_to}
               onChange={(e) => setField("date_to", e.target.value)}
@@ -277,6 +279,7 @@ export function ReportEditor({
             />
           </div>
         </div>
+        {periodError && <p id="period-error" role="alert" className="text-sm text-danger">{periodError}</p>}
       </section>
 
       <ReportSources data={data} onAdd={(section, note) => {
@@ -296,6 +299,7 @@ export function ReportEditor({
               One accomplished task per line — each line renders as a Word bullet
             </p>
           </div>
+          {nextBlank && <Button type="button" size="sm" variant="outline" onClick={() => jumpTo(`editor-${nextBlank.key}-notes`)}>Go to {nextBlank.name}</Button>}
           {canFillVerifier && workedDaysCount > 0 && (
             <Button type="button" size="sm" variant="secondary" onClick={applyVerifierToWorkedDays}>
               <AppIcon name="user" className="size-3.5" />
@@ -310,7 +314,7 @@ export function ReportEditor({
             const verKey = `${day}_verified_by` as ReportKey;
             const date = monday ? addDays(monday, index) : null;
             const entry = date ? calendarDays.find((day) => day.date === toIsoDate(date)) : undefined;
-            const status = entry?.kind ?? (weekOff ? "holiday" : null);
+            const status = weekOff ? "holiday" : entry?.kind;
             const dayName = DAY_LABELS[day].full;
             const hasTasks = Boolean(data[accKey].trim());
             return (
@@ -371,7 +375,7 @@ export function ReportEditor({
                 title={`Calculate ${workedDaysCount} worked day(s) × ${defaultDailyHours} hrs/day + previous total`}
               >
                 <AppIcon name="clock" className="size-3.5" />
-                <span>Auto Hours</span>
+                <span>Calculate {workedDaysCount} × {defaultDailyHours}h</span>
               </Button>
             )}
             <Button type="button" size="sm" variant="secondary" onClick={fillNoneReflections}>
@@ -381,6 +385,7 @@ export function ReportEditor({
           </div>
         </div>
 
+        {timeLogDays.some((day) => day.holiday) && <p className="text-sm text-secondary-ink">Automatic hours skip holidays. Use the time log for shifts you worked on a day off.</p>}
         <ReportTimeLog key={timeLogKey} storageKey={timeLogKey} days={timeLogDays} weeklyHours={data.hours_this_week}
           onApply={(minutes) => onChange({ ...data, ...applyReportShiftMinutes(minutes, data.hours_this_week, data.total_hours_worked, previousTotalHours) })} />
 
@@ -389,6 +394,7 @@ export function ReportEditor({
             <label htmlFor="editor-week-hours" className="block text-sm font-medium text-secondary-ink mb-1">Hours this week</label>
             <Input
               id="editor-week-hours"
+              inputMode="decimal"
               type="text"
               value={data.hours_this_week}
               onChange={(e) => setField("hours_this_week", e.target.value)}
@@ -400,6 +406,7 @@ export function ReportEditor({
             <label htmlFor="editor-total-hours" className="block text-sm font-medium text-secondary-ink mb-1">Total hours</label>
             <Input
               id="editor-total-hours"
+              inputMode="decimal"
               type="text"
               value={data.total_hours_worked}
               onChange={(e) => setField("total_hours_worked", e.target.value)}
@@ -410,8 +417,8 @@ export function ReportEditor({
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-secondary-ink mb-1">New training/s took place this week</label>
-          <Textarea
+          <label htmlFor="editor-training" className="block text-sm font-medium text-secondary-ink mb-1">Training this week</label>
+          <Textarea id="editor-training"
             rows={2}
             value={data.new_trainings}
             onChange={(e) => setField("new_trainings", e.target.value)}
@@ -421,8 +428,8 @@ export function ReportEditor({
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-secondary-ink mb-1">Problems encountered this week</label>
-          <Textarea
+          <label htmlFor="editor-problems" className="block text-sm font-medium text-secondary-ink mb-1">Problems encountered</label>
+          <Textarea id="editor-problems"
             rows={2}
             value={data.problems_encountered}
             onChange={(e) => setField("problems_encountered", e.target.value)}
@@ -432,8 +439,8 @@ export function ReportEditor({
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-secondary-ink mb-1">Solutions done to solve the problem/s</label>
-          <Textarea
+          <label htmlFor="editor-solutions" className="block text-sm font-medium text-secondary-ink mb-1">How you addressed them</label>
+          <Textarea id="editor-solutions"
             rows={2}
             value={data.solutions_done}
             onChange={(e) => setField("solutions_done", e.target.value)}

@@ -35,7 +35,7 @@ const PALETTE = [
 function toFiniteNumber(v: unknown): number {
   if (typeof v === "number" && Number.isFinite(v)) return v;
   if (typeof v === "string") {
-    const cleaned = v.replace(/,/g, "").trim();
+    const cleaned = v.replace(/,/g, "").trim().replace(/\s*(?:h|hrs?|hours?|%)$/i, "");
     const n = Number(cleaned);
     if (Number.isFinite(n)) return n;
   }
@@ -83,6 +83,13 @@ export function parseChartSpec(rawJson: string): ParsedChartSpec | null {
     return null;
   }
 
+  // Chart.js places labels and datasets inside data, while other providers return them at the root.
+  if (obj.data && typeof obj.data === "object" && !Array.isArray(obj.data)) {
+    const nested = obj.data as Record<string, unknown>;
+    if (Array.isArray(nested.labels) || Array.isArray(nested.datasets)) obj = { ...obj, ...nested };
+  }
+  if (!obj.labels && Array.isArray(obj.x)) obj.labels = obj.x;
+  if (!obj.values && Array.isArray(obj.y)) obj.values = obj.y;
   const type = normalizeType(obj.type ?? obj.chartType);
   const title = typeof obj.title === "string" && obj.title.trim() ? obj.title.trim() : "Chart";
   const subtitle = typeof obj.subtitle === "string" && obj.subtitle.trim() ? obj.subtitle.trim() : undefined;
@@ -213,6 +220,21 @@ export function ChatChart({ spec }: { spec: ParsedChartSpec }) {
   const canSwitchToPie = spec.series.length === 1 && spec.labels.length <= 10 &&
     spec.series[0].values.every((value) => value >= 0) && spec.series[0].values.some((value) => value > 0);
   const [activeType, setActiveType] = useState<ChartType>(spec.type);
+  const [downloadError, setDownloadError] = useState(false);
+  async function downloadChart() {
+    try {
+      setDownloadError(false);
+      const { renderChartSpecToPng } = await import("@/lib/chat-visual-render");
+      const image = await renderChartSpecToPng({ ...spec, type: effectiveType });
+      if (!image) throw new Error();
+      const link = document.createElement("a");
+      link.href = image.pngDataUrl;
+      link.download = "accomplish-chart.png";
+      link.click();
+    } catch {
+      setDownloadError(true);
+    }
+  }
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
 
   const { minVal, maxVal } = useMemo(() => {
@@ -376,10 +398,10 @@ export function ChatChart({ spec }: { spec: ParsedChartSpec }) {
 
       {/* Bar / Line / Area Cartesian View */}
       {(effectiveType === "bar" || effectiveType === "line" || effectiveType === "area") && (() => {
-        const w = 440;
+        const w = Math.max(360, Math.min(2400, spec.labels.length * 55 + 76));
         const h = 190;
         const padLeft = 40;
-        const padRight = 14;
+        const padRight = 33;
         const padTop = 18;
         const padBottom = 34;
         const plotW = w - padLeft - padRight;
@@ -393,7 +415,8 @@ export function ChatChart({ spec }: { spec: ParsedChartSpec }) {
 
         return (
           <div className="space-y-1.5">
-            <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-auto overflow-visible">
+            <div className="overflow-x-auto" tabIndex={0} aria-label="Scrollable chart">
+            <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-auto" style={{ minWidth: w }}>
               {/* Gridlines & Y labels */}
               {yTicks.map((t) => {
                 const y = padTop + plotH * (1 - t);
@@ -541,6 +564,7 @@ export function ChatChart({ spec }: { spec: ParsedChartSpec }) {
                 })}
             </svg>
 
+            </div>
             {/* Interactive Hover Readout */}
             <div
               aria-live="polite"
@@ -565,6 +589,10 @@ export function ChatChart({ spec }: { spec: ParsedChartSpec }) {
           </div>
         );
       })()}
+      <button type="button" className="report-link-button mt-1" onClick={downloadChart}>
+        <AppIcon name="download" /> Save chart as PNG
+      </button>
+      {downloadError && <p role="alert" className="text-xs text-danger">Download failed. Try again or open the data below.</p>}
       <details className="mt-2 border-t border-line pt-1 text-xs">
         <summary className="flex min-h-8 w-fit cursor-pointer items-center gap-1.5 font-medium text-brand">
           <AppIcon name="chart" className="size-4" /> View chart data

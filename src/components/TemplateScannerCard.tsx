@@ -205,7 +205,7 @@ export function TemplateScannerCard({ initialReview, onConfirmed }: TemplateScan
   }
 
   return (
-    <div className="space-y-6">
+    <div className="workspace-page">
       <PageHeading
         title="Your report template"
         description="Upload a Word document or create a personal copy of the official weekly report. Map the fields you want to fill."
@@ -290,9 +290,9 @@ export function TemplateScannerCard({ initialReview, onConfirmed }: TemplateScan
                       <h3 className="text-sm font-semibold text-foreground">{group.title}</h3>
                       <p className="text-xs text-secondary-ink">{group.description}</p>
                     </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5">
                       {group.fields.map((f) => (
-                        <div key={f.key} className={f.multiline ? "sm:col-span-2 lg:col-span-3" : ""}>
+                        <div key={f.key} className={f.multiline ? "sm:col-span-2 xl:col-span-3" : ""}>
                           <label htmlFor={`template-text-${f.key}`} className="block text-xs font-medium text-secondary-ink mb-1">
                             {f.label}
                           </label>
@@ -302,7 +302,7 @@ export function TemplateScannerCard({ initialReview, onConfirmed }: TemplateScan
                               rows={2}
                               value={customTexts[f.key]}
                               onChange={(e) => updateText(f.key, e.target.value)}
-                              className="w-full rounded-lg border border-control bg-white px-2.5 py-1.5 text-sm sm:text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/35 focus:border-brand"
+                              className="ui-field min-h-11 text-base sm:text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/35 focus:border-brand"
                             />
                           ) : (
                             <input
@@ -310,7 +310,7 @@ export function TemplateScannerCard({ initialReview, onConfirmed }: TemplateScan
                               type="text"
                               value={customTexts[f.key]}
                               onChange={(e) => updateText(f.key, e.target.value)}
-                              className="w-full rounded-lg border border-control bg-white px-2.5 py-1.5 text-sm sm:text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/35 focus:border-brand"
+                              className="ui-field min-h-11 text-base sm:text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/35 focus:border-brand"
                             />
                           )}
                         </div>
@@ -371,7 +371,7 @@ export function TemplateScannerCard({ initialReview, onConfirmed }: TemplateScan
                       value={row.label}
                       onChange={(e) => updateRow(idx, { label: e.target.value })}
                       placeholder="Display label"
-                      className="w-full rounded-lg border border-control bg-white px-2.5 py-1.5 text-sm sm:text-xs text-foreground placeholder:text-muted-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/35 focus:border-brand"
+                      className="ui-field min-h-11 text-base sm:text-sm text-foreground placeholder:text-muted-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/35 focus:border-brand"
                     />
                   </div>
 
@@ -389,7 +389,7 @@ export function TemplateScannerCard({ initialReview, onConfirmed }: TemplateScan
                           label: nextKey ? REPORT_FIELD_META[nextKey].label : row.label,
                         });
                       }}
-                      className="w-full rounded-lg border border-control bg-white px-2.5 py-1.5 text-sm sm:text-xs font-mono text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/35 focus:border-brand cursor-pointer"
+                      className="ui-field min-h-11 text-base sm:text-sm font-mono text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/35 focus:border-brand cursor-pointer"
                     >
                       <option value="">-- Skip / Do not tag --</option>
                       {REPORT_KEYS.map((k) => (

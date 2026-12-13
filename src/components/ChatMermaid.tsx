@@ -53,6 +53,7 @@ export function ChatMermaid({ code }: { code: string }) {
           mermaid.initialize({
             startOnLoad: false,
             securityLevel: "strict",
+            suppressErrorRendering: true,
             theme: "base",
             themeVariables: {
               fontFamily: "var(--font-body), ui-sans-serif, system-ui, sans-serif",
@@ -94,7 +95,7 @@ export function ChatMermaid({ code }: { code: string }) {
     } else {
       hostRef.current.replaceChildren();
     }
-  }, [view, svgOutput]);
+  }, [view, svgOutput, loading]);
 
   async function handleCopy() {
     try {

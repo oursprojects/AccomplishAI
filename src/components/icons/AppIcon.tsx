@@ -1,5 +1,5 @@
 import {
-  AccountLink, Cable, Calculator, ChartColumn, ExternalLink,
+  Cable, Calculator, ChartColumn, ExternalLink,
   ChartPie, Check, CircleCheck, ClipboardPaste, Copy, Database,
   Download, Eye, EyeOff, FilePenLine, FilePlus2, FileSpreadsheet, Folder, Globe,
   History, KeyRound, Lock, LogIn, LogOut, Mail, Paperclip, Pencil,
@@ -7,13 +7,19 @@ import {
   Target, Trash2, TriangleAlert, Undo2, UserRound, UserRoundMinus, UsersRound,
   Workflow, X,
 } from "@/components/icons/UiIcons";
+import { GoogleMark } from "./GoogleMark";
 import { cn } from "@/lib/utils";
 import {
+  ToolsIcon, SummitIcon, PaceIcon, WorklistIcon,
   DraftAssistantIcon, InternshipHoursIcon, InternProfileIcon, PdfReportIcon, ReportArchiveIcon,
   TemplateFieldsIcon, WeeklyLedgerIcon, WordReportIcon, WorkdayIcon, WorkSummaryIcon,
 } from "./AccomplishIcons";
 
 const icons = {
+  tools: ToolsIcon,
+  summit: SummitIcon,
+  pace: PaceIcon,
+  checklist: WorklistIcon,
   document: WeeklyLedgerIcon,
   analytics: WorkSummaryIcon,
   chart: ChartColumn,
@@ -68,7 +74,7 @@ const icons = {
   globe: Globe,
   plus: Plus,
   cancel: X,
-  "account-link": AccountLink,
+  google: GoogleMark,
   "external-link": ExternalLink,
   "delete-user": UserRoundMinus,
 } as const;

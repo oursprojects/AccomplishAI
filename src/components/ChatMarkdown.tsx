@@ -104,27 +104,63 @@ function CodeBlockCard({ lang, code }: { lang: string; code: string }) {
 
 function isTableRow(line: string): boolean {
   const t = line.trim();
-  return t.startsWith("|") && t.endsWith("|") && t.includes("|");
+  return t.replace(/^\||\|$/g, "").includes("|");
 }
 
 function isSeparatorRow(line: string): boolean {
   const t = line.trim();
-  return isTableRow(t) && /^\|[\s:|-]+\|$/.test(t);
+  return isTableRow(t) && splitCells(t).every((cell) => /^:?-{2,}:?$/.test(cell));
 }
 
 function splitCells(line: string): string[] {
   return line
     .trim()
-    .slice(1, -1)
+    .replace(/^\||\|$/g, "")
     .split("|")
     .map((c) => c.trim());
 }
 
 function fenceLanguage(language: string): string {
   const lang = language.toLowerCase();
-  if (lang === "graph") return "chart";
+  if (["graph", "chartjs", "chart.js", "bar", "line", "pie", "plot", "barchart", "linechart"].includes(lang)) return "chart";
   if (lang === "diagram" || lang === "flowchart") return "mermaid";
   return lang;
+}
+
+const fence = /^```\s*([\w.-]*)\s*$/;
+const diagramStart = /^(?:graph\s+(?:TB|TD|BT|RL|LR)|flowchart\s|sequenceDiagram|classDiagram|stateDiagram|erDiagram|xychart|pie(?:\s+showData)?\s+title\b|gantt\b|mindmap\b|timeline\b)/i;
+
+export function visualLines(content: string) {
+  let text = content.trim().replace(/\r\n?/g, "\n").replace(/^[ \t]*~~~/gm, "```");
+  const wrapper = text.match(/^```(?:markdown|md)\s*\n([\s\S]+)\n```$/i);
+  if (wrapper && /(?:```|\|)/.test(wrapper[1])) text = wrapper[1];
+  if (text.includes("\n") && diagramStart.test(text) && !text.includes("```")) text = "```mermaid\n" + text + "\n```";
+  if (/^\{/.test(text) && /"(?:chart|chartType|datasets|type)"\s*:/.test(text) && parseChartSpec(text)) {
+    text = "```chart\n" + text + "\n```";
+  }
+  return text.replace(/^([ \t]*```\s*(?:chart(?:\.?js)?|graph|json|plot|mermaid))[^\S\n]*(?=\{|\[)/gim, "$1\n")
+    .replace(/([}\]])[ \t]*(?:```|~~~)[ \t]*$/gm, "$1\n```")
+    .replace(/^```[ \t]*(?:chart|graph|diagram)?[ \t]*\n(?=(?:flowchart |graph (?:LR|TD|TB|BT|RL)|xychart|sequenceDiagram|pie title))/gim, "```mermaid\n")
+    .split("\n");
+}
+
+function ChartFromTable({ headers, rows }: { headers: string[]; rows: string[][] }) {
+  const [show, setShow] = useState(false);
+  if (rows.length < 2 || rows.length > 100) return null;
+  const series = headers.slice(1).flatMap((name, index) => {
+    const cells = rows.map((r) => (r[index + 1] ?? "").replace(/[*_,]/g, "").trim());
+    if (!cells.every((v) => /^-?\d+(?:\.\d+)?(?:\s*(?:h|hrs?|hours?|%))?$/i.test(v))) return [];
+    return [{ name, data: cells.map((v) => Number.parseFloat(v)) }];
+  });
+  if (!series.length) return null;
+  const spec = parseChartSpec(JSON.stringify({ title: series.map((s) => s.name).join(" / "), labels: rows.map((row) => row[0]), series }));
+  if (!spec) return null;
+  return <>
+    <button type="button" className="report-link-button" aria-expanded={show} onClick={() => setShow(!show)}>
+      {show ? "Hide chart" : "Chart this table"}
+    </button>
+    {show && <ChatChart spec={spec} />}
+  </>;
 }
 
 /**
@@ -135,7 +171,7 @@ function collectMessageVisuals(lines: string[]): MessageVisualBlock[] {
   const visuals: MessageVisualBlock[] = [];
   let idx = 0;
   while (idx < lines.length) {
-    const m = lines[idx].trim().match(/^```([a-zA-Z0-9_-]*)\s*$/);
+    const m = lines[idx].trim().match(fence);
     if (!m) {
       idx++;
       continue;
@@ -162,7 +198,7 @@ function collectMessageVisuals(lines: string[]): MessageVisualBlock[] {
 }
 
 export function ChatMarkdown({ content, streaming = false }: { content: string; streaming?: boolean }) {
-  const lines = content.replace(/\r\n/g, "\n").split("\n");
+  const lines = visualLines(content);
   const messageVisuals = collectMessageVisuals(lines);
   const blocks: React.ReactNode[] = [];
   let i = 0;
@@ -171,7 +207,7 @@ export function ChatMarkdown({ content, streaming = false }: { content: string; 
     const line = lines[i];
 
     // Fenced code or chart block (```lang ... ```)
-    const fenceMatch = line.trim().match(/^```([a-zA-Z0-9_-]*)\s*$/);
+    const fenceMatch = line.trim().match(fence);
     if (fenceMatch) {
       const lang = fenceLanguage(fenceMatch[1] ?? "");
       i++;
@@ -292,6 +328,7 @@ export function ChatMarkdown({ content, streaming = false }: { content: string; 
               ))}
             </tbody>
           </table>
+          <ChartFromTable headers={headers} rows={rows} />
         </div>,
       );
       continue;
@@ -365,5 +402,5 @@ export function ChatMarkdown({ content, streaming = false }: { content: string; 
     i++;
   }
 
-  return <div className="text-sm">{blocks}</div>;
+  return <div className="min-w-0 text-sm wrap-anywhere">{blocks}</div>;
 }

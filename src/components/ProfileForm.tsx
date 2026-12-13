@@ -202,9 +202,10 @@ export function ProfileForm({ initial }: { initial: EditableProfile }) {
               type="text"
               value={form.default_verifier}
               onChange={(e) => setForm({ ...form, default_verifier: e.target.value.toUpperCase() })}
-              placeholder="Optional — leave blank for wet-ink initials"
+              placeholder="Optional"
               className="field-name uppercase"
             />
+            <p className="mt-1 text-xs text-secondary-ink">Leave blank for handwritten initials.</p>
           </div>
 
           <div>
@@ -220,7 +221,7 @@ export function ProfileForm({ initial }: { initial: EditableProfile }) {
                     disabled={saving}
                     onClick={() => setForm({ ...form, target_ojt_hours: hrs })}
                     aria-pressed={form.target_ojt_hours === hrs}
-                    className={`min-h-9 border-b-2 px-2.5 text-sm font-medium cursor-pointer transition-colors disabled:pointer-events-none disabled:opacity-50 tabular-nums ${
+                    className={`min-h-11 border-b-2 px-2.5 text-sm font-medium cursor-pointer transition-colors disabled:pointer-events-none disabled:opacity-50 tabular-nums ${
                       form.target_ojt_hours === hrs
                         ? "border-brand text-brand-strong"
                         : "border-transparent text-secondary-ink hover:text-brand-strong"
@@ -236,8 +237,9 @@ export function ProfileForm({ initial }: { initial: EditableProfile }) {
               type="number"
               min={40}
               max={5000}
-              value={form.target_ojt_hours}
-              onChange={(e) => setForm({ ...form, target_ojt_hours: Number(e.target.value) || 486 })}
+              required
+              value={form.target_ojt_hours || ""}
+              onChange={(e) => setForm({ ...form, target_ojt_hours: Number(e.target.value) })}
               className="field-number"
             />
           </div>
@@ -298,7 +300,8 @@ export function ProfileForm({ initial }: { initial: EditableProfile }) {
             />
           </div>
 
-          <div className="pt-1 flex justify-end lg:hidden">
+          <div className="pt-1 flex flex-wrap items-center justify-end gap-3">
+            {hasChanges && <span className="text-sm text-warning" role="status">Save to apply your profile and calendar changes.</span>}
             <Button type="submit" variant="accent" disabled={saving || !hasChanges || !online}>
               <Save className="size-4" />
               <span>{saving ? "Saving…" : hasChanges ? "Save Profile" : "Saved"}</span>

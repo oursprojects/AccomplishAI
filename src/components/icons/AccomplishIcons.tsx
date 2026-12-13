@@ -1,6 +1,20 @@
 import type { SVGProps } from "react";
 import { createAppIcon } from "@/components/icons/UiIcons";
 
+export const ToolsIcon = createAppIcon("Workspace tools", [
+  ["path", { d: "M4 8h16l1 4v7H3v-7l1-4Zm5 0V5h6v3M3 12h18M8 11v3m8-3v3", key: "kit" }],
+]);
+
+export const SummitIcon = createAppIcon("Internship goal", [
+  ["path", { d: "M3 20 9 10l3 5 4-7 6 12H3Zm13-12V2l5 2-5 2", key: "summit" }],
+]);
+export const PaceIcon = createAppIcon("Compare schedules", [
+  ["path", { d: "M4 6h9m4 0h3M4 12h3m4 0h9M4 18h7m4 0h5M15 4v4m-6 2v4m4 2v4", key: "pace" }],
+]);
+export const WorklistIcon = createAppIcon("Work checklist", [
+  ["path", { d: "m3 6 2 2 4-4m3 2h9M3 13l2 2 4-4m3 2h9M4 20h2m6 0h9", key: "list" }],
+]);
+
 export const DraftAssistantIcon = createAppIcon("Draft assistant", [
   ["path", { d: "M5 19.5 6 16a7.8 7.8 0 1 1 3.5 2.5L5 19.5Z", key: "balloon" }],
   ["path", { d: "m9.5 14 .5-2.6 4.5-4 1.5 1.6-4 4.6-2.5.4Zm4-5.6 1.6 1.6", key: "nib" }],
@@ -85,26 +99,6 @@ export function AccomplishCheckIcon({ className = "h-4 w-4", ...props }: SVGProp
       <rect x="5" y="3" width="14" height="18" rx="2.5" />
       <path d="M9 7h6" />
       <path d="m8.8 13.5 2.1 2.1 4.4-4.6" />
-    </svg>
-  );
-}
-
-/** Compact prompt quota gauge icon (replaces generic sparkles). */
-export function QuotaGaugeIcon({ className = "h-4 w-4", ...props }: SVGProps<SVGSVGElement>) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.9}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-      {...props}
-    >
-      <path d="M12 14l4-4" />
-      <path d="M3.34 19a10 10 0 1 1 17.32 0" />
-      <circle cx="12" cy="14" r="1.4" fill="currentColor" />
     </svg>
   );
 }

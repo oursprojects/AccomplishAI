@@ -3,7 +3,6 @@ import { ClerkProvider } from "@clerk/nextjs";
 import localFont from "next/font/local";
 import { Providers } from "@/components/Providers";
 import { PwaInstallProvider } from "@/components/PwaInstall";
-import { FocusMusicProvider } from "@/components/FocusMusic";
 import { Toaster } from "@/components/ui/toast";
 import "./globals.css";
 
@@ -48,7 +47,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#F5F7FA",
+  themeColor: "#F8FAFD",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -64,7 +63,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         >
           <Providers>
             <PwaInstallProvider>
-              <FocusMusicProvider>{children}</FocusMusicProvider>
+              {children}
               <Toaster />
             </PwaInstallProvider>
           </Providers>

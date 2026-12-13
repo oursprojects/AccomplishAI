@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 const primary = "bg-brand text-white hover:bg-brand-strong";
 
 const buttonVariants = cva(
-  "ui-button inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-ui text-sm font-semibold transition-colors duration-150 disabled:pointer-events-none disabled:opacity-50 cursor-pointer",
+  "ui-button inline-flex shrink-0 items-center justify-center gap-2 whitespace-normal text-center rounded-ui text-sm font-semibold transition-colors duration-150 disabled:pointer-events-none disabled:opacity-50 cursor-pointer",
   {
     variants: {
       variant: {

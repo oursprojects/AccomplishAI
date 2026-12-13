@@ -4,10 +4,13 @@
  * live output tokens without duplicating SSE parsing logic.
  */
 
+import type { SavedReportUpdate } from "../report-updates";
+
 export type ChatStreamEvent<TDone = Record<string, unknown>> =
   | { type: "status"; status: string }
   | { type: "thinking"; delta: string }
   | { type: "content"; delta: string }
+  | { type: "report_saved"; report: SavedReportUpdate }
   | { type: "tool_action"; action: string }
   | { type: "reset"; content?: string; thinking?: string }
   | { type: "done"; payload: TDone }
@@ -32,6 +35,7 @@ export async function consumeChatSseStream<TDone>(
     onStatus?: (status: string) => void;
     onThinking?: (delta: string) => void;
     onContent?: (delta: string) => void;
+    onReportSaved?: (report: SavedReportUpdate) => void;
     onToolAction?: (action: string) => void;
     onReset?: (content?: string, thinking?: string) => void;
     onDone?: (payload: TDone) => void;
@@ -76,6 +80,9 @@ export async function consumeChatSseStream<TDone>(
         break;
       case "content":
         handlers.onContent?.(evt.delta);
+        break;
+      case "report_saved":
+        handlers.onReportSaved?.(evt.report);
         break;
       case "tool_action":
         handlers.onToolAction?.(evt.action);

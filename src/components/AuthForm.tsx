@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Sticker } from "./Sticker";
 import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -647,6 +648,7 @@ export function AuthForm({ mode, initialChallenge, unapprovedSession }: AuthForm
           <div className="auth-brand">
             <Image src="/logo.png" alt="" width={36} height={36} className="size-9 object-contain" priority />
             <span>Accomplish AI</span>
+            <span className="ml-auto md:hidden"><Sticker design="plane" size={50} /></span>
           </div>
             <div className="space-y-2 interface-enter" key={`${mode}-${step}`}>
               <h1 className="page-title">
@@ -660,7 +662,7 @@ export function AuthForm({ mode, initialChallenge, unapprovedSession }: AuthForm
                         ? "Verify your email"
                         : mode === "signup"
                           ? "Request intern access"
-                          : "Sign in"}
+                          : "Welcome back"}
               </h1>
               <p className="text-sm leading-relaxed text-secondary-ink">
                 {step === "request_complete"
@@ -673,7 +675,7 @@ export function AuthForm({ mode, initialChallenge, unapprovedSession }: AuthForm
                       ? notice || "Enter your verification code to continue."
                       : mode === "signup"
                         ? "Your administrator will review your request for access."
-                        : "Open your internship reporting workspace."}
+                        : "Sign in to your reports and OJT tracker."}
               </p>
             </div>
 
@@ -723,7 +725,7 @@ export function AuthForm({ mode, initialChallenge, unapprovedSession }: AuthForm
                       {busyAction === "google" ? (
                         <Loader2 className="size-4 animate-spin" />
                       ) : (
-                        <AppIcon name="account-link" />
+                        <AppIcon name="google" className="size-5" />
                       )}
                       <span>Continue with Google</span>
                     </Button>
@@ -794,7 +796,7 @@ export function AuthForm({ mode, initialChallenge, unapprovedSession }: AuthForm
                       {busyAction === "google" ? (
                         <Loader2 className="size-4 animate-spin" />
                       ) : (
-                        <AppIcon name="account-link" />
+                        <AppIcon name="google" className="size-5" />
                       )}
                       <span>Request access with Google</span>
                     </Button>
@@ -898,7 +900,7 @@ export function AuthForm({ mode, initialChallenge, unapprovedSession }: AuthForm
                     <ArrowLeft className="size-4 stroke-[1.5]" />
                     <span>Back</span>
                   </Button>
-                  <Button type="submit" variant="accent" size="lg" disabled={isBusy} className="flex-1 h-10">
+                  <Button type="submit" variant="accent" size="lg" disabled={isBusy} className="flex-1 min-h-11">
                     {busyAction === "submit" ? (
                       <>
                         <Loader2 className="size-4 animate-spin" />
@@ -952,7 +954,7 @@ export function AuthForm({ mode, initialChallenge, unapprovedSession }: AuthForm
                     <ArrowLeft className="size-4 stroke-[1.5]" />
                     <span>Back</span>
                   </Button>
-                  <Button type="submit" variant="accent" size="lg" disabled={isBusy} className="flex-1 h-10">
+                  <Button type="submit" variant="accent" size="lg" disabled={isBusy} className="flex-1 min-h-11">
                     {busyAction === "submit" ? (
                       <>
                         <Loader2 className="size-4 animate-spin" />
@@ -1014,7 +1016,7 @@ export function AuthForm({ mode, initialChallenge, unapprovedSession }: AuthForm
                     <ArrowLeft className="size-4 stroke-[1.5]" />
                     <span>Cancel</span>
                   </Button>
-                  <Button type="submit" variant="accent" size="lg" disabled={isBusy} className="flex-1 h-10">
+                  <Button type="submit" variant="accent" size="lg" disabled={isBusy} className="flex-1 min-h-11">
                     {busyAction === "submit" ? (
                       <>
                         <Loader2 className="size-4 animate-spin" />
@@ -1031,31 +1033,14 @@ export function AuthForm({ mode, initialChallenge, unapprovedSession }: AuthForm
             )}
         </div>
         <footer className="auth-footer">
-          <div className="auth-footer-links">
+          <div className="auth-footer-links pb-2">
             <span>DNX Intern Portal</span>
             <a href="https://www.facebook.com/Itsmike.santiago/" target="_blank" rel="noopener noreferrer">Created by Mike Ryno Santiago</a>
           </div>
           <PwaInstallButton className="-ml-3 px-3 text-brand-strong" />
         </footer>
       </div>
-      <aside className="auth-story" aria-labelledby="auth-story-title">
-        <div className="auth-story-content">
-          <h2 id="auth-story-title">{mode === "signup" ? "Set up your internship workspace." : "A weekly report starts with what you did today."}</h2>
-          <p className="auth-story-description">{mode === "signup"
-            ? "After approval, you can record daily work, track hours, and prepare your weekly reports."
-            : "Log your work and hours during the week, then export your accomplishment report to Word or PDF."}</p>
-          {mode === "signin" && <figure className="auth-document">
-            <figcaption><AppIcon name="document" /> Example weekly accomplishment report</figcaption>
-            <table>
-              <thead><tr><th scope="col">Day</th><th scope="col">Accomplishments</th><th scope="col">Hours</th></tr></thead>
-              <tbody>
-                <tr><th scope="row">Mon</th><td>Catalogued equipment and updated the inventory.</td><td>8</td></tr>
-                <tr><th scope="row">Tue</th><td>Tested lab workstations and logged repairs.</td><td>8</td></tr>
-              </tbody>
-            </table>
-          </figure>}
-        </div>
-      </aside>
+      <aside className="auth-story" aria-hidden="true"></aside>
     </main>
   );
 }

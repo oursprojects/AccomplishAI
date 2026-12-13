@@ -10,6 +10,7 @@ import {
   Save,
   X,
 } from "@/components/icons/UiIcons";
+import { listenForReports, mergeSavedFields } from "@/lib/report-updates";
 import { emptyReport, DAYS, reportDataStrictSchema, type ReportData } from "@/lib/report-schema";
 import { parseJsonResponse } from "@/lib/client-json";
 import { parseHoursNumber, type CalendarDay } from "@/lib/internship-calendar";
@@ -142,22 +143,30 @@ export function WorkspaceClient({
     return () => window.cancelAnimationFrame(id);
   }, [serverSnapshot, savedSnapshot, currentSnapshot, initialReport.title, initialSeeded]);
 
-  // Apply instant live updates when Overall AI edits this currently open report
-  useEffect(() => {
-    const onGlobalReportUpdated = (ev: Event) => {
-      const detail = (ev as CustomEvent<{ id?: string; structuredData?: ReportData }>).detail;
-      if (!detail || detail.id !== initialReport.id || !detail.structuredData) return;
-      setUndoStack((prev) => [...prev.slice(-24), { title, data }]);
-      setData(detail.structuredData);
-      savedStateRef.current = { title, data: detail.structuredData };
-      setSavedSnapshot(formSnapshotOf(title, detail.structuredData));
-    };
-    window.addEventListener("accomplish:report-updated", onGlobalReportUpdated);
-    return () => window.removeEventListener("accomplish:report-updated", onGlobalReportUpdated);
-  }, [initialReport.id, title, data]);
+  // Apply every committed week as soon as the global assistant's tool returns.
+  useEffect(() => listenForReports((update) => {
+    if (update.id !== initialReport.id) return;
+    const baseline = savedStateRef.current;
+    const merged = mergeSavedFields(baseline.data, data, update.structuredData);
+    setUndoStack((prev) => [...prev.slice(-24), { title, data }]);
+    setData(merged.data);
+    savedStateRef.current = { title: baseline.title, data: update.structuredData };
+    setSavedSnapshot(formSnapshotOf(baseline.title, update.structuredData));
+    if (merged.conflict || saveInFlight.current) {
+      setNeedsDraftReview(true);
+      setSaveError("The assistant saved changes while you were editing. Your edits are still here. Review them before saving.");
+    }
+  }), [initialReport.id, title, data]);
 
   const [tab, setTab] = useState<WorkspaceTab>("edit");
   const [desktopLeftMode, setDesktopLeftMode] = useState<"chat" | "edit">("edit");
+  function switchPanel(value: string) {
+    if (value === "edit" || value === "chat") {
+      setDesktopLeftMode(value);
+      setTab(value);
+    } else if (value === "preview") setTab(value);
+    requestAnimationFrame(() => document.getElementById("report-panels")?.scrollIntoView({ block: "start" }));
+  }
 
   const online = useOnline();
   const [saving, setSaving] = useState(false);
@@ -461,13 +470,13 @@ export function WorkspaceClient({
   return (
     <div className="space-y-4 pb-8">
       {/* Top report bar showing exact report being edited + Undo / Cancel / Save */}
-      <header className="report-workspace-toolbar flex flex-col gap-3 pb-3 lg:flex-row lg:items-center lg:justify-between">
+      <header className="report-workspace-toolbar flex flex-col gap-3 pb-3 xl:flex-row xl:items-center xl:justify-between">
         <h1 className="sr-only">Weekly report editor</h1>
         <div className="flex items-center gap-2 min-w-0 flex-1">
           <Link
             href="/"
             aria-label="Back to My Reports"
-            className="inline-flex min-h-11 items-center gap-1.5 px-1 text-sm font-medium text-brand-strong hover:underline shrink-0"
+            className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 px-1 text-sm font-medium text-brand-strong hover:underline shrink-0"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">Reports</span>
@@ -482,7 +491,7 @@ export function WorkspaceClient({
               onChange={(e) => handleTitleChange(e.target.value)}
               placeholder={fallbackTitle}
               aria-label="Report title"
-              className="report-workspace-title w-full max-w-sm border-b border-transparent bg-transparent py-1 text-lg text-foreground placeholder:text-muted-ink focus:border-brand"
+              className="report-workspace-title min-h-11 w-full max-w-sm border-b border-transparent bg-transparent py-1 text-lg text-foreground placeholder:text-muted-ink focus:border-brand"
             />
           </div>
 
@@ -495,7 +504,7 @@ export function WorkspaceClient({
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
+        <div className="flex flex-wrap items-center justify-start gap-1.5 shrink-0">
           <Button
             type="button"
             size="sm"
@@ -556,7 +565,7 @@ export function WorkspaceClient({
             <AppIcon name="approval" className="size-4.5 shrink-0" />
             <span>
               Auto-detected <strong className="font-medium">{review.fields.length} fields</strong> from{" "}
-              <code className="font-mono text-xs">{review.template.name}</code> — original design preserved
+              <code className="font-mono text-xs wrap-anywhere">{review.template.name}</code> — original design preserved
             </span>
           </span>
           <div className="flex items-center gap-3 shrink-0">
@@ -584,10 +593,10 @@ export function WorkspaceClient({
       {/* Mobile, tablet & compact laptop tab bar — aligned cleanly under AppShell sticky headers */}
       <Tabs
         value={tab}
-        onValueChange={(value) => setTab(value as WorkspaceTab)}
+        onValueChange={switchPanel}
         className="xl:hidden sticky top-16 lg:top-14 z-20"
       >
-        <TabsList aria-label="Report workspace" className="w-full">
+        <TabsList aria-label="Report workspace" className="grid w-full grid-cols-3 gap-x-0 max-[360px]:[&_svg]:hidden">
           <TabsTrigger value="edit">
             <AppIcon name="edit" className="size-3.5" />
             <span>Edit</span>
@@ -603,7 +612,7 @@ export function WorkspaceClient({
         </TabsList>
       </Tabs>
 
-      <div className="grid min-w-0 grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+      <div id="report-panels" className="grid min-w-0 scroll-mt-9 grid-cols-1 items-start gap-4 xl:scroll-mt-0 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         {/* Main Focus Column: Live 1-Page DOCX Preview */}
         <div
           className={`${tab === "preview" ? "block" : "hidden xl:block"
@@ -622,7 +631,7 @@ export function WorkspaceClient({
         <div className="min-w-0 xl:order-1 space-y-3.5">
           <Tabs
             value={desktopLeftMode}
-            onValueChange={(value) => setDesktopLeftMode(value as "chat" | "edit")}
+            onValueChange={switchPanel}
             className="hidden xl:block"
           >
             <TabsList aria-label="Report workspace" className="w-full">
@@ -656,7 +665,7 @@ export function WorkspaceClient({
               onQuotaChange={setQuota}
               onSessionExpired={() => setSessionExpired(true)}
               onClearChat={handleClearChat}
-              onOpenPreview={() => setTab("preview")}
+              onOpenPreview={() => switchPanel("preview")}
             />
           </div>
 

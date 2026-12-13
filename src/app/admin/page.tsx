@@ -46,6 +46,13 @@ async function AdminContent() {
     <AppShell userEmail={user.email ?? ""} quota={quota}>
       <div className="workspace-page grid-cols-1">
         <PageHeading title="Administration" description="Manage access requests, AI connections, and workspace limits." />
+        <nav aria-label="Administration sections" className="flex flex-wrap gap-x-6 text-sm font-semibold text-brand-strong">
+          <a href="#requests" className="py-2 hover:underline">Access requests</a>
+          <a href="#members" className="py-2 hover:underline">Members</a>
+          <a href="#providers" className="py-2 hover:underline">AI connections</a>
+          <a href="#limits" className="py-2 hover:underline">Default limits</a>
+          <a href="#usage" className="py-2 hover:underline">API usage</a>
+        </nav>
         <AdminRequestsAndProviders
           key={initialRequests.map((r) => `${r.id}:${r.status}`).join("|")}
           initialRequests={initialRequests}

@@ -6,11 +6,11 @@ import { listSavedReports } from "@/lib/supabase/report-list";
 import { hoursChartReply, requestedAccomplishmentChart } from "@/lib/ai/accomplishment-chart";
 import { checkBurstRateLimit, getManilaTodayIso, getQuotaAndAiSettings, getUserQuotaStatus } from "@/lib/admin";
 import {
-  buildInternshipWeeks,
+  resolveWeekNumber,
   inferNextWeekRange,
   getNonWorkingWeekMondays,
-  parseHoursNumber,
 } from "@/lib/internship-calendar";
+import { calculateOjtProgress } from "@/lib/ojt-progress";
 import { groqErrorResponse, stripThinkingTags } from "@/lib/ai/groq";
 import { localChatGptUser } from "@/lib/ai/local-chatgpt-auth";
 import { getPersonalGroqClient, recordTextPrompt } from "@/lib/ai/personal-groq";
@@ -109,7 +109,7 @@ export async function POST(request: Request) {
       ? requestedAccomplishmentChart(latest.content)
       : null;
     if (chartType) {
-      const reply = hoursChartReply(await listSavedReports(supabase, user.id), chartType);
+      const reply = hoursChartReply(await listSavedReports(supabase, user.id), chartType, latest?.content);
       return NextResponse.json({ reply });
     }
     const personalGroq = await getPersonalGroqClient(supabase, user.id);
@@ -138,7 +138,7 @@ export async function POST(request: Request) {
     }
 
     const localChatGptUserId = personalGroq ? undefined : await localChatGptUser(request, user.id);
-    const [{ data: profile }, { data: tpl }, { data: reportRows }] = await Promise.all([
+    const [{ data: profile }, { data: tpl }, reportRows] = await Promise.all([
       supabase
         .from("profiles")
         .select(
@@ -152,34 +152,26 @@ export async function POST(request: Request) {
         .eq("user_id", user.id)
         .eq("is_active", true)
         .maybeSingle(),
-      supabase
-        .from("reports")
-        .select("id, title, structured_data, created_at, updated_at")
-        .eq("user_id", user.id)
-        .order("created_at", { ascending: false })
-        .limit(20),
+      listSavedReports(supabase, user.id),
     ]);
 
     const holidayMondays = getNonWorkingWeekMondays(user.user_metadata.holiday_mondays, user.user_metadata.calendar_days);
     const startIso = profile?.internship_start_date ?? null;
     const targetOjtHours = profile?.target_ojt_hours ?? 486;
 
-    let maxTotal = 0;
-    let sumWeekly = 0;
-    const reportsSnapshot = (reportRows ?? []).map((r) => {
+    const reportsSnapshot = reportRows.map((r) => {
       const rawSd =
         r.structured_data && typeof r.structured_data === "object" && !Array.isArray(r.structured_data)
           ? r.structured_data
           : {};
       const sdRes = reportDataSchema.safeParse(rawSd);
       const parsed = sdRes.success ? sdRes.data : emptyReport();
-      const t = parseHoursNumber(parsed.total_hours_worked);
-      const w = parseHoursNumber(parsed.hours_this_week);
-      if (t !== null && t > maxTotal) maxTotal = t;
-      if (w !== null) sumWeekly += w;
       const st = computeReportStatus(parsed);
       return {
         id: r.id,
+        updated_at: r.updated_at,
+        structured_data: parsed,
+        week: resolveWeekNumber(startIso, parsed.date_from, holidayMondays),
         title: r.title,
         date_from: parsed.date_from,
         date_to: parsed.date_to,
@@ -190,8 +182,19 @@ export async function POST(request: Request) {
       };
     });
 
-    const completedHours = Math.max(maxTotal, sumWeekly);
-    const calendarWeeks = buildInternshipWeeks(startIso, 16, holidayMondays);
+    const {completedHours, weeks: calendarWeeks, finishIso} = calculateOjtProgress({
+      reports: reportsSnapshot, startIso, todayIso: getManilaTodayIso(), holidayMondays,
+      calendarDays: user.user_metadata.calendar_days, target: targetOjtHours, dailyHours: profile?.default_daily_hours ?? 8,
+    });
+    const missing = calendarWeeks.filter(w => w.status === "missing");
+    if (latest?.role === "user" && /^find missing weeks in my reports[.!?]?$/i.test(latest.content.trim())
+        && !body.data.attachments.length && !body.data.images.length) {
+      const reply = !startIso ? "Set your internship start date in [Profile](/profile) to check for missing weeks."
+        : !missing.length ? "Every past reporting week has a saved report. [Check drafts](/dashboard#weeks)."
+        : ["**Missing reports**", "", ...missing.map(w => `- Week ${w.weekNumber} · ${w.fromText} – ${w.toText}`),
+          "", "[Open the week tracker](/dashboard#weeks) to start a missing report."].join("\n");
+      return NextResponse.json({reply});
+    }
     const nextWeek = inferNextWeekRange({
       startIso,
       holidayMondays,
@@ -233,7 +236,10 @@ export async function POST(request: Request) {
       }
     }
 
-    const compactReports = reportsSnapshot.slice(0, 8).map((r) => ({
+    const requestedWeeks = new Set(Array.from((latest?.content ?? "").matchAll(/\b(?:week|wk)\s*#?\s*(\d+)\b/gi), m => Number(m[1])));
+    const priority = (week: number | null) => Number(week !== null && requestedWeeks.has(week));
+    const compactReports = [...reportsSnapshot].sort((a,b) => priority(b.week) - priority(a.week)).slice(0, 6).map((r) => ({
+      week: r.week,
       id: r.id,
       t: r.title,
       from: r.date_from,
@@ -259,8 +265,8 @@ export async function POST(request: Request) {
 Page: ${body.data.currentPath} | Today (Manila): ${getManilaTodayIso()} | User: ${user.email ?? ""} (${quotaBefore.isAdmin ? "Admin" : "Intern"})
 Profile: ${compactJsonString(profile)}
 OJT: ${completedHours}/${targetOjtHours}h (${Math.max(0, targetOjtHours - completedHours)}h left) | Break weeks: ${compactJsonString(holidayMondays, "[]")} | Calendar dates: ${compactJsonString(user.user_metadata.calendar_days.slice(0, 60), "[]")} | Next: ${compactJsonString(nextWeek)} | Template: ${tpl ? `${tpl.name}(${tpl.status})` : "none"}
-Weeks: ${compactJsonString(calendarWeeks.slice(0, 3).map((w) => ({ w: w.weekNumber, from: w.fromText, to: w.toText })), "[]")}
-Reports(${reportsSnapshot.length}): ${compactJsonString(compactReports.slice(0, 6), "[]")}${activeSummary ? `\nOpen: ${compactJsonString(activeSummary)}` : ""}
+Estimated finish: ${finishIso ?? "unknown"} | Missing week numbers: ${compactJsonString(missing.slice(0,60).map(w => w.weekNumber), "[]")}
+Reports(${reportsSnapshot.length}): ${compactJsonString(compactReports, "[]")}${activeSummary ? `\nOpen: ${compactJsonString(activeSummary)}` : ""}
 
 Rules:
 1. Answer general coding/writing/math/study cleanly. Use snapshot strictly for workspace Qs; call tools when querying/editing reports, hours, holidays, or profile.
@@ -324,7 +330,7 @@ Rules:
 
     const toolActions: string[] = [];
     let createdReportId: string | undefined;
-    let updatedReport: { id: string; structuredData: ReportData } | undefined;
+    let updatedReport: { id: string; structuredData: ReportData; updatedAt: string } | undefined;
     let mutated = false;
     let usedModel = "";
     let usedProviderId: string | undefined;
@@ -341,8 +347,8 @@ Rules:
       toolActions,
       onGlobalMutate: (info) => {
         if (info.createdReportId) createdReportId = info.createdReportId;
-        if (info.updatedReportId && info.updatedData) {
-          updatedReport = { id: info.updatedReportId, structuredData: info.updatedData };
+        if (info.updatedReportId && info.updatedData && info.updatedAt) {
+          updatedReport = { id: info.updatedReportId, structuredData: info.updatedData, updatedAt: info.updatedAt };
         }
         if (info.mutated) mutated = true;
       },
@@ -522,7 +528,11 @@ Rules:
                 continue;
               }
               const beforeLen = toolActions.length;
+              const previousUpdate = updatedReport;
               const toolContent = await mcpSession!.callTool(tc.function.name, args);
+              if (updatedReport && updatedReport !== previousUpdate) {
+                sendEvent({ type: "report_saved", report: updatedReport });
+              }
               for (const action of toolActions.slice(beforeLen)) {
                 sendEvent({ type: "tool_action", action });
               }

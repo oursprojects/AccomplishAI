@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition, type CSSProperties } from "react";
+import { Sticker } from "./Sticker";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link, { useLinkStatus } from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -15,8 +16,8 @@ import {
   X,
 } from "@/components/icons/UiIcons";
 import { AppIcon } from "@/components/icons/AppIcon";
-import { fetchCachedTemplateBytes, prefetchTemplatePreview } from "@/lib/docx/client-cache";
-import { defaultReportFileName, DOCX_MIME, fillTemplate } from "@/lib/docx/fill";
+import { fetchCachedTemplateBytes } from "@/lib/docx/client-cache";
+import dynamic from "next/dynamic";
 import type { ReportArchiveFormat } from "@/lib/docx/report-archive";
 import { resolveTemplateTexts, type DetectedField } from "@/lib/docx/types";
 import {
@@ -26,13 +27,15 @@ import {
   inferNextWeekRange,
   normalizeDateToLongFormat,
   parseDisplayDate,
-  parseHoursNumber,
   parseIsoDate,
   resolveWeekCategory,
   resolveWeekNumber,
   toIsoDate,
   type ReportWeekCategory,
 } from "@/lib/internship-calendar";
+import { applySavedReport, listenForReports } from "@/lib/report-updates";
+import { InternshipProgress } from "./InternshipProgress";
+import { calculateOjtProgress, isReportReady } from "@/lib/ojt-progress";
 import { DAYS, type ReportData } from "@/lib/report-schema";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -50,8 +53,12 @@ import { toast } from "@/components/ui/toast";
 import { getNonWorkingWeekMondays, updateCalendarDay, type CalendarDay } from "@/lib/internship-calendar";
 import { RequestProgress, useOnline } from "@/components/ConnectionStatus";
 import { InternshipCalendar } from "./InternshipCalendar";
-import { QuickDocxPreviewModal } from "./QuickDocxPreviewModal";
 import { ReportIntegrityButton } from "./ReportIntegrityButton";
+
+const QuickDocxPreviewModal = dynamic(() => import("./QuickDocxPreviewModal").then(m => m.QuickDocxPreviewModal), {
+  loading: () => <p role="status">Opening preview…</p>,
+});
+
 
 export interface ReportSummary {
   id: string;
@@ -62,7 +69,7 @@ export interface ReportSummary {
   updated_at: string;
 }
 
-type SortMode = "newest" | "oldest" | "week_asc";
+type SortMode = "updated" | "newest" | "oldest" | "week_asc";
 type StatusFilter = "all" | "ready" | "draft";
 
 async function fetchAllReportsForArchive(signal: AbortSignal) {
@@ -86,14 +93,8 @@ function OpenReportIcon() {
     : <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-brand" strokeWidth={1.8} />;
 }
 
-function isReportReady(d: Partial<ReportData>): boolean {
-  const hasDates = Boolean(d.date_from?.trim() && d.date_to?.trim());
-  const hasTasks = DAYS.some((day) => Boolean(d[`${day}_accomplishments`]?.trim()));
-  const hasHours = Boolean(d.hours_this_week?.trim());
-  return hasDates && hasTasks && hasHours;
-}
-
 export function HistoryClient({
+  todayIso,
   initialReports,
   archiveNeedsMoreReports = false,
   canCreateReport,
@@ -104,6 +105,7 @@ export function HistoryClient({
   exportTemplate = null,
   profileSnapshot,
 }: {
+  todayIso: string;
   initialReports: ReportSummary[];
   archiveNeedsMoreReports?: boolean;
   maxReports?: number | null;
@@ -128,7 +130,12 @@ export function HistoryClient({
 }) {
   const router = useRouter();
   const online = useOnline();
+  const [previewReport, setPreviewReport] = useState<ReportSummary | null>(null);
   const [reports, setReports] = useState<ReportSummary[]>(initialReports);
+  useEffect(() => listenForReports((update) => {
+    setReports((rows) => applySavedReport(rows, update));
+    setPreviewReport((row) => row ? applySavedReport([row], update)[0] : null);
+  }), []);
   const [serverReports, setServerReports] = useState(initialReports);
   if (serverReports !== initialReports) {
     setServerReports(initialReports);
@@ -146,6 +153,7 @@ export function HistoryClient({
   const [sortMode, setSortMode] = useState<SortMode>("newest");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [weekFilter, setWeekFilter] = useState<string>("all");
+  const [filteredZip, setFilteredZip] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [archiveProgress, setArchiveProgress] = useState<{ format: ReportArchiveFormat; completed: number; total: number } | null>(null);
   const archiveController = useRef<AbortController | null>(null);
@@ -156,7 +164,6 @@ export function HistoryClient({
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [downloadingPdfId, setDownloadingPdfId] = useState<string | null>(null);
-  const [previewReport, setPreviewReport] = useState<ReportSummary | null>(null);
   const [cachedTemplateBytes, setCachedTemplateBytes] = useState<ArrayBuffer | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<{ id: string; title: string } | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
@@ -220,31 +227,13 @@ export function HistoryClient({
     })),
   });
 
-  useEffect(() => {
-    if (exportTemplate) {
-      prefetchTemplatePreview(exportTemplate.templateId, exportTemplate.templateVersion);
-    }
-  }, [exportTemplate]);
-
   useEffect(() => () => archiveController.current?.abort(), []);
 
-  // Compute OJT cumulative hours progress cleanly across reports
-  const ojtStats = useMemo(() => {
-    let maxTotal = 0;
-    let sumWeekly = 0;
-    for (const r of reports) {
-      const t = parseHoursNumber(r.structured_data.total_hours_worked);
-      const w = parseHoursNumber(r.structured_data.hours_this_week);
-      if (t !== null && t > maxTotal) maxTotal = t;
-      if (w !== null) sumWeekly += w;
-    }
-    const completed = Math.max(maxTotal, sumWeekly);
-    const pct = Math.min(100, Math.round((completed / Math.max(1, targetOjtHours)) * 100));
-    const remaining = Math.max(0, targetOjtHours - completed);
-    const avgPerWeek = reports.length > 0 && sumWeekly > 0 ? sumWeekly / reports.length : profileSnapshot?.default_daily_hours ? profileSnapshot.default_daily_hours * 5 : 40;
-    const estWeeksLeft = remaining > 0 ? Math.ceil(remaining / Math.max(8, avgPerWeek)) : 0;
-    return { completed, pct, remaining, estWeeksLeft };
-  }, [reports, targetOjtHours, profileSnapshot]);
+  const progress = useMemo(() => calculateOjtProgress({
+    startIso: startDate, todayIso, reports, holidayMondays, calendarDays,
+    target: targetOjtHours, dailyHours: profileSnapshot?.default_daily_hours ?? 8,
+  }), [startDate, todayIso, reports, holidayMondays, calendarDays, targetOjtHours, profileSnapshot?.default_daily_hours]);
+  const resume = reports.filter((r) => !isReportReady(r.structured_data)).sort((a,b) => b.updated_at.localeCompare(a.updated_at))[0];
 
   const visibleReports = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
@@ -269,6 +258,9 @@ export function HistoryClient({
         d.office,
         d.intern_name_last_first,
         r.raw_notes,
+        d.new_trainings, d.problems_encountered, d.solutions_done,
+        ...DAYS.map((day) => d[`${day}_accomplishments`]),
+        resolveWeekCategory({ dateFrom: d.date_from, dateTo: d.date_to, startDateIso: startDate, holidayMondays }).label,
       ]
         .filter(Boolean)
         .join(" ")
@@ -276,6 +268,7 @@ export function HistoryClient({
       return haystack.includes(normalizedQuery);
     });
 
+    if (sortMode === "updated") return list.sort((a, b) => b.updated_at.localeCompare(a.updated_at));
     if (sortMode === "oldest") {
       return [...list].sort((a, b) => a.created_at.localeCompare(b.created_at));
     }
@@ -376,6 +369,7 @@ export function HistoryClient({
     try {
       const bytes = await loadTemplateBytes();
       const customTexts = resolveTemplateTexts(exportTemplate.fields);
+      const { defaultReportFileName, DOCX_MIME, fillTemplate } = await import("@/lib/docx/fill");
       const filled = fillTemplate(bytes, report.structured_data, exportTemplate.fields, customTexts);
       const fileName = `${defaultReportFileName(report.structured_data, displayTitle)}.docx`;
       const copy = new Uint8Array(filled);
@@ -394,6 +388,7 @@ export function HistoryClient({
     try {
       const bytes = await loadTemplateBytes();
       const customTexts = resolveTemplateTexts(exportTemplate.fields);
+      const { fillTemplate } = await import("@/lib/docx/fill");
       const filled = fillTemplate(bytes, report.structured_data, exportTemplate.fields, customTexts);
       const { exportReportPdf } = await import("@/lib/docx/export-pdf");
       const savedName = await exportReportPdf({
@@ -416,11 +411,12 @@ export function HistoryClient({
     archiveController.current = controller;
     setArchiveProgress({ format, completed: 0, total: 0 });
     try {
-      const [templateBytes, { buildReportArchive }, pdf, archiveReports] = await Promise.all([
+      const [{ fillTemplate }, templateBytes, { buildReportArchive }, pdf, archiveReports] = await Promise.all([
+        import("@/lib/docx/fill"),
         loadTemplateBytes(),
         import("@/lib/docx/report-archive"),
         format === "pdf" ? import("@/lib/docx/export-pdf") : null,
-        archiveNeedsMoreReports ? fetchAllReportsForArchive(controller.signal) : reports,
+        filteredZip ? visibleReports : archiveNeedsMoreReports ? fetchAllReportsForArchive(controller.signal) : reports,
       ]);
       controller.signal.throwIfAborted();
       const total = archiveReports.length;
@@ -570,7 +566,7 @@ export function HistoryClient({
     <div className="reports-page">
       <div className="reports-masthead">
         <header className="reports-intro">
-          <h1>My Reports</h1>
+          <h1 className="page-title">My Reports</h1>
           <p>{nextWeekPreview
             ? `Next reporting week ${formatWeekRangeFromMondayIso(nextWeekPreview.mondayIso)?.shortRange ?? nextWeekPreview.fromText}`
             : "Create, review, and export your weekly accomplishment reports."}</p>
@@ -583,36 +579,13 @@ export function HistoryClient({
               {isCreatingReport ? <Loader2 className="size-4 animate-spin" /> : <AppIcon name="add-file" className="size-4" />}
               {isCreatingReport ? "Preparing report…" : nextWeekPreview ? `New Week ${nextWeekPreview.weekNumber} report` : "New report"}
             </Button>
+            {resume && <Button asChild variant="outline"><Link href={`/reports/${resume.id}`}><AppIcon name="edit" /> Resume draft</Link></Button>}
             <PwaInstallButton className="text-brand-strong" />
           </div>
+          {!canCreateReport && <p className="text-sm">Report limit reached. Ask your admin for more space.</p>}
         </header>
 
-        <section className="reports-hours" aria-labelledby="report-hours">
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-            <h2 id="report-hours" className="text-base font-semibold">Internship hours</h2>
-            <Link href="/profile" className="report-text-link">Edit target</Link>
-          </div>
-          <div className="reports-hours-layout">
-            <div
-              className="reports-hours-ring"
-              style={{ "--hours-progress": `${ojtStats.pct}%` } as CSSProperties}
-              role="progressbar"
-              aria-label="Hours toward your internship target"
-              aria-valuenow={ojtStats.pct}
-              aria-valuetext={`${ojtStats.completed} of ${targetOjtHours} hours`}
-            >
-              <span>{ojtStats.pct}%</span>
-            </div>
-            <div className="space-y-1">
-              <p className="reports-hours-count"><strong>{ojtStats.completed}</strong><span> / {targetOjtHours} hours</span></p>
-              <p className="text-sm text-secondary-ink">
-                {ojtStats.remaining === 0
-                  ? "Target reached"
-                  : `${ojtStats.remaining} hours left · About ${ojtStats.estWeeksLeft} more week${ojtStats.estWeeksLeft === 1 ? "" : "s"}`}
-              </p>
-            </div>
-          </div>
-        </section>
+        <InternshipProgress progress={progress} compact />
       </div>
 
       {isCreatingReport && <RequestProgress label="Preparing your report…" slowLabel="Still preparing your report. Keep this page open while it loads." />}
@@ -701,7 +674,7 @@ export function HistoryClient({
             )}
           </div>
           {exportTemplate && reports.length > 0 && (
-            <Button type="button" variant="outline" aria-haspopup="dialog" disabled={isBusy} onClick={() => setArchiveOpen(true)}>
+            <Button type="button" variant="outline" aria-haspopup="dialog" disabled={isBusy} onClick={() => { setFilteredZip(visibleReports.length > 0 && visibleReports.length < reports.length); setArchiveOpen(true); }}>
               <AppIcon name="archive" className="size-4" />
               Download ZIP
             </Button>
@@ -716,8 +689,8 @@ export function HistoryClient({
                 type="search"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                aria-label="Search report titles and notes"
-                placeholder="Search reports"
+                aria-label="Search titles, weeks, notes and accomplishments"
+                placeholder="Find tasks, notes or weeks"
                 className="min-h-11 pl-9"
               />
             </div>
@@ -741,6 +714,7 @@ export function HistoryClient({
                 className="ui-field min-h-11 cursor-pointer text-sm"
               >
                 <option value="newest">Newest first</option>
+                <option value="updated">Recently edited</option>
                 <option value="oldest">Oldest first</option>
                 <option value="week_asc">By report week</option>
               </select>
@@ -757,6 +731,9 @@ export function HistoryClient({
                   {status === "all" ? "All reports" : status === "ready" ? "Ready" : "Drafts"}
                 </button>
               ))}
+              {(query || statusFilter !== "all" || weekFilter !== "all") && (
+                <button type="button" onClick={() => { setQuery(""); setStatusFilter("all"); setWeekFilter("all"); }}>Clear filters</button>
+              )}
             </div>
           </div>
         )}
@@ -775,7 +752,7 @@ export function HistoryClient({
           </div>
         ) : visibleReports.length === 0 ? (
           <div className="reports-empty" role="status">
-            <AppIcon name="search" className="size-6 text-brand" />
+            <Sticker design="folder" />
             <div>
               <h3>No matching reports</h3>
               <p>Try a shorter search or clear your filters.</p>
@@ -802,6 +779,9 @@ export function HistoryClient({
                     const dateFallback = [d.date_from, d.date_to].filter(Boolean).join(" – ") || "Untitled Weekly Report";
                     const displayTitle = report.title.trim() || (wkNum !== null ? `Week ${wkNum}` : dateFallback);
                     const ready = isReportReady(d);
+                    const firstTask = DAYS.map((day) => d[`${day}_accomplishments`]?.trim()).find(Boolean)?.split("\n")[0];
+                    const rowLabel = displayTitle.toLowerCase() === group.meta.shortLabel.toLowerCase()
+                      ? firstTask || "Add accomplishments" : displayTitle;
                     const isDetailsOpen = Boolean(expandedIds[report.id]);
                     const created = new Date(report.created_at).toLocaleDateString(undefined, {
                       year: "numeric",
@@ -854,8 +834,8 @@ export function HistoryClient({
                             </form>
                           ) : (
                             <h4 className="report-entry-title">
-                              <Link href={`/reports/${report.id}`}>
-                                <span>{displayTitle}</span>
+                              <Link href={`/reports/${report.id}`} aria-label={rowLabel === displayTitle ? `Open ${displayTitle}` : `Open ${displayTitle} · ${rowLabel}`}>
+                                <span className="line-clamp-2">{rowLabel}</span>
                                 <OpenReportIcon />
                               </Link>
                             </h4>
@@ -998,11 +978,18 @@ export function HistoryClient({
       <Dialog open={archiveOpen} onOpenChange={(open) => { if (!archiveProgress) setArchiveOpen(open); }}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Download all reports</DialogTitle>
+            <DialogTitle>Download reports</DialogTitle>
             <DialogDescription>
-              Includes every saved report, regardless of filters.
+              Choose a format to download your reports in one ZIP file.
             </DialogDescription>
           </DialogHeader>
+          {!archiveProgress && visibleReports.length > 0 && visibleReports.length < reports.length && (
+            <fieldset className="flex flex-wrap gap-x-5 px-5 text-sm">
+              <legend className="sr-only">Reports to include</legend>
+              <label className="flex min-h-11 items-center gap-2"><input type="radio" name="scope" checked={filteredZip} onChange={() => setFilteredZip(true)} /> Filtered ({visibleReports.length})</label>
+              <label className="flex min-h-11 items-center gap-2"><input type="radio" name="scope" checked={!filteredZip} onChange={() => setFilteredZip(false)} /> All reports</label>
+            </fieldset>
+          )}
           {archiveProgress ? (
             <div className="space-y-3 px-5 pb-4" role="status">
               <p className="text-sm text-secondary-ink">
@@ -1018,12 +1005,12 @@ export function HistoryClient({
             <div className="divide-y divide-line px-5">
               <button type="button" className="archive-choice" onClick={() => void handleExportAllZip("docx")}>
                 <AppIcon name="word" className="size-6" />
-                <span><strong>All Word files</strong><small>Editable .docx reports</small></span>
+                <span><strong>Word documents</strong><small>Editable .docx reports</small></span>
                 <AppIcon name="download" className="size-4" />
               </button>
               <button type="button" className="archive-choice" onClick={() => void handleExportAllZip("pdf")}>
                 <AppIcon name="pdf" className="size-6" />
-                <span><strong>All PDFs</strong><small>Print-ready .pdf reports</small></span>
+                <span><strong>PDF documents</strong><small>Print-ready .pdf reports</small></span>
                 <AppIcon name="download" className="size-4" />
               </button>
             </div>

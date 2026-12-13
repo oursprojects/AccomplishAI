@@ -257,7 +257,7 @@ export function InternshipCalendar({
                 setEditingHolidays(false);
                 setCustomRangeOpen((v) => !v);
               }}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${customRangeOpen && !editingHolidays
+              className={`inline-flex items-center min-h-10 gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${customRangeOpen && !editingHolidays
                 ? "border-foreground bg-foreground text-canvas"
                 : "border-control bg-white text-secondary-ink hover:bg-inset"
                 }`}
@@ -275,7 +275,7 @@ export function InternshipCalendar({
                 setEditingHolidays((v) => !v);
                 setDraftDay(null);
               }}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${editingHolidays
+              className={`inline-flex items-center min-h-10 gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${editingHolidays
                 ? "border-warning-line bg-warning-soft text-warning"
                 : "border-control bg-white text-secondary-ink hover:bg-inset"
                 }`}
@@ -388,7 +388,7 @@ export function InternshipCalendar({
       </div>
 
       {/* Calendar grid */}
-      <div className="grid grid-cols-7 gap-1">
+      <div className="grid grid-cols-7 gap-0.5 sm:gap-1">
         {gridDays.map((d) => {
           const iso = toIsoDate(d);
           const monIso = toIsoDate(getMondayOfWeek(d));
@@ -418,7 +418,7 @@ export function InternshipCalendar({
               aria-current={isToday ? "date" : undefined}
               aria-pressed={editingHolidays ? draftDay?.date === iso : undefined}
               title={accessibleDate}
-              className={`relative flex flex-col items-center justify-center min-h-10 rounded-lg py-1 text-xs transition-colors cursor-pointer aria-pressed:ring-2 aria-pressed:ring-brand disabled:opacity-60 ${isSelectedDay
+              className={`relative flex flex-col items-center justify-center min-w-0 min-h-11 rounded-md py-1 text-sm transition-colors cursor-pointer aria-pressed:ring-2 aria-pressed:ring-brand disabled:opacity-60 ${isSelectedDay
                 ? "bg-brand text-white font-medium"
                 : isDayOff
                   ? "bg-warning-soft text-warning border border-dashed border-warning-line font-medium"

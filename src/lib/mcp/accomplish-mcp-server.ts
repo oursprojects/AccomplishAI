@@ -66,6 +66,7 @@ export interface AccomplishMcpSessionState {
     mutated?: boolean;
     updatedReportId?: string;
     updatedData?: ReportData;
+    updatedAt?: string;
   }) => void;
 }
 
@@ -518,6 +519,7 @@ export function createAccomplishMcpServer(ctx: AccomplishMcpSessionState): McpSe
       let targetData =
         ctx.workingData && (!normalizedReportId || normalizedReportId === ctx.reportId) ? ctx.workingData : undefined;
       let persistDirectly = false;
+      let revision = "";
 
       if (!targetData) {
         if (!targetId) {
@@ -525,12 +527,13 @@ export function createAccomplishMcpServer(ctx: AccomplishMcpSessionState): McpSe
         }
         const { data: existing, error } = await ctx.supabase
           .from("reports")
-          .select("structured_data")
+          .select("structured_data, updated_at")
           .eq("id", targetId)
           .eq("user_id", ctx.user.id)
           .maybeSingle();
         if (error || !existing) return jsonContent({ error: error?.message ?? "Report not found." });
         targetData = reportDataSchema.parse(existing.structured_data ?? {});
+        revision = existing.updated_at;
         persistDirectly = true;
       }
 
@@ -543,32 +546,28 @@ export function createAccomplishMcpServer(ctx: AccomplishMcpSessionState): McpSe
       let defaultVerifier = ctx.defaultVerifier ?? "";
       let startIso = ctx.startIso ?? null;
 
+      const priorHours = new Map<string, number>();
       if (persistDirectly) {
-        const [{ data: profile }, { data: recent }] = await Promise.all([
+        const [{ data: profile }, recent] = await Promise.all([
           ctx.supabase
             .from("profiles")
             .select("default_verifier, internship_start_date")
             .eq("id", ctx.user.id)
             .maybeSingle(),
-          ctx.supabase
-            .from("reports")
-            .select("id, title, structured_data, created_at")
-            .eq("user_id", ctx.user.id)
-            .order("created_at", { ascending: false })
-            .limit(20),
+          listSavedReports(ctx.supabase, ctx.user.id),
         ]);
         defaultVerifier = profile?.default_verifier ?? "";
         startIso = profile?.internship_start_date ?? null;
         occupiedMondays = new Map<string, string>();
-        const others = (recent ?? []).filter((r) => r.id !== targetId);
-        if (others[0]) {
-          const latestParsed = reportDataSchema.parse(others[0].structured_data ?? {});
-          prevTotalNum = parseHoursNumber(latestParsed.total_hours_worked) ?? 0;
-        }
+        const others = recent.filter((r) => r.id !== targetId);
         for (const r of others) {
           const parsed = reportDataSchema.parse(r.structured_data ?? {});
           const mon = getReportWeekMondayIso(parsed.date_from, parsed.date_to);
-          if (mon) occupiedMondays.set(mon, r.title || parsed.date_from);
+          if (mon) {
+            occupiedMondays.set(mon, r.title || parsed.date_from);
+            const total = parseHoursNumber(parsed.total_hours_worked);
+            if (total !== null) priorHours.set(mon, total);
+          }
         }
       }
 
@@ -609,6 +608,11 @@ export function createAccomplishMcpServer(ctx: AccomplishMcpSessionState): McpSe
       if (changed.includes("hours_this_week") && !changed.includes("total_hours_worked")) {
         const weekHoursNum = parseHoursNumber(targetData.hours_this_week);
         if (weekHoursNum !== null) {
+          if (persistDirectly) {
+            const targetMonday = getReportWeekMondayIso(targetData.date_from, targetData.date_to);
+            const prior = [...priorHours.keys()].filter(day => !targetMonday || day < targetMonday).sort().at(-1);
+            prevTotalNum = prior ? priorHours.get(prior) ?? 0 : 0;
+          }
           const autoTotal = String(prevTotalNum + weekHoursNum);
           if (autoTotal !== targetData.total_hours_worked) {
             targetData.total_hours_worked = autoTotal;
@@ -628,17 +632,20 @@ export function createAccomplishMcpServer(ctx: AccomplishMcpSessionState): McpSe
         }
       }
 
-      if (changed.length > 0) {
-        ctx.toolActions?.push(`Updated ${changed.length} field${changed.length === 1 ? "" : "s"}`);
-      }
-
       if (persistDirectly && targetId && changed.length > 0) {
-        await ctx.supabase
+        const { data: saved, error } = await ctx.supabase
           .from("reports")
           .update({ structured_data: targetData as unknown as Json })
           .eq("id", targetId)
-          .eq("user_id", ctx.user.id);
-        ctx.onGlobalMutate?.({ mutated: true, updatedReportId: targetId, updatedData: targetData });
+          .eq("user_id", ctx.user.id)
+          .eq("updated_at", revision)
+          .select("updated_at")
+          .maybeSingle();
+        if (error || !saved) return jsonContent({ error: "Report could not be saved. Read the latest report before retrying." });
+        ctx.onGlobalMutate?.({ mutated: true, updatedReportId: targetId, updatedData: targetData, updatedAt: saved.updated_at });
+      }
+      if (changed.length > 0) {
+        ctx.toolActions?.push(`Updated ${changed.length} field${changed.length === 1 ? "" : "s"}`);
       }
 
       return jsonContent({
@@ -673,17 +680,19 @@ export function createAccomplishMcpServer(ctx: AccomplishMcpSessionState): McpSe
       let targetData =
         ctx.workingData && (!normalizedReportId || normalizedReportId === ctx.reportId) ? ctx.workingData : undefined;
       let persistDirectly = false;
+      let revision = "";
 
       if (!targetData) {
         if (!targetId) return jsonContent({ error: "No active report_id provided." });
         const { data: existing, error } = await ctx.supabase
           .from("reports")
-          .select("structured_data")
+          .select("structured_data, updated_at")
           .eq("id", targetId)
           .eq("user_id", ctx.user.id)
           .maybeSingle();
         if (error || !existing) return jsonContent({ error: error?.message ?? "Report not found." });
         targetData = reportDataSchema.parse(existing.structured_data ?? {});
+        revision = existing.updated_at;
         persistDirectly = true;
       }
 
@@ -703,17 +712,20 @@ export function createAccomplishMcpServer(ctx: AccomplishMcpSessionState): McpSe
         }
       }
 
-      if (cleared.length > 0) {
-        ctx.toolActions?.push(`Cleared ${cleared.length} field${cleared.length === 1 ? "" : "s"}`);
-      }
-
       if (persistDirectly && targetId && cleared.length > 0) {
-        await ctx.supabase
+        const { data: saved, error } = await ctx.supabase
           .from("reports")
           .update({ structured_data: targetData as unknown as Json })
           .eq("id", targetId)
-          .eq("user_id", ctx.user.id);
-        ctx.onGlobalMutate?.({ mutated: true, updatedReportId: targetId, updatedData: targetData });
+          .eq("user_id", ctx.user.id)
+          .eq("updated_at", revision)
+          .select("updated_at")
+          .maybeSingle();
+        if (error || !saved) return jsonContent({ error: "Report could not be saved. Read the latest report before retrying." });
+        ctx.onGlobalMutate?.({ mutated: true, updatedReportId: targetId, updatedData: targetData, updatedAt: saved.updated_at });
+      }
+      if (cleared.length > 0) {
+        ctx.toolActions?.push(`Cleared ${cleared.length} field${cleared.length === 1 ? "" : "s"}`);
       }
 
       return jsonContent({
