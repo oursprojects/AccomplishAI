@@ -8,6 +8,12 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 export type Database = {
   public: {
     Tables: {
+      ilearn_queue: {
+        Row: {report_id:string; user_id:string; connection_id:string; run_at:string; week:number; payload:string|null; state:string; updated_at:string};
+        Insert: {report_id:string; user_id:string; connection_id:string; run_at:string; week:number; payload:string; state?:string; updated_at?:string};
+        Update: Partial<Database["public"]["Tables"]["ilearn_queue"]["Row"]>;
+        Relationships: [];
+      };
       profiles: {
         Row: {
           id: string;

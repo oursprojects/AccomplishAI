@@ -14,13 +14,13 @@ import Loading from "./loading";
 async function ReportsHomeContent({
   searchParams,
 }: {
-  searchParams: Promise<{ reportId?: string }>;
+  searchParams: Promise<{ reportId?: string; sendToIlearn?:string }>;
 }) {
   await connection();
   const { supabase, user } = await getFastUser();
   if (!user) redirect("/login");
 
-  const { reportId } = await searchParams;
+  const { reportId,sendToIlearn } = await searchParams;
   if (reportId) {
     redirect(`/reports/${encodeURIComponent(reportId)}`);
   }
@@ -56,6 +56,7 @@ async function ReportsHomeContent({
     <AppShell userEmail={user.email ?? ""} quota={quota}>
       <HistoryClient
         todayIso={getManilaTodayIso()}
+        initialIlearnId={sendToIlearn}
         initialReports={reports}
         archiveNeedsMoreReports={quota.reportsCount > reports.length}
         maxReports={quota.maxReports}

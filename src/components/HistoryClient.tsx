@@ -55,6 +55,7 @@ import { RequestProgress, useOnline } from "@/components/ConnectionStatus";
 import { InternshipCalendar } from "./InternshipCalendar";
 import { ReportIntegrityButton } from "./ReportIntegrityButton";
 
+const IlearnDialog = dynamic(() => import("./IlearnDialog").then(m => m.IlearnDialog));
 const QuickDocxPreviewModal = dynamic(() => import("./QuickDocxPreviewModal").then(m => m.QuickDocxPreviewModal), {
   loading: () => <p role="status">Opening preview…</p>,
 });
@@ -94,6 +95,7 @@ function OpenReportIcon() {
 }
 
 export function HistoryClient({
+  initialIlearnId,
   todayIso,
   initialReports,
   archiveNeedsMoreReports = false,
@@ -105,6 +107,7 @@ export function HistoryClient({
   exportTemplate = null,
   profileSnapshot,
 }: {
+  initialIlearnId?:string;
   todayIso: string;
   initialReports: ReportSummary[];
   archiveNeedsMoreReports?: boolean;
@@ -130,12 +133,14 @@ export function HistoryClient({
 }) {
   const router = useRouter();
   const online = useOnline();
+  const [ilearnId, setIlearnId] = useState<string | null>(initialIlearnId??null);
   const [previewReport, setPreviewReport] = useState<ReportSummary | null>(null);
   const [reports, setReports] = useState<ReportSummary[]>(initialReports);
   useEffect(() => listenForReports((update) => {
     setReports((rows) => applySavedReport(rows, update));
     setPreviewReport((row) => row ? applySavedReport([row], update)[0] : null);
   }), []);
+  const ilearnReport = ilearnId ? reports.find(row => row.id === ilearnId) : undefined;
   const [serverReports, setServerReports] = useState(initialReports);
   if (serverReports !== initialReports) {
     setServerReports(initialReports);
@@ -382,21 +387,22 @@ export function HistoryClient({
     }
   }
 
+  async function makePdfOptions(report: ReportSummary, reportTitle: string) {
+    if (!exportTemplate) throw new Error("Choose a report template before exporting.");
+    const [bytes, {fillTemplate}] = await Promise.all([loadTemplateBytes(), import("@/lib/docx/fill")]);
+    const customTexts = resolveTemplateTexts(exportTemplate.fields);
+    const filledBytes = fillTemplate(bytes, report.structured_data, exportTemplate.fields, customTexts);
+    return {filledBytes, customTexts, data:report.structured_data, reportTitle};
+  }
+
   async function handleQuickDownloadPdf(report: ReportSummary, displayTitle: string) {
     if (!exportTemplate || isBusy) return;
     setDownloadingPdfId(report.id);
     try {
-      const bytes = await loadTemplateBytes();
-      const customTexts = resolveTemplateTexts(exportTemplate.fields);
-      const { fillTemplate } = await import("@/lib/docx/fill");
-      const filled = fillTemplate(bytes, report.structured_data, exportTemplate.fields, customTexts);
-      const { exportReportPdf } = await import("@/lib/docx/export-pdf");
-      const savedName = await exportReportPdf({
-        filledBytes: filled,
-        customTexts,
-        data: report.structured_data,
-        reportTitle: displayTitle,
-      });
+      const [options, { exportReportPdf }] = await Promise.all([
+        makePdfOptions(report, displayTitle), import("@/lib/docx/export-pdf"),
+      ]);
+      const savedName = await exportReportPdf(options);
       toast.success(`Downloaded single-page PDF ${savedName}`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not export PDF.");
@@ -913,6 +919,9 @@ export function HistoryClient({
                                       )}
                                       <span>{downloadingPdfId === report.id ? "Preparing PDF…" : "PDF"}</span>
                                     </Button>
+                                    <Button type="button" variant="ghost" disabled={isBusy} onClick={() => setIlearnId(report.id)}>
+                                      <AppIcon name="send" className="size-4" /> Send to iLearn
+                                    </Button>
                                   </>
                                 )}
 
@@ -1023,6 +1032,19 @@ export function HistoryClient({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {ilearnReport && exportTemplate && (
+        <IlearnDialog key={ilearnReport.id + ilearnReport.updated_at} report={ilearnReport}
+          week={resolveWeekNumber(startDate, ilearnReport.structured_data.date_from ?? "", holidayMondays)}
+          header={profileSnapshot?.name_last_first ?? ""}
+          renderPdf={async () => {
+            const [options, {renderReportPdf}] = await Promise.all([
+              makePdfOptions(ilearnReport, ilearnReport.title), import("@/lib/docx/export-pdf"),
+            ]);
+            return renderReportPdf(options);
+          }}
+          close={() => setIlearnId(null)} />
+      )}
 
       {/* Quick Document Preview Modal directly from My Reports */}
       {exportTemplate && previewReport && (

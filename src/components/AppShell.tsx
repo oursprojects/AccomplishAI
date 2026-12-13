@@ -47,6 +47,7 @@ interface NavItem {
 const BASE_NAV: NavItem[] = [
   { href: "/dashboard", label: "Dashboard", iconName: "analytics" },
   { href: "/", label: "My Reports", iconName: "document", matchPrefix: "/reports" },
+  { href: "/ilearn", label: "iLearn", iconName: "checklist" },
   { href: "/template", label: "Template", iconName: "template" },
   { href: "/profile", label: "Profile", iconName: "profile" },
 ];
@@ -343,10 +344,10 @@ export function AppShell({
       </header>
 
       {!pathname.startsWith("/reports/") && (
-        <nav aria-label="Workspace shortcuts" className="flex items-stretch border-b border-line bg-surface px-1 lg:hidden">
+        <nav aria-label="Workspace shortcuts" className="flex items-stretch overflow-x-auto border-b border-line bg-surface px-1 lg:hidden">
           {navItems.map((item) => (
             <Link key={item.href} href={item.href} aria-current={isNavActive(item) ? "page" : undefined}
-              className="flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 border-b-2 border-transparent px-0.5 text-center text-[11px] font-semibold text-secondary-ink aria-[current=page]:border-brand aria-[current=page]:text-brand sm:flex-row sm:gap-2 sm:text-sm">
+              className="flex min-h-14 min-w-[3.5rem] flex-1 flex-col items-center justify-center gap-1 border-b-2 border-transparent px-0.5 text-center text-[11px] font-semibold text-secondary-ink aria-[current=page]:border-brand aria-[current=page]:text-brand sm:flex-row sm:gap-2 sm:text-sm">
               <AppIcon name={item.iconName} />
               {item.href === "/" ? "Reports" : item.href === "/dashboard" ? "Overview" : item.label}
             </Link>

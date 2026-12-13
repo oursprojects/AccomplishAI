@@ -1,0 +1,28 @@
+name: Check iLearn
+on:
+  schedule:
+    - cron: '8,23,38,53 * * * *'
+  workflow_dispatch:
+permissions:
+  id-token: write
+concurrency:
+  group: ilearn
+  cancel-in-progress: false
+jobs:
+  check:
+    if: github.repository == 'oursprojects/AccomplishAI' && github.ref == 'refs/heads/main' && github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Run authorized checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          url=https://accomplishai.vercel.app/api/ilearn/sync
+          offset=0
+          while [[ "$offset" =~ ^[0-9]+$ ]]; do
+            token=$(curl --fail --silent --show-error --max-time 15 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$url" | jq -er .value)
+            echo "::add-mask::$token"
+            offset=$(curl --fail --silent --show-error --max-time 200 -X POST -H "Authorization: Bearer $token" "$url?offset=$offset" | jq -r .next)
+          done
+          test "$offset" = null
