@@ -345,7 +345,7 @@ export function DashboardClient({
                           isLatestWeek
                             ? "bg-brand group-hover:bg-brand-strong"
                             : item.ready
-                              ? "bg-[#7497d6] group-hover:bg-brand-strong"
+                              ? "bg-[#397ea0] group-hover:bg-brand-strong"
                               : "bg-brand-line group-hover:bg-brand-strong"
                         }`}
                         style={{ height: `${heightPct}%` }}

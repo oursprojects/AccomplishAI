@@ -94,7 +94,7 @@ export function Toaster() {
     <div
       aria-live="polite"
       aria-label="Notifications"
-      className="pointer-events-none fixed bottom-4 right-4 left-4 sm:left-auto sm:w-96 z-[60] flex flex-col gap-2"
+      className="workspace-toasts pointer-events-none fixed bottom-4 right-4 left-4 sm:left-auto sm:w-96 z-[60] flex flex-col gap-2"
     >
       {items.map((item) => {
         const isSuccess = item.tone === "success";

@@ -44,7 +44,7 @@ async function AdminContent() {
 
   return (
     <AppShell userEmail={user.email ?? ""} quota={quota}>
-      <div className="workspace-page grid-cols-1">
+      <div className="workspace-page admin-journal grid-cols-1">
         <PageHeading title="Administration" description="Manage access requests, AI connections, and workspace limits." />
         <nav aria-label="Administration sections" className="flex flex-wrap gap-x-6 text-sm font-semibold text-brand-strong">
           <a href="#requests" className="py-2 hover:underline">Access requests</a>

@@ -594,12 +594,13 @@ export function AdminRequestsAndProviders({
               )}
             </div>
 
-            <div className="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center">
+            <div className="grid min-w-0 gap-1.5 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center sm:gap-x-3">
               <label htmlFor="ai-routing-mode" className="text-xs font-medium text-secondary-ink">
                 Routing:
               </label>
               <select
                 id="ai-routing-mode"
+                aria-describedby="ai-routing-description"
                 disabled={savingProviders || !initialProvidersConfig.schemaReady}
                 value={routingMode}
                 onChange={(e) => {
@@ -609,9 +610,12 @@ export function AdminRequestsAndProviders({
                 }}
                 className="min-h-11 w-full min-w-0 cursor-pointer rounded-lg border border-control bg-white px-2.5 py-1.5 text-base font-medium text-foreground sm:min-h-9 sm:w-auto sm:max-w-full sm:text-xs"
               >
-                <option value="manual">Manual Priority &amp; Fallback</option>
-                <option value="auto">Auto Choose (Smart Provider Rotation)</option>
+                <option value="manual">Manual priority</option>
+                <option value="auto">Automatic</option>
               </select>
+              <p id="ai-routing-description" className="text-xs leading-relaxed text-secondary-ink sm:col-span-2">
+                {routingMode === "auto" ? "Rotate between available providers." : "Use your provider order and fallback rules."}
+              </p>
             </div>
           </div>
         </div>

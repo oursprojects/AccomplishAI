@@ -418,7 +418,7 @@ export function AdminClient({
       </div>
 
       {/* Summary metrics (clean figures + comparison, zero decorative progress bars) */}
-      <div className="workspace-section grid gap-x-6 gap-y-4 min-[420px]:grid-cols-2 xl:grid-cols-4">
+      <div className="admin-totals workspace-section grid gap-x-6 gap-y-4 min-[420px]:grid-cols-2 xl:grid-cols-4">
         <div className="workspace-record space-y-1.5">
           <div className="flex items-center justify-between text-xs font-medium text-secondary-ink">
             <span>Registered Interns</span>

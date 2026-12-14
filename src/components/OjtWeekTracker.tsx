@@ -46,7 +46,7 @@ export function OjtWeekTracker({ weeks, hasStartDate, busy, creatingTarget, canC
         {rows.length === 0 && <p role="status" className="text-sm text-secondary-ink">{filter === "draft" ? "No unfinished drafts in these weeks." : "Every finished workweek has a report."}</p>}
         {rows.length > 0 && <ul className="max-h-80 divide-y divide-line overflow-y-auto pr-1" aria-label={filter === "missing" ? "Missing reports" : "Internship report weeks"}>
           {rows.map((week) => (
-            <li key={week.mondayIso} className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2">
+            <li key={week.mondayIso} className="tracker-week flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2">
               <div className="min-w-0 flex-[1_1_9rem] space-y-0.5">
                 <div className="flex flex-wrap items-baseline gap-x-2 text-xs">
                   <span className="text-sm font-semibold">Week {week.weekNumber}</span>

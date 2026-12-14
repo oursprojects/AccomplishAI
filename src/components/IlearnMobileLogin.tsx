@@ -25,11 +25,10 @@ export function IlearnMobileLogin() {
   }
 
   return (
-    <section className="max-w-2xl space-y-3 border-t border-line pt-5" aria-label="Connect iLearn">
-      <h2 className="text-xl font-semibold">Bring your courses into AccomplishAI</h2>
+    <section className="school-start space-y-3" aria-label="Connect iLearn">
+      <h2 className="text-xl font-semibold">Connect your courses</h2>
       <p className="text-secondary-ink">
-        Connect once through iLearn’s Google sign-in to see assignments and school updates on all your devices.
-        Your browser must first be able to open AccomplishAI links.
+        Sign in through iLearn to see assignments and updates here. First, check that your browser can return to AccomplishAI.
       </p>
       {unavailable ? (
         <p role="status" className="border-l-2 border-brand pl-3">
@@ -54,7 +53,7 @@ export function IlearnMobileLogin() {
           </div>
         </>
       ) : (
-        <Button onClick={register}>
+        <Button variant="outline" onClick={register}>
           <AppIcon name="google" />
           Set up Google sign-in
         </Button>

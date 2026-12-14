@@ -117,7 +117,7 @@ function HeaderClock({ compact = false }: { compact?: boolean }) {
   if (!text) return null;
   return (
     <span
-      className="inline-flex items-center gap-1.5 font-mono text-xs text-secondary-ink tabular-nums"
+      className="workspace-clock inline-flex items-center gap-1.5 font-mono text-xs text-secondary-ink tabular-nums"
       title="Current local date and time"
     >
       <AppIcon name="clock" className="size-3.5 text-muted-ink" />
@@ -273,7 +273,7 @@ export function AppShell({
     navItems.find((i) => isNavActive(i))?.label ?? "Accomplish AI";
 
   return (
-    <div className="relative min-h-dvh flex flex-col lg:flex-row bg-canvas text-foreground overflow-x-clip">
+    <div className="journal-shell relative min-h-dvh flex flex-col lg:flex-row bg-canvas text-foreground overflow-x-clip">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 rounded-lg bg-foreground px-3 py-2 text-xs font-medium text-canvas shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
@@ -293,7 +293,7 @@ export function AppShell({
       )}
 
       {/* Mobile top bar */}
-      <header className="lg:hidden sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-line bg-surface px-3 h-16">
+      <header className="phone-header lg:hidden sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-line bg-surface px-3 h-16">
         <div className="flex items-center gap-2 min-w-0">
           <button
             type="button"
@@ -316,7 +316,7 @@ export function AppShell({
               height={32}
               className="size-8 rounded-ui object-contain shrink-0"
             />
-            <span className="text-sm font-medium tracking-tight truncate">{pathname.startsWith("/reports/") ? "Editor" : "Accomplish AI"}</span>
+            <span className="font-heading text-base font-semibold tracking-tight truncate">{pathname.startsWith("/reports/") ? "Editor" : "Accomplish AI"}</span>
           </Link>
         </div>
 
@@ -344,10 +344,10 @@ export function AppShell({
       </header>
 
       {!pathname.startsWith("/reports/") && (
-        <nav aria-label="Workspace shortcuts" className="flex items-stretch overflow-x-auto border-b border-line bg-surface px-1 lg:hidden">
+        <nav aria-label="Workspace shortcuts" className="phone-index lg:hidden">
           {navItems.map((item) => (
             <Link key={item.href} href={item.href} aria-current={isNavActive(item) ? "page" : undefined}
-              className="flex min-h-14 min-w-[3.5rem] flex-1 flex-col items-center justify-center gap-1 border-b-2 border-transparent px-0.5 text-center text-[11px] font-semibold text-secondary-ink aria-[current=page]:border-brand aria-[current=page]:text-brand sm:flex-row sm:gap-2 sm:text-sm">
+              className="phone-destination">
               <AppIcon name={item.iconName} />
               {item.href === "/" ? "Reports" : item.href === "/dashboard" ? "Overview" : item.label}
             </Link>
@@ -462,7 +462,7 @@ export function AppShell({
       {/* Desktop sticky sidebar */}
       <aside
         aria-label="Sidebar navigation"
-        className={`z-20 hidden lg:flex sticky top-0 h-dvh overflow-y-auto shrink-0 flex-col justify-between gap-6 border-r border-line bg-surface ${collapsed ? "w-[72px] p-3" : "w-60 p-4"
+        data-folded={collapsed} className={`journal-binding z-20 hidden lg:flex sticky top-0 h-dvh overflow-y-auto shrink-0 flex-col justify-between gap-6 border-r border-line bg-surface ${collapsed ? "w-[72px] p-3" : "w-60 p-4"
           }`}
       >
         <div className="space-y-4">
@@ -483,7 +483,7 @@ export function AppShell({
                   <span className="block font-heading text-lg font-semibold leading-none tracking-tight text-foreground truncate">
                     Accomplish AI
                   </span>
-                  <span className="mt-1 block text-xs text-muted-ink truncate">Weekly Report</span>
+                  <span className="mt-1 block text-xs text-muted-ink truncate">Intern workspace</span>
                 </div>
               </Link>
             )}
@@ -536,7 +536,7 @@ export function AppShell({
           </nav>
         </div>
 
-        <div className="pt-3 space-y-2">
+        <div className="binding-account pt-3 space-y-2">
           <Separator />
           {!collapsed && (
             <div className="min-w-0 px-1 py-2">
@@ -562,8 +562,8 @@ export function AppShell({
           </Button>
 
           {!collapsed && (
-            <div className="flex flex-col items-center gap-1 pt-1 text-center text-xs leading-snug text-muted-ink">
-              <span>Mike Ryno Santiago · DNX Intern</span>
+            <div className="binding-credit">
+              <span>Mike Ryno Santiago · DNX</span>
               <a
                 href="https://www.facebook.com/Itsmike.santiago/"
                 target="_blank"
@@ -580,9 +580,9 @@ export function AppShell({
 
       {/* Main workspace canvas */}
       <div className="relative z-10 flex-1 min-w-0 flex flex-col">
-        <header className="hidden lg:flex sticky top-0 z-20 h-14 items-center justify-between border-b border-line bg-surface px-[var(--page-inline)]">
+        <header className="journal-utility hidden lg:flex sticky top-0 z-20 h-14 items-center justify-between border-b border-line bg-surface px-[var(--page-inline)]">
           <div className="flex items-center gap-3">
-            <span className="text-sm font-medium text-foreground">{currentLabel}</span>
+            <span className="utility-location text-sm font-semibold text-foreground"><AppIcon name={navItems.find(isNavActive)?.iconName ?? "document"} />{currentLabel}</span>
             {quota && !quota.isAdmin && (
               <span className="font-mono text-xs text-muted-ink tabular-nums">
                 {quota.reportsCount}

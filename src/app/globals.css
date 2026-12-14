@@ -1,30 +1,35 @@
 @import "tailwindcss";
+@import "./journal.css";
 
 @theme {
-  --color-canvas: #f8fafd;
-  --color-surface: #fff;
-  --color-inset: #edf1f6;
-  --color-hover-surface: #e2e9f3;
-  --color-foreground: #14263a;
-  --color-secondary-ink: #40546b;
-  --color-muted-ink: #576a80;
-  --color-ink-hover: #1d3550;
-  --color-line: #d8e1ec;
-  --color-control: #7b8da3;
-  --color-brand: #234cb4;
-  --color-brand-strong: #193681;
-  --color-brand-soft: #e9f0ff;
-  --color-brand-line: #bcccf2;
-  --color-positive: #176247;
-  --color-positive-soft: #eaf5ef;
-  --color-positive-line: #b8d9c7;
+  --color-canvas: #fffcf5;
+  --color-surface: #ffffff;
+  --color-inset: #edf2f5;
+  --color-hover-surface: #e2ebf2;
+  --color-foreground: #102d46;
+  --color-secondary-ink: #40576a;
+  --color-muted-ink: #52687b;
+  --color-ink-hover: #0a2a46;
+  --color-line: #d3dfe4;
+  --color-control: #8296a6;
+  --color-brand: #1753ac;
+  --color-brand-strong: #123f86;
+  --color-brand-soft: #e6effc;
+  --color-brand-line: #b6ceec;
+  --color-binding: #103652;
+  --color-page: #fffcf5;
+  --color-index: #ffad64;
+  --color-sky: #e1f1f6;
+  --color-positive: #0a675e;
+  --color-positive-soft: #e3f4ee;
+  --color-positive-line: #acdcd1;
   --color-warning: #813a12;
   --color-warning-soft: #fff0e4;
   --color-warning-line: #efbd97;
   --color-danger: #9b2828;
   --color-danger-soft: #ffeded;
   --color-danger-line: #efbdbd;
-  --radius-ui: .5rem;
+  --radius-ui: .45rem;
   --radius-panel: .75rem;
   --shadow-dialog: 0 18px 56px rgb(20 38 58 / 18%);
 }
@@ -37,8 +42,8 @@
 
 :root {
   --ease-archival: cubic-bezier(.22, 1, .36, 1);
-  --page-inline: clamp(1rem, 3vw, 2rem);
-  --page-gap: clamp(1.25rem, 2.75vw, 1.875rem);
+  --page-inline: clamp(1rem, 3.15vw, 3.5rem);
+  --page-gap: clamp(1.25rem, 2.6vw, 2rem);
 }
 
 html {
@@ -330,15 +335,6 @@ body {
     font-size: .875rem;
   }
 
-  .auth-story {
-    min-width: 0;
-    background: #daeaf6 url("/signin-window.webp") center center / cover no-repeat;
-    margin: 1rem 1rem 1rem 0;
-    border-radius: var(--radius-panel);
-    position: sticky;
-    top: 1rem;
-    height: calc(100dvh - 2rem);
-  }
   .auth-panel .page-title { font-size: 2.625rem; }
   .auth-panel .auth-google { font-weight: 550; }
   .auth-brand { color: var(--color-brand-strong); }
@@ -385,23 +381,6 @@ body {
     border-top: 1px solid var(--color-line);
   }
   .hours-copy { display: grid; gap: .375rem; min-width: 0; overflow-wrap: anywhere; }
-  .hours-landscape {
-    background: #e4f3fe;
-    position: relative;
-    isolation: isolate;
-    padding: 1.5rem 2rem;
-    border-radius: var(--radius-panel);
-    overflow: hidden;
-  }
-  .hours-landscape::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    background: url("/ojt-summit.webp") right 37% / cover no-repeat;
-    mask-image: linear-gradient(to right, transparent 24%, #0001 40%, black 66%);
-  }
-  .hours-landscape .hours-copy { width: min(48%, 28rem); }
   .pace-planner summary::-webkit-details-marker { display: none; }
   .pace-planner[open] { flex-basis: 100%; }
   .dashboard-work {
@@ -458,14 +437,6 @@ body {
   }
   @media (max-width: 43rem) {
     .page-title { font-size: 1.875rem; }
-    .hours-landscape { padding: 1rem 1rem 6.5rem; }
-    .hours-landscape::before {
-      inset: auto 0 0;
-      height: 8rem;
-      background-position: right 30%;
-      mask-image: linear-gradient(to bottom, transparent, black 28%);
-    }
-    .hours-landscape .hours-copy { width: 100%; }
     .weekly-plot { gap: .1875rem; height: 10rem; }
     .weekly-plot a > span { font-size: .6875rem; }
     .ui-field { font-size: 1rem; }
@@ -594,7 +565,7 @@ body {
     .auth-main { padding-block: 1.5rem 2.5rem; align-content: safe center; }
     .auth-brand { padding-bottom: 1.25rem; border-bottom: 1px solid var(--color-line); }
     .auth-panel > .auth-brand + * { margin-block-start: 1.25rem; }
-    .auth-story, .auth-layout-request .auth-story { display: none; background-image: none; }
+    .auth-main { grid-row: 2; }
   }
 
   @media (pointer: coarse) {

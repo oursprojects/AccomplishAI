@@ -87,6 +87,18 @@ async function fetchAllReportsForArchive(signal: AbortSignal) {
   }
 }
 
+const periodDates = new Intl.DateTimeFormat("en-US", {
+  month: "short", day: "numeric", year: "numeric", timeZone: "UTC",
+});
+
+function reportPeriod(range: string) {
+  const dates = /^(\d{4}-\d\d-\d\d)\s*[–-]\s*(\d{4}-\d\d-\d\d)$/.exec(range);
+  if (!dates) return range;
+  const from = Date.parse(dates[1]);
+  const to = Date.parse(dates[2]);
+  return Number.isFinite(from) && to >= from ? periodDates.formatRange(from, to) : range;
+}
+
 function OpenReportIcon() {
   const { pending } = useLinkStatus();
   return pending
@@ -155,6 +167,7 @@ export function HistoryClient({
   const [savingAnchor, setSavingAnchor] = useState(false);
 
   const [query, setQuery] = useState("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [sortMode, setSortMode] = useState<SortMode>("newest");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [weekFilter, setWeekFilter] = useState<string>("all");
@@ -231,6 +244,12 @@ export function HistoryClient({
       date_to: r.structured_data.date_to,
     })),
   });
+
+  const periodLabel = nextWeekPreview && nextWeekPreview.fridayIso < todayIso
+    ? "Earliest missing week"
+    : nextWeekPreview && nextWeekPreview.mondayIso <= todayIso
+      ? "This reporting week"
+      : "Next reporting week";
 
   useEffect(() => () => archiveController.current?.abort(), []);
 
@@ -574,7 +593,7 @@ export function HistoryClient({
         <header className="reports-intro">
           <h1 className="page-title">My Reports</h1>
           <p>{nextWeekPreview
-            ? `Next reporting week ${formatWeekRangeFromMondayIso(nextWeekPreview.mondayIso)?.shortRange ?? nextWeekPreview.fromText}`
+            ? `${periodLabel} · ${formatWeekRangeFromMondayIso(nextWeekPreview.mondayIso)?.shortRange ?? nextWeekPreview.fromText}`
             : "Create, review, and export your weekly accomplishment reports."}</p>
           <div className="reports-primary-actions">
             <Button
@@ -583,7 +602,7 @@ export function HistoryClient({
               onClick={() => void handleCreateReport()}
             >
               {isCreatingReport ? <Loader2 className="size-4 animate-spin" /> : <AppIcon name="add-file" className="size-4" />}
-              {isCreatingReport ? "Preparing report…" : nextWeekPreview ? `New Week ${nextWeekPreview.weekNumber} report` : "New report"}
+              {isCreatingReport ? "Preparing report…" : nextWeekPreview ? `Start Week ${nextWeekPreview.weekNumber}` : "New report"}
             </Button>
             {resume && <Button asChild variant="outline"><Link href={`/reports/${resume.id}`}><AppIcon name="edit" /> Resume draft</Link></Button>}
             <PwaInstallButton className="text-brand-strong" />
@@ -696,12 +715,23 @@ export function HistoryClient({
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 aria-label="Search titles, weeks, notes and accomplishments"
-                placeholder="Find tasks, notes or weeks"
+                placeholder="Search your reports"
                 className="min-h-11 pl-9"
               />
             </div>
 
-            <div className="reports-selects">
+            <Button
+              type="button"
+              variant="outline"
+              className="report-filter-toggle"
+              aria-controls="report-sort-options"
+              aria-expanded={filtersOpen}
+              onClick={() => setFiltersOpen(!filtersOpen)}
+            >
+              <AppIcon name="settings" />
+              {weekFilter !== "all" || sortMode !== "newest" ? "Filters on" : "Filters"}
+            </Button>
+            <div id="report-sort-options" data-expanded={filtersOpen} className="reports-selects">
               {weekCategories.length > 1 && (
                 <select
                   aria-label="Filter reports by week"
@@ -774,8 +804,8 @@ export function HistoryClient({
             {groupedVisibleReports.map((group) => (
               <section key={group.meta.key} className="report-week">
                 <div className="report-week-label">
-                  <h3>{group.meta.shortLabel}</h3>
-                  {(group.meta.weekNumber !== null || !group.meta.mondayIso) && <p>{group.meta.rangeText}</p>}
+                  <h3><AppIcon name="document" className="size-4" />{group.meta.shortLabel}</h3>
+                  {(group.meta.weekNumber !== null || !group.meta.mondayIso) && <p>{reportPeriod(group.meta.rangeText)}</p>}
                 </div>
 
                 <div className="report-week-entries">

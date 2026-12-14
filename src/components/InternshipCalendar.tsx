@@ -437,11 +437,11 @@ export function InternshipCalendar({
             >
               <span className="tabular-nums">{d.getDate()}</span>
               {entry ? (
-                <span className="text-[9px] leading-tight">{entry.kind === "holiday" ? "Off" : "Event"}</span>
+                <span className="text-[10px] leading-tight">{entry.kind === "holiday" ? "Off" : "Event"}</span>
               ) : d.getDay() === 1 && isHolidayWeek ? (
                 <span className="font-mono text-[10px] leading-none font-medium text-warning">Hol</span>
               ) : d.getDay() === 1 && weekMeta ? (
-                <span className="font-mono text-[10px] leading-none font-medium text-brand-strong">W{weekMeta.weekNumber}</span>
+                <span className="font-mono text-[11px] leading-none font-medium text-current">W{weekMeta.weekNumber}</span>
               ) : null}
               {isToday && !isSelectedDay && (
                 <span className="absolute top-1 right-1 size-1.5 rounded-full bg-brand" />

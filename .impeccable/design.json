@@ -1,0 +1,612 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-14T00:17:36.926Z",
+  "title": "Accomplish AI Design System",
+  "extensions": {
+    "colorMeta": {
+      "canvas": {
+        "displayName": "Ivory canvas",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(15% 0.0021 87)",
+          "oklch(26% 0.0048 87)",
+          "oklch(38% 0.0068 87)",
+          "oklch(49% 0.0092 87)",
+          "oklch(61% 0.0098 87)",
+          "oklch(72% 0.0076 87)",
+          "oklch(84% 0.0047 87)",
+          "oklch(95% 0.0018 87)"
+        ]
+      },
+      "surface": {
+        "displayName": "White paper",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(15% 0.0000 0)",
+          "oklch(26% 0.0000 0)",
+          "oklch(38% 0.0000 0)",
+          "oklch(49% 0.0000 0)",
+          "oklch(61% 0.0000 0)",
+          "oklch(72% 0.0000 0)",
+          "oklch(84% 0.0000 0)",
+          "oklch(95% 0.0000 0)"
+        ]
+      },
+      "inset": {
+        "displayName": "Cool inset",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(15% 0.0015 234)",
+          "oklch(26% 0.0033 234)",
+          "oklch(38% 0.0047 234)",
+          "oklch(49% 0.0063 234)",
+          "oklch(61% 0.0067 234)",
+          "oklch(72% 0.0052 234)",
+          "oklch(84% 0.0032 234)",
+          "oklch(95% 0.0012 234)"
+        ]
+      },
+      "hover-surface": {
+        "displayName": "Hover wash",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(15% 0.0030 241)",
+          "oklch(26% 0.0066 241)",
+          "oklch(38% 0.0095 241)",
+          "oklch(49% 0.0127 241)",
+          "oklch(61% 0.0135 241)",
+          "oklch(72% 0.0106 241)",
+          "oklch(84% 0.0065 241)",
+          "oklch(95% 0.0024 241)"
+        ]
+      },
+      "foreground": {
+        "displayName": "Navy ink",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(15% 0.0127 247)",
+          "oklch(26% 0.0282 247)",
+          "oklch(38% 0.0403 247)",
+          "oklch(49% 0.0541 247)",
+          "oklch(61% 0.0576 247)",
+          "oklch(72% 0.0449 247)",
+          "oklch(84% 0.0276 247)",
+          "oklch(95% 0.0104 247)"
+        ]
+      },
+      "secondary-ink": {
+        "displayName": "Slate ink",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(15% 0.0093 244)",
+          "oklch(26% 0.0206 244)",
+          "oklch(38% 0.0294 244)",
+          "oklch(49% 0.0395 244)",
+          "oklch(61% 0.0421 244)",
+          "oklch(72% 0.0328 244)",
+          "oklch(84% 0.0202 244)",
+          "oklch(95% 0.0076 244)"
+        ]
+      },
+      "muted-ink": {
+        "displayName": "Muted slate",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(15% 0.0088 245)",
+          "oklch(26% 0.0197 245)",
+          "oklch(38% 0.0281 245)",
+          "oklch(49% 0.0378 245)",
+          "oklch(61% 0.0402 245)",
+          "oklch(72% 0.0314 245)",
+          "oklch(84% 0.0193 245)",
+          "oklch(95% 0.0072 245)"
+        ]
+      },
+      "ink-hover": {
+        "displayName": "Deep navy",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(15% 0.0140 249)",
+          "oklch(26% 0.0311 249)",
+          "oklch(38% 0.0445 249)",
+          "oklch(49% 0.0597 249)",
+          "oklch(61% 0.0635 249)",
+          "oklch(72% 0.0496 249)",
+          "oklch(84% 0.0305 249)",
+          "oklch(95% 0.0114 249)"
+        ]
+      },
+      "line": {
+        "displayName": "Page rule",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(15% 0.0032 225)",
+          "oklch(26% 0.0072 225)",
+          "oklch(38% 0.0103 225)",
+          "oklch(49% 0.0138 225)",
+          "oklch(61% 0.0147 225)",
+          "oklch(72% 0.0114 225)",
+          "oklch(84% 0.0070 225)",
+          "oklch(95% 0.0026 225)"
+        ]
+      },
+      "control": {
+        "displayName": "Field outline",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(15% 0.0073 242)",
+          "oklch(26% 0.0162 242)",
+          "oklch(38% 0.0231 242)",
+          "oklch(49% 0.0310 242)",
+          "oklch(61% 0.0330 242)",
+          "oklch(72% 0.0257 242)",
+          "oklch(84% 0.0158 242)",
+          "oklch(95% 0.0059 242)"
+        ]
+      },
+      "brand": {
+        "displayName": "Action blue",
+        "role": "primary",
+        "tonalRamp": [
+          "oklch(15% 0.0286 259)",
+          "oklch(26% 0.0637 259)",
+          "oklch(38% 0.0910 259)",
+          "oklch(49% 0.1222 259)",
+          "oklch(61% 0.1300 259)",
+          "oklch(72% 0.1014 259)",
+          "oklch(84% 0.0624 259)",
+          "oklch(95% 0.0234 259)"
+        ]
+      },
+      "brand-strong": {
+        "displayName": "Deep blue",
+        "role": "primary",
+        "tonalRamp": [
+          "oklch(15% 0.0283 260)",
+          "oklch(26% 0.0631 260)",
+          "oklch(38% 0.0901 260)",
+          "oklch(49% 0.1210 260)",
+          "oklch(61% 0.1288 260)",
+          "oklch(72% 0.1004 260)",
+          "oklch(84% 0.0618 260)",
+          "oklch(95% 0.0232 260)"
+        ]
+      },
+      "brand-soft": {
+        "displayName": "Blue wash",
+        "role": "primary",
+        "tonalRamp": [
+          "oklch(15% 0.0044 257)",
+          "oklch(26% 0.0098 257)",
+          "oklch(38% 0.0140 257)",
+          "oklch(49% 0.0188 257)",
+          "oklch(61% 0.0200 257)",
+          "oklch(72% 0.0156 257)",
+          "oklch(84% 0.0096 257)",
+          "oklch(95% 0.0036 257)"
+        ]
+      },
+      "brand-line": {
+        "displayName": "Blue rule",
+        "role": "primary",
+        "tonalRamp": [
+          "oklch(15% 0.0109 254)",
+          "oklch(26% 0.0242 254)",
+          "oklch(38% 0.0346 254)",
+          "oklch(49% 0.0465 254)",
+          "oklch(61% 0.0495 254)",
+          "oklch(72% 0.0386 254)",
+          "oklch(84% 0.0237 254)",
+          "oklch(95% 0.0089 254)"
+        ]
+      },
+      "binding": {
+        "displayName": "Marine binding",
+        "role": "primary",
+        "tonalRamp": [
+          "oklch(15% 0.0144 244)",
+          "oklch(26% 0.0321 244)",
+          "oklch(38% 0.0458 244)",
+          "oklch(49% 0.0616 244)",
+          "oklch(61% 0.0655 244)",
+          "oklch(72% 0.0511 244)",
+          "oklch(84% 0.0314 244)",
+          "oklch(95% 0.0118 244)"
+        ]
+      },
+      "page": {
+        "displayName": "Ivory page",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(15% 0.0021 87)",
+          "oklch(26% 0.0048 87)",
+          "oklch(38% 0.0068 87)",
+          "oklch(49% 0.0092 87)",
+          "oklch(61% 0.0098 87)",
+          "oklch(72% 0.0076 87)",
+          "oklch(84% 0.0047 87)",
+          "oklch(95% 0.0018 87)"
+        ]
+      },
+      "index": {
+        "displayName": "Index orange",
+        "role": "secondary",
+        "tonalRamp": [
+          "oklch(15% 0.0286 61)",
+          "oklch(26% 0.0637 61)",
+          "oklch(38% 0.0910 61)",
+          "oklch(49% 0.1222 61)",
+          "oklch(61% 0.1300 61)",
+          "oklch(72% 0.1014 61)",
+          "oklch(84% 0.0624 61)",
+          "oklch(95% 0.0234 61)"
+        ]
+      },
+      "sky": {
+        "displayName": "Mountain sky",
+        "role": "secondary",
+        "tonalRamp": [
+          "oklch(15% 0.0040 218)",
+          "oklch(26% 0.0089 218)",
+          "oklch(38% 0.0128 218)",
+          "oklch(49% 0.0172 218)",
+          "oklch(61% 0.0183 218)",
+          "oklch(72% 0.0142 218)",
+          "oklch(84% 0.0088 218)",
+          "oklch(95% 0.0033 218)"
+        ]
+      },
+      "positive": {
+        "displayName": "Ready teal",
+        "role": "tertiary",
+        "tonalRamp": [
+          "oklch(15% 0.0174 184)",
+          "oklch(26% 0.0388 184)",
+          "oklch(38% 0.0555 184)",
+          "oklch(49% 0.0745 184)",
+          "oklch(61% 0.0793 184)",
+          "oklch(72% 0.0618 184)",
+          "oklch(84% 0.0380 184)",
+          "oklch(95% 0.0143 184)"
+        ]
+      },
+      "positive-soft": {
+        "displayName": "Teal wash",
+        "role": "tertiary",
+        "tonalRamp": [
+          "oklch(15% 0.0043 173)",
+          "oklch(26% 0.0096 173)",
+          "oklch(38% 0.0137 173)",
+          "oklch(49% 0.0184 173)",
+          "oklch(61% 0.0196 173)",
+          "oklch(72% 0.0153 173)",
+          "oklch(84% 0.0094 173)",
+          "oklch(95% 0.0035 173)"
+        ]
+      },
+      "positive-line": {
+        "displayName": "Teal rule",
+        "role": "tertiary",
+        "tonalRamp": [
+          "oklch(15% 0.0115 179)",
+          "oklch(26% 0.0255 179)",
+          "oklch(38% 0.0365 179)",
+          "oklch(49% 0.0490 179)",
+          "oklch(61% 0.0521 179)",
+          "oklch(72% 0.0406 179)",
+          "oklch(84% 0.0250 179)",
+          "oklch(95% 0.0094 179)"
+        ]
+      },
+      "warning": {
+        "displayName": "Draft amber",
+        "role": "tertiary",
+        "tonalRamp": [
+          "oklch(15% 0.0243 46)",
+          "oklch(26% 0.0540 46)",
+          "oklch(38% 0.0772 46)",
+          "oklch(49% 0.1036 46)",
+          "oklch(61% 0.1103 46)",
+          "oklch(72% 0.0860 46)",
+          "oklch(84% 0.0529 46)",
+          "oklch(95% 0.0198 46)"
+        ]
+      },
+      "warning-soft": {
+        "displayName": "Amber wash",
+        "role": "tertiary",
+        "tonalRamp": [
+          "oklch(15% 0.0050 61)",
+          "oklch(26% 0.0112 61)",
+          "oklch(38% 0.0160 61)",
+          "oklch(49% 0.0214 61)",
+          "oklch(61% 0.0228 61)",
+          "oklch(72% 0.0178 61)",
+          "oklch(84% 0.0109 61)",
+          "oklch(95% 0.0041 61)"
+        ]
+      },
+      "warning-line": {
+        "displayName": "Amber rule",
+        "role": "tertiary",
+        "tonalRamp": [
+          "oklch(15% 0.0169 59)",
+          "oklch(26% 0.0376 59)",
+          "oklch(38% 0.0537 59)",
+          "oklch(49% 0.0722 59)",
+          "oklch(61% 0.0768 59)",
+          "oklch(72% 0.0599 59)",
+          "oklch(84% 0.0368 59)",
+          "oklch(95% 0.0138 59)"
+        ]
+      },
+      "danger": {
+        "displayName": "Error red",
+        "role": "tertiary",
+        "tonalRamp": [
+          "oklch(15% 0.0286 25)",
+          "oklch(26% 0.0637 25)",
+          "oklch(38% 0.0910 25)",
+          "oklch(49% 0.1222 25)",
+          "oklch(61% 0.1300 25)",
+          "oklch(72% 0.1014 25)",
+          "oklch(84% 0.0624 25)",
+          "oklch(95% 0.0234 25)"
+        ]
+      },
+      "danger-soft": {
+        "displayName": "Red wash",
+        "role": "tertiary",
+        "tonalRamp": [
+          "oklch(15% 0.0043 17)",
+          "oklch(26% 0.0096 17)",
+          "oklch(38% 0.0137 17)",
+          "oklch(49% 0.0184 17)",
+          "oklch(61% 0.0196 17)",
+          "oklch(72% 0.0153 17)",
+          "oklch(84% 0.0094 17)",
+          "oklch(95% 0.0035 17)"
+        ]
+      },
+      "danger-line": {
+        "displayName": "Red rule",
+        "role": "tertiary",
+        "tonalRamp": [
+          "oklch(15% 0.0127 18)",
+          "oklch(26% 0.0283 18)",
+          "oklch(38% 0.0404 18)",
+          "oklch(49% 0.0542 18)",
+          "oklch(61% 0.0577 18)",
+          "oklch(72% 0.0450 18)",
+          "oklch(84% 0.0277 18)",
+          "oklch(95% 0.0104 18)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Workspace page titles."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Major groups such as Weekly record."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Headings within a ruled section."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Reading text and mobile fields."
+      },
+      "description": {
+        "displayName": "Description",
+        "purpose": "Instructions and supporting text."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Standard button labels."
+      },
+      "badge": {
+        "displayName": "Badge",
+        "purpose": "Compact status badges."
+      },
+      "clock": {
+        "displayName": "Clock",
+        "purpose": "Clock and technical values."
+      },
+      "accent": {
+        "displayName": "Accent",
+        "purpose": "New Report in the sidebar."
+      }
+    },
+    "shadows": [
+      {
+        "name": "dialog",
+        "value": "0 18px 56px rgb(20 38 58 / 18%)",
+        "purpose": "Separate a modal dialog from the page."
+      },
+      {
+        "name": "toast",
+        "value": "0 8px 24px rgba(31,27,22,0.08)",
+        "purpose": "Keep a brief message visible over content."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-archival",
+        "value": "cubic-bezier(.22, 1, .36, 1)",
+        "purpose": "Shared easing for entrances."
+      },
+      {
+        "name": "route-arrival",
+        "value": "110ms",
+        "purpose": "Bring in a page with 2px of movement."
+      },
+      {
+        "name": "interface-enter",
+        "value": "170ms",
+        "purpose": "Reveal a panel."
+      },
+      {
+        "name": "report-entry-detail",
+        "value": "140ms",
+        "purpose": "Reveal report details and expanded filters."
+      },
+      {
+        "name": "fill-hours",
+        "value": "460ms cubic-bezier(.2,.75,.2,1)",
+        "purpose": "Reveal the completed portion of the hours track."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "0.01ms",
+        "purpose": "Limit animations and transitions when reduced motion is requested."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "single-filter",
+        "value": "23rem"
+      },
+      {
+        "name": "report-meta",
+        "value": "37rem"
+      },
+      {
+        "name": "inline-shortcuts",
+        "value": "40rem"
+      },
+      {
+        "name": "hours-layout",
+        "value": "44rem"
+      },
+      {
+        "name": "sign-in-columns",
+        "value": "800px"
+      },
+      {
+        "name": "report-columns",
+        "value": "52rem"
+      },
+      {
+        "name": "sidebar",
+        "value": "64rem"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Commit the main action on a light surface.",
+      "html": "<button type=\"button\" class=\"ds-button-primary\">Sign in</button>",
+      "css": ".ds-button-primary{display:inline-flex;justify-content:center;align-items:center;gap:.5rem;min-height:2.75rem;padding:0 1rem;border:0;border-radius:var(--radius-ui,.45rem);background:var(--color-brand, #1753ac);color:var(--color-surface, #ffffff);font:650 .875rem/1.3 var(--font-body, Manrope),system-ui,sans-serif;cursor:pointer;transition:background-color 150ms,color 150ms,border-color 150ms}.ds-button-primary:hover{background:var(--color-brand-strong, #123f86);}.ds-button-primary:focus-visible{outline:2px solid var(--color-brand, #1753ac);outline-offset:2px}.ds-button-primary:disabled{opacity:.5;pointer-events:none}@media(prefers-reduced-motion:reduce){.ds-button-primary{transition:none}}"
+    },
+    {
+      "name": "Sidebar action",
+      "kind": "button",
+      "refersTo": "button-accent",
+      "description": "Create a report from the marine sidebar.",
+      "html": "<button type=\"button\" class=\"ds-button-accent\"><svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 3h9l5 5v13H5zm9 0v5h5m-7 3v7m-3.5-3.5h7\"/></svg>New Report</button>",
+      "css": ".ds-button-accent{display:inline-flex;justify-content:center;align-items:center;gap:.5rem;min-height:2.875rem;padding:0 1rem;border:0;border-radius:var(--radius-ui,.45rem);background:var(--color-index, #ffad64);color:#152e47;font:650 .9375rem/1.3 var(--font-body, Manrope),system-ui,sans-serif;cursor:pointer;transition:background-color 150ms,color 150ms,border-color 150ms}.ds-button-accent:hover{background:#ffc088;}.ds-button-accent:focus-visible{outline:2px solid #ffd093;outline-offset:2px}.ds-button-accent:disabled{opacity:.5;pointer-events:none}@media(prefers-reduced-motion:reduce){.ds-button-accent{transition:none}}"
+    },
+    {
+      "name": "Outline button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Place a second action beside the primary button.",
+      "html": "<button type=\"button\" class=\"ds-button-outline\">Resume draft</button>",
+      "css": ".ds-button-outline{display:inline-flex;justify-content:center;align-items:center;gap:.5rem;min-height:2.75rem;padding:0 1rem;border:1px solid #9db0bf;border-radius:var(--radius-ui,.45rem);background:var(--color-surface, #ffffff);color:var(--color-foreground, #102d46);font:650 .875rem/1.3 var(--font-body, Manrope),system-ui,sans-serif;cursor:pointer;transition:background-color 150ms,color 150ms,border-color 150ms}.ds-button-outline:hover{background:var(--color-inset, #edf2f5);border-color:var(--color-brand, #1753ac)}.ds-button-outline:focus-visible{outline:2px solid var(--color-brand, #1753ac);outline-offset:2px}.ds-button-outline:disabled{opacity:.5;pointer-events:none}@media(prefers-reduced-motion:reduce){.ds-button-outline{transition:none}}"
+    },
+    {
+      "name": "Secondary button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Apply a preset to the editor.",
+      "html": "<button type=\"button\" class=\"ds-button-secondary\">This Week</button>",
+      "css": ".ds-button-secondary{display:inline-flex;justify-content:center;align-items:center;gap:.5rem;min-height:2.75rem;padding:0 1rem;border:1px solid var(--color-line, #d3dfe4);border-radius:var(--radius-ui,.45rem);background:var(--color-inset, #edf2f5);color:var(--color-foreground, #102d46);font:650 .875rem/1.3 var(--font-body, Manrope),system-ui,sans-serif;cursor:pointer;transition:background-color 150ms,color 150ms,border-color 150ms}.ds-button-secondary:hover{background:var(--color-hover-surface, #e2ebf2);}.ds-button-secondary:focus-visible{outline:2px solid var(--color-brand, #1753ac);outline-offset:2px}.ds-button-secondary:disabled{opacity:.5;pointer-events:none}@media(prefers-reduced-motion:reduce){.ds-button-secondary{transition:none}}"
+    },
+    {
+      "name": "Ghost button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Reset a list without adding another border.",
+      "html": "<button type=\"button\" class=\"ds-button-ghost\">Clear filters</button>",
+      "css": ".ds-button-ghost{display:inline-flex;justify-content:center;align-items:center;gap:.5rem;min-height:2.75rem;padding:0 1rem;border:0;border-radius:var(--radius-ui,.45rem);background:transparent;color:var(--color-secondary-ink, #40576a);font:650 .875rem/1.3 var(--font-body, Manrope),system-ui,sans-serif;cursor:pointer;transition:background-color 150ms,color 150ms,border-color 150ms}.ds-button-ghost:hover{background:var(--color-inset, #edf2f5);color:var(--color-foreground, #102d46)}.ds-button-ghost:focus-visible{outline:2px solid var(--color-brand, #1753ac);outline-offset:2px}.ds-button-ghost:disabled{opacity:.5;pointer-events:none}@media(prefers-reduced-motion:reduce){.ds-button-ghost{transition:none}}"
+    },
+    {
+      "name": "Destructive button",
+      "kind": "button",
+      "refersTo": "button-destructive",
+      "description": "Identify an action that removes data.",
+      "html": "<button type=\"button\" class=\"ds-button-destructive\">Remove</button>",
+      "css": ".ds-button-destructive{display:inline-flex;justify-content:center;align-items:center;gap:.5rem;min-height:2.75rem;padding:0 1rem;border:1px solid var(--color-danger-line, #efbdbd);border-radius:var(--radius-ui,.45rem);background:var(--color-surface, #ffffff);color:var(--color-danger, #9b2828);font:650 .875rem/1.3 var(--font-body, Manrope),system-ui,sans-serif;cursor:pointer;transition:background-color 150ms,color 150ms,border-color 150ms}.ds-button-destructive:hover{background:var(--color-danger-soft, #ffeded);}.ds-button-destructive:focus-visible{outline:2px solid var(--color-brand, #1753ac);outline-offset:2px}.ds-button-destructive:disabled{opacity:.5;pointer-events:none}@media(prefers-reduced-motion:reduce){.ds-button-destructive{transition:none}}"
+    },
+    {
+      "name": "Text field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "A labeled field with visible focus and invalid states.",
+      "html": "<label class=\"ds-field\">Email address<input type=\"email\" placeholder=\"you@domain.com\"></label>",
+      "css": ".ds-field{display:grid;gap:.5rem;color:var(--color-foreground, #102d46);font:600 .875rem/1.5 var(--font-body, Manrope),system-ui,sans-serif}.ds-field input{min-width:0;padding:.5rem .75rem;border:1px solid var(--color-control, #8296a6);border-radius:var(--radius-ui,.45rem);background:var(--color-surface, #ffffff);color:var(--color-foreground, #102d46);font:500 1rem/1.5 var(--font-body, Manrope),system-ui,sans-serif;caret-color:var(--color-brand, #1753ac)}.ds-field input::placeholder{color:var(--color-muted-ink, #52687b)}.ds-field input:focus-visible{outline:2px solid var(--color-brand, #1753ac);outline-offset:2px;border-color:var(--color-brand, #1753ac)}.ds-field input[aria-invalid=true]{border-color:var(--color-danger, #9b2828);outline-color:var(--color-danger, #9b2828)}.ds-field input:disabled{opacity:.6;cursor:not-allowed}@media(min-width:40rem){.ds-field input{font-size:.875rem}}"
+    },
+    {
+      "name": "Workspace navigation",
+      "kind": "nav",
+      "refersTo": "nav-current",
+      "description": "The current page has a bookmark in the expanded sidebar.",
+      "html": "<nav aria-label=\"Workspace links\" class=\"ds-binding\"><a href=\"#dashboard\"><svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 19h16M6 15v-3m4 3V8m4 7v-4m4 4V5M5 8l4-4 4 3 4-4\"/></svg>Dashboard</a><a aria-current=\"page\" href=\"#reports\"><svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M7 3h10l3 3v13a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM16 3v4h4M8.5 9v8M11.5 11h5M11.5 14h5M11.5 17h3\"/></svg>My Reports</a></nav>",
+      "css": ".ds-binding{display:grid;gap:.25rem;max-width:13rem;background:var(--color-binding, #103652);padding:1rem}.ds-binding a{position:relative;display:flex;align-items:center;gap:.625rem;padding:0 .75rem;min-height:2.875rem;color:#dbebf2;text-decoration:none;font:550 .875rem/1.25rem var(--font-body, Manrope),system-ui,sans-serif;letter-spacing:.004em;border-radius:.375rem;transition:color 150ms,background-color 150ms}.ds-binding a:hover{color:white;background:#204862}.ds-binding a[aria-current]{color:white;background:#255574;font-weight:700;padding-right:2rem}.ds-binding a[aria-current] svg{color:#ffbf86}.ds-binding a[aria-current]::before{content:\"\";position:absolute;inset:0 .875rem auto auto;width:.6875rem;height:1.125rem;background:var(--color-index, #ffad64);clip-path:polygon(0 0,100% 0,100% 100%,50% 77%,0 100%)}.ds-binding a:focus-visible{outline:2px solid #ffd093;outline-offset:2px}@media(prefers-reduced-motion:reduce){.ds-binding a{transition:none}}"
+    },
+    {
+      "name": "Ready badge",
+      "kind": "chip",
+      "refersTo": "badge-success",
+      "description": "A compact label for a positive state.",
+      "html": "<span class=\"ds-badge\">Ready</span>",
+      "css": ".ds-badge{display:inline-flex;align-items:center;gap:.25rem;background:var(--color-positive-soft, #e3f4ee);border:1px solid var(--color-positive-line, #acdcd1);color:var(--color-positive, #0a675e);padding:.125rem .5rem;border-radius:.375rem;font:600 .75rem/1rem var(--font-body, Manrope),system-ui,sans-serif;font-variant-numeric:tabular-nums}"
+    },
+    {
+      "name": "Panel",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "A bordered group with a heading and supporting text.",
+      "html": "<section class=\"ds-panel\"><h3>Internship calendar</h3><p>Week 1 began September 7, 2026</p></section>",
+      "css": ".ds-panel{background:var(--color-surface, #ffffff);border:1px solid var(--color-line, #d3dfe4);border-radius:var(--radius-panel,.75rem);padding:1.25rem;color:var(--color-foreground, #102d46)}.ds-panel h3{margin:0;font:600 1rem/1.5 var(--font-display, \"Bricolage Grotesque\"),var(--font-body, Manrope),system-ui,sans-serif;text-wrap:balance}.ds-panel p{margin:.25rem 0 0;color:var(--color-secondary-ink, #40576a);font:500 .875rem/1.625 var(--font-body, Manrope),system-ui,sans-serif}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Internship Field Journal",
+    "overview": "The marine blue sidebar gives the workspace a binding. Thin rules separate weeks on the light page. Reading down the dates reveals gaps in the record, while reading across a week connects its title to its hours, status and actions.\n\nA window scene opens the journal at sign-in. The mountain ridge returns beside the hours total, with the summit clear of the figures. On a phone, the landscape moves to the edge so the numbers and next action stay together.",
+    "keyCharacteristics": [
+      "Blue actions on paper and an orange bookmark against the binding.",
+      "Strong headings above rows of aligned dates and hours.",
+      "Local illustrations with dedicated space for live text."
+    ],
+    "rules": [
+      {
+        "name": "The Status Rule",
+        "body": "Pair each status color with a word that states what happened. A report marked Ready still needs a separate receipt to confirm submission.",
+        "section": "colors"
+      },
+      {
+        "name": "The Ruled Page Rule",
+        "body": "Separate records with thin lines. Keep each run of weeks on one continuous surface.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do keep dates, hours and actions aligned across adjacent weeks.",
+      "Do leave space for the bottom bar and device safe area beneath active controls.",
+      "Do keep the actual DOCX preview isolated from journal typography and decoration."
+    ],
+    "donts": [
+      "Don't wrap each weekly entry in a separate card.",
+      "Don't place report text over the mountain print.",
+      "Don't use a colored dot alone to communicate a report’s status."
+    ]
+  }
+}

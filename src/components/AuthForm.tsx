@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Sticker } from "./Sticker";
 import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -648,7 +647,7 @@ export function AuthForm({ mode, initialChallenge, unapprovedSession }: AuthForm
           <div className="auth-brand">
             <Image src="/logo.png" alt="" width={36} height={36} className="size-9 object-contain" priority />
             <span>Accomplish AI</span>
-            <span className="ml-auto md:hidden"><Sticker design="plane" size={50} /></span>
+
           </div>
             <div className="space-y-2 interface-enter" key={`${mode}-${step}`}>
               <h1 className="page-title">
@@ -1040,7 +1039,7 @@ export function AuthForm({ mode, initialChallenge, unapprovedSession }: AuthForm
           <PwaInstallButton className="-ml-3 px-3 text-brand-strong" />
         </footer>
       </div>
-      <aside className="auth-story" aria-hidden="true"></aside>
+      <aside className="auth-story" aria-hidden="true" />
     </main>
   );
 }

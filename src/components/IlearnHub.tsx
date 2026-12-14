@@ -237,10 +237,10 @@ export function IlearnHub({ reports, browserMode }: { reports: Report[]; browser
   const account = hub?.source === "account";
   const temporary = hub?.source === "browser";
   return (
-    <div className="mx-auto max-w-6xl space-y-5 px-4 py-6 text-sm wrap-anywhere sm:px-8 sm:py-9">
-      <header className="flex flex-wrap items-center justify-between gap-3">
+    <div className="workspace-page school-journal text-sm wrap-anywhere">
+      <header className="journal-title flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">iLearn</h1>
+          <h1 className="page-title">iLearn</h1>
           <p className="mt-1 text-secondary-ink">
             {data?.student ?? "Courses, deadlines and updates"}
             {data && " · Refreshed " + manilaDate(refreshed) + " Manila"}

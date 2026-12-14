@@ -205,10 +205,10 @@ export function TemplateScannerCard({ initialReview, onConfirmed }: TemplateScan
   }
 
   return (
-    <div className="workspace-page">
+    <div className="workspace-page template-journal">
       <PageHeading
         title="Your report template"
-        description="Upload a Word document or create a personal copy of the official weekly report. Map the fields you want to fill."
+        description="Choose a Word layout and match its fields to your weekly entries."
         actions={<>
           <Button asChild variant="outline">
             <label className="relative cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand">
@@ -228,13 +228,28 @@ export function TemplateScannerCard({ initialReview, onConfirmed }: TemplateScan
       {review && <p className="text-sm text-secondary-ink break-words">Active template · {review.template.name}</p>}
 
       {!review && (
-        <div className="workspace-section flex items-start gap-3">
-          <AppIcon name="template" className="mt-0.5 text-brand" />
+        <section className="template-sample">
           <div>
-            <h2 className="text-base font-semibold">Start with the official weekly report</h2>
-            <p className="mt-1 text-sm text-secondary-ink">Create a personal copy to review and edit its fields before exporting reports.</p>
+            <h2 className="workspace-section-heading">What goes in your report</h2>
+            <p className="mt-3 leading-relaxed text-secondary-ink">
+              Choose the official layout or upload your own DOCX. Edits apply only to your copy.
+            </p>
+            <dl className="mt-6 divide-y divide-line text-sm">
+              <div><dt>Report header</dt><dd>Name, office and dates</dd></div>
+              <div><dt>Daily entries</dt><dd>Accomplishments and hours</dd></div>
+              <div><dt>Signatures</dt><dd>Intern and supervisor</dd></div>
+            </dl>
           </div>
-        </div>
+          <div className="sample-paper" aria-hidden="true">
+            <strong>Weekly accomplishment report</strong>
+            <div className="sample-line" />
+            <div className="sample-line" />
+            {["Mon","Tue","Wed","Thu","Fri"].map(day => (
+              <div className="sample-day" key={day}><span>{day}</span><i /></div>
+            ))}
+            <div className="sample-signatures"><span>Prepared by</span><span>Verified by</span></div>
+          </div>
+        </section>
       )}
 
       {review && review.warnings.length > 0 && (

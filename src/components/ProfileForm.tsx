@@ -87,7 +87,7 @@ export function ProfileForm({ initial }: { initial: EditableProfile }) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="workspace-page">
+    <form onSubmit={handleSubmit} className="workspace-page profile-journal">
       <PageHeading
         title="Profile & Calendar"
         description="Set your report defaults and internship schedule."
@@ -109,7 +109,7 @@ export function ProfileForm({ initial }: { initial: EditableProfile }) {
         </div>
       )}
 
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-7 items-start">
+      <div className="profile-spread grid grid-cols-1 xl:grid-cols-12 gap-7 items-start">
         <section className="workspace-section xl:col-span-5 space-y-4">
           <div>
             <h2 className="workspace-section-heading"><AppIcon name="profile" /> Identity &amp; signatories</h2>
@@ -300,8 +300,8 @@ export function ProfileForm({ initial }: { initial: EditableProfile }) {
             />
           </div>
 
-          <div className="pt-1 flex flex-wrap items-center justify-end gap-3">
-            {hasChanges && <span className="text-sm text-warning" role="status">Save to apply your profile and calendar changes.</span>}
+          <div className="profile-save pt-1 flex flex-wrap items-center justify-end gap-3" data-dirty={hasChanges}>
+            {hasChanges && <span className="text-sm text-warning" role="status">Unsaved changes</span>}
             <Button type="submit" variant="accent" disabled={saving || !hasChanges || !online}>
               <Save className="size-4" />
               <span>{saving ? "Saving…" : hasChanges ? "Save Profile" : "Saved"}</span>

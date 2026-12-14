@@ -186,7 +186,7 @@ export function ReportEditor({
   );
 
   return (
-    <div className="space-y-4">
+    <div className="editor-journal space-y-4">
       <nav aria-label="Jump to report field" className="editor-jumps">
         {DAYS.map((day) => {
           const item = timeLogDays.find((d) => d.key === day);

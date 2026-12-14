@@ -6,12 +6,13 @@
     <title>Offline · Accomplish AI</title>
     <style>
       * { box-sizing: border-box; }
-      body { min-height: 100dvh; display: grid; place-items: center; margin: 0; padding: 1.25rem; background: #f5f7fa; color: #14263a; font: 16px/1.55 system-ui, sans-serif; }
-      main { max-width: 29rem; padding: clamp(1rem, 6vw, 2rem); border: 1px solid #d8e1ec; border-radius: 1rem; background: white; }
+      body { min-height: 100dvh; display: grid; place-items: center; margin: 0; padding: 1.25rem; background: #fffcf5; color: #102d46; font: 16px/1.55 system-ui, sans-serif; }
+      main { width: min(100%, 30rem); }
+      main::before { content:""; display:block; margin-bottom:1.75rem; aspect-ratio: 560/220; background:#e1f1f6 url("/journal-ridge.svg") right bottom / cover no-repeat; border-radius:.75rem; }
       img { display: block; width: 36px; height: 36px; object-fit: contain; margin-bottom: 1rem; }
-      h1 { margin: 0; font-size: 1.75rem; }
-      a { display: inline-block; padding: .65rem 1rem; border-radius: .625rem; font-weight: 600; background: #234cb4; color: white; text-decoration: none; }
-      a:focus-visible { outline: 2px solid #234cb4; outline-offset: 2px; }
+      h1 { margin:0; font-size:clamp(2rem,6vw,2.75rem); line-height:1.12; letter-spacing:-.035em; }
+      a { display: inline-block; padding: .65rem 1rem; border-radius: .45rem; font-weight: 600; background: #1753ac; color: white; text-decoration: none; }
+      a:focus-visible { outline: 2px solid #1753ac; outline-offset: 2px; }
     </style>
   </head>
   <body>

@@ -468,7 +468,7 @@ export function WorkspaceClient({
   const workspaceBusy = saving || confirming || generatingFromNotes;
 
   return (
-    <div className="space-y-4 pb-8">
+    <div className="working-copy space-y-4 pb-8">
       {/* Top report bar showing exact report being edited + Undo / Cancel / Save */}
       <header className="report-workspace-toolbar flex flex-col gap-3 pb-3 xl:flex-row xl:items-center xl:justify-between">
         <h1 className="sr-only">Weekly report editor</h1>

@@ -1,7 +1,8 @@
 const CACHE_PREFIX = "accomplish-ai-static-";
-const CACHE_NAME = `${CACHE_PREFIX}v7`;
+const CACHE_NAME = `${CACHE_PREFIX}v8`;
 const PRECACHE_ASSETS = [
   "/offline.html",
+  "/journal-ridge.svg",
   "/logo.png",
 ];
 
@@ -75,6 +76,7 @@ self.addEventListener("fetch", (event) => {
   if (
     url.pathname.startsWith("/icons/") ||
     url.pathname === "/logo.png" ||
+    url.pathname === "/journal-ridge.svg" ||
     url.pathname.startsWith("/_next/static/")
   ) {
     event.respondWith(
