@@ -2,61 +2,33 @@
 
 import { useEffect, useRef, useState } from "react";
 
-/**
- * Progressively reveals streamed text on animation frames (~60fps) synced to
- * the live AI output backlog — creating smooth Gemini-style typing that speeds up
- * automatically on large bursts and glides cleanly on steady streams.
- */
-export function useSmoothStreamText(targetText: string, active: boolean): string {
-  const [displayedLen, setDisplayedLen] = useState(0);
-  const displayedRef = useRef(0);
-  const targetRef = useRef(targetText);
+// Reveal bursts gradually. Leave the frame queue idle while waiting for the next chunk.
+export function useSmoothStreamText(text: string) {
+  const [length, setLength] = useState(0);
+  const shown = useRef(0);
+  const target = useRef(0);
+  const frame = useRef(0);
 
   useEffect(() => {
-    targetRef.current = targetText;
-    if (targetText.length < displayedRef.current) {
-      displayedRef.current = targetText.length;
-    }
-  }, [targetText]);
+    target.current = text.length;
+    if (shown.current > text.length) shown.current = text.length;
+    if (frame.current) return;
 
-  useEffect(() => {
-    if (!active) {
-      displayedRef.current = 0;
-      const frame = window.requestAnimationFrame(() => setDisplayedLen(0));
-      return () => window.cancelAnimationFrame(frame);
-    }
-
-    let rafId = 0;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
     const tick = () => {
-      const targetLen = targetRef.current.length;
-      const curr = displayedRef.current;
-
-      if (curr > targetLen) {
-        displayedRef.current = targetLen;
-        setDisplayedLen(targetLen);
-      } else if (curr < targetLen) {
-        const backlog = targetLen - curr;
-        const step =
-          backlog > 220
-            ? Math.ceil(backlog / 5)
-            : backlog > 80
-              ? Math.ceil(backlog / 8)
-              : backlog > 24
-                ? 4
-                : 2;
-
-        const next = Math.min(targetLen, curr + step);
-        displayedRef.current = next;
-        setDisplayedLen(next);
-      }
-
-      rafId = window.requestAnimationFrame(tick);
+      const pending = target.current - shown.current;
+      const step = reduced.matches ? pending : Math.max(3, Math.ceil(pending / 4));
+      shown.current = Math.min(target.current, shown.current + step);
+      setLength(shown.current);
+      frame.current = shown.current < target.current ? requestAnimationFrame(tick) : 0;
     };
+    frame.current = requestAnimationFrame(tick);
+  }, [text]);
 
-    rafId = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(rafId);
-  }, [active]);
+  useEffect(() => () => {
+    cancelAnimationFrame(frame.current);
+    frame.current = 0;
+  }, []);
 
-  if (!active) return "";
-  return targetText.slice(0, displayedLen);
+  return text.slice(0, length);
 }

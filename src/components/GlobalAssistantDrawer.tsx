@@ -34,6 +34,7 @@ import { Button } from "@/components/ui/button";
 import { ChatMarkdown } from "./ChatMarkdown";
 import { ChatThinkingBlock } from "./ChatThinkingBlock";
 import { ChatListenButton } from "./ChatListenButton";
+import { useChatScroll } from "@/lib/use-chat-scroll";
 import { StreamingAssistantBubble } from "./StreamingAssistantBubble";
 
 interface StreamDraftState {
@@ -184,7 +185,6 @@ export function GlobalAssistantDrawer({
   const [reasoningMode, setReasoningMode] = useState<"fast" | "think">("fast");
   const [wideMode, setWideMode] = useState(false);
   const [searchChats, setSearchChats] = useState("");
-  const following = useRef(true);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [streamDraft, setStreamDraft] = useState<StreamDraftState | null>(null);
   const [queueNotice, setQueueNotice] = useState<string | null>(null);
@@ -193,7 +193,7 @@ export function GlobalAssistantDrawer({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingText, setEditingText] = useState("");
 
-  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const { scrollRef, resumeFollowing } = useChatScroll(open);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -277,12 +277,6 @@ export function GlobalAssistantDrawer({
     }
   }, [threads, threadsStorageKey, hydratedKey]);
 
-  useEffect(() => {
-    if (!open) return;
-    const panel = scrollRef.current;
-    if (panel && following.current && messages.length > 1) panel.scrollTop = panel.scrollHeight;
-  }, [messages, sending, streamDraft?.content, streamDraft?.thinking, open]);
-
   async function runChatTurn(
     historyToSend: GlobalChatTurn[],
     attachedFiles: AttachedChatFile[] = [],
@@ -313,7 +307,7 @@ export function GlobalAssistantDrawer({
     };
     latestDraftRef.current = initialDraft;
     setStreamDraft(initialDraft);
-    following.current = true;
+    resumeFollowing();
     setSending(true);
 
     const patchDraft = (fn: (prev: StreamDraftState) => StreamDraftState) => {
@@ -365,7 +359,7 @@ export function GlobalAssistantDrawer({
 
         if (res.status === 429 && json?.retryAfterSeconds && attempt < 1) {
           const waitSecs = Math.max(2, Math.min(8, Number(json?.retryAfterSeconds ?? 4)));
-          setQueueNotice(`High concurrent traffic — retrying automatically in ${waitSecs}s…`);
+          setQueueNotice(`Busy right now. Retrying in ${waitSecs}s…`);
           await new Promise((r) => setTimeout(r, waitSecs * 1000));
           controller.signal.throwIfAborted();
           setQueueNotice(null);
@@ -633,7 +627,7 @@ export function GlobalAssistantDrawer({
   const results = !term ? threads : threads.filter(t => t.title.toLowerCase().includes(term)
     || t.messages.some(m => m.id !== "global-welcome" && m.content.toLowerCase().includes(term)));
 
-  const blocked = quota ? quota.isBlocked || !quota.allowed : false;
+  const blocked = quota?.isBlocked ?? false;
   const lastAssistantIdx = messages.reduce(
     (acc, m, idx) => (m.role === "assistant" && m.id !== "global-welcome" ? idx : acc),
     -1,
@@ -775,7 +769,7 @@ export function GlobalAssistantDrawer({
                       type="button"
                       disabled={sending}
                       onClick={() => {
-                        following.current = true;
+                        resumeFollowing();
                         setActiveThreadId(t.id);
                         setHistoryOpen(false);
                         setError(null);
@@ -806,12 +800,10 @@ export function GlobalAssistantDrawer({
         )}
 
         {blocked && <p className="border-b border-line bg-inset px-4 py-3 text-sm" role="status">
-          {quota?.isBlocked ? "Assistant access is paused. Contact your administrator to restore access."
-            : "Daily limit reached. Try again after midnight Manila time."}
+          Assistant access is paused. Contact your administrator to restore access.
         </p>}
-        <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 py-4"
-          onScroll={({currentTarget: el}) => { following.current = el.scrollHeight - el.scrollTop - el.clientHeight < 72; }}>
-          <div className={`mx-auto w-full space-y-4 ${wideMode ? "max-w-2xl" : ""}`}>
+        <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 py-4">
+          <div className={`chat-thread mx-auto w-full ${wideMode ? "max-w-2xl" : ""}`}>
           {messages.length === 1 && !sending && (
             <section className="assistant-start mx-auto max-w-md py-2 sm:py-6">
               <Sticker design="coffee" size={78} />
@@ -855,10 +847,7 @@ export function GlobalAssistantDrawer({
                 </div>
               ) : (
                 <div
-                  className={`text-sm leading-relaxed ${m.role === "user"
-                    ? "rounded-2xl px-4 py-2.5 max-w-[85%] bg-foreground text-canvas rounded-br-sm whitespace-pre-wrap wrap-anywhere shadow-xs"
-                    : "w-full min-w-0 text-foreground"
-                    }`}
+                  className={m.role === "user" ? "chat-question" : "chat-answer"}
                 >
                   {m.role === "assistant" ? (
                     <>
@@ -907,7 +896,7 @@ export function GlobalAssistantDrawer({
                     setEditingId(m.id);
                     setEditingText(m.content);
                   }}
-                  className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-muted-ink hover:text-foreground opacity-75 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity duration-150 cursor-pointer"
+                  className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-muted-ink hover:text-foreground sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity duration-150 cursor-pointer"
                 >
                   <AppIcon name="pencil" className="size-3" />
                   <span>Edit</span>
@@ -935,7 +924,7 @@ export function GlobalAssistantDrawer({
                       ))}
                     </div>
                   )}
-                  <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="chat-actions flex flex-wrap items-center">
                     {Array.from(new Set(m.toolActions ?? [])).map((act, idx) => (
                       <Badge key={idx} variant="success" className="font-medium">
                         <AppIcon name="check" className="size-3.5" />
@@ -980,7 +969,7 @@ export function GlobalAssistantDrawer({
                         <span>Regenerate</span>
                       </button>
                     )}
-                    {m.model && <span className="text-[11px] font-mono text-muted-ink px-1">{m.model}</span>}
+                    {m.model && <span className="chat-model">{m.model}</span>}
                   </div>
                 </div>
               )}
@@ -994,14 +983,13 @@ export function GlobalAssistantDrawer({
               content={streamDraft.content}
               toolActions={streamDraft.toolActions}
               queueNotice={queueNotice}
-              maxWidthClass="max-w-[96%]"
             />
           )}
           </div>
         </div>
 
         {error && (
-          <div className="mx-4 mb-2 flex items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+          <div role="alert" className="mx-4 mb-2 flex items-center justify-between gap-2 rounded-lg border border-danger-line bg-danger-soft px-3 py-2 text-sm text-danger">
             <span>{error}</span>
             {!sending && messages[messages.length - 1]?.role === "user" && (
               <button
@@ -1103,7 +1091,7 @@ export function GlobalAssistantDrawer({
           />
 
           <div
-            className={`mx-auto w-full rounded-2xl border border-control bg-canvas px-3 py-2 focus-within:border-brand focus-within:bg-white transition-colors duration-150 ${
+            className={`mx-auto w-full chat-composer ${
               wideMode ? "max-w-2xl" : ""
             }`}
           >
@@ -1145,7 +1133,7 @@ export function GlobalAssistantDrawer({
                   : "Ask anything, paste a screenshot, or type /"
               }
               aria-label="Assistant message"
-              className="chat-prompt w-full bg-transparent py-1 text-base sm:text-sm leading-snug text-foreground placeholder:text-muted-ink resize-none overflow-y-auto max-h-36 disabled:opacity-60"
+              className="chat-prompt w-full bg-transparent py-1 text-base sm:text-[15px] leading-snug text-foreground placeholder:text-muted-ink resize-none overflow-y-auto max-h-36 disabled:opacity-60"
             />
 
             <div className="composer-tools mt-1.5 flex flex-wrap items-center justify-between gap-2 border-t border-line/80 pt-1.5">

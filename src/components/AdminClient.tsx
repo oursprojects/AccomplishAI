@@ -8,7 +8,6 @@ import {
   Loader2,
   PauseCircle,
   PlayCircle,
-  RotateCcw,
   Save,
   Trash2,
   UserPlus,
@@ -63,7 +62,6 @@ export function AdminClient({
   const [aiSettings, setAiSettings] = useState<AiRuntimeSettings>(initialAiSettings);
   const [usageMonitor, setUsageMonitor] = useState<ApiUsageMonitor>(initialUsageMonitor);
   const [poolStatus, setPoolStatus] = useState<PoolSnapshot>(initialPoolStatus);
-  const [defaultLimit, setDefaultLimit] = useState(initialAiSettings.defaultDailyLimit);
   const [defaultMaxReports, setDefaultMaxReports] = useState(
     initialAiSettings.defaultMaxReports === null ? "" : String(initialAiSettings.defaultMaxReports),
   );
@@ -74,9 +72,6 @@ export function AdminClient({
   const [memberSearch, setMemberSearch] = useState("");
   const [memberStatus, setMemberStatus] = useState("all");
   const [members, setMembers] = useState<AdminMember[]>(initialMembers);
-  const [draftLimits, setDraftLimits] = useState<Record<string, string>>(() =>
-    Object.fromEntries(initialMembers.map((m) => [m.userId, m.customDailyLimit === null ? "" : String(m.customDailyLimit)])),
-  );
   const [draftMaxReports, setDraftMaxReports] = useState<Record<string, string>>(() =>
     Object.fromEntries(initialMembers.map((m) => [m.userId, m.customMaxReports === null ? "" : String(m.customMaxReports)])),
   );
@@ -92,7 +87,6 @@ export function AdminClient({
   const [newEmail, setNewEmail] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [showNewPassword, setShowNewPassword] = useState(false);
-  const [newLimit, setNewLimit] = useState("");
   const [newMaxReports, setNewMaxReports] = useState("");
   const [showOptionalDefaults, setShowOptionalDefaults] = useState(false);
   const [newNameLastFirst, setNewNameLastFirst] = useState("");
@@ -109,8 +103,7 @@ export function AdminClient({
     globalRpmLimit !== aiSettings.globalRpmLimit;
 
   const normalizedDefaultMaxReports = defaultMaxReports.trim() === "" ? null : Number(defaultMaxReports);
-  const defaultsChanged =
-    defaultLimit !== aiSettings.defaultDailyLimit || normalizedDefaultMaxReports !== aiSettings.defaultMaxReports;
+  const defaultsChanged = normalizedDefaultMaxReports !== aiSettings.defaultMaxReports;
 
   function syncResponse(json: {
     aiSettings: AiRuntimeSettings;
@@ -121,7 +114,6 @@ export function AdminClient({
     setAiSettings(json.aiSettings);
     if (json.usageMonitor) setUsageMonitor(json.usageMonitor);
     if (json.poolStatus) setPoolStatus(json.poolStatus);
-    setDefaultLimit(json.aiSettings.defaultDailyLimit);
     setDefaultMaxReports(
       json.aiSettings.defaultMaxReports === null ? "" : String(json.aiSettings.defaultMaxReports),
     );
@@ -129,9 +121,6 @@ export function AdminClient({
     setMaxChatMessages(json.aiSettings.maxChatMessages);
     setGlobalRpmLimit(json.aiSettings.globalRpmLimit);
     setMembers(json.members);
-    setDraftLimits(
-      Object.fromEntries(json.members.map((m) => [m.userId, m.customDailyLimit === null ? "" : String(m.customDailyLimit)])),
-    );
     setDraftMaxReports(
       Object.fromEntries(json.members.map((m) => [m.userId, m.customMaxReports === null ? "" : String(m.customMaxReports)])),
     );
@@ -153,7 +142,6 @@ export function AdminClient({
         body: JSON.stringify({
           email: newEmail.trim(),
           password: newPassword,
-          customDailyLimit: newLimit.trim() === "" ? null : Number(newLimit),
           customMaxReports: newMaxReports.trim() === "" ? null : Number(newMaxReports),
           nameLastFirst: newNameLastFirst.trim() || undefined,
           nameFirstLast: newNameFirstLast.trim() || undefined,
@@ -187,7 +175,6 @@ export function AdminClient({
       setNewEmail("");
       setNewPassword("");
       setShowNewPassword(false);
-      setNewLimit("");
       setNewMaxReports("");
       setNewNameLastFirst("");
       setNewNameFirstLast("");
@@ -215,7 +202,6 @@ export function AdminClient({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "update_default_limit",
-          defaultDailyLimit: defaultLimit,
           defaultMaxReports: normalizedDefaultMaxReports,
         }),
       });
@@ -233,13 +219,7 @@ export function AdminClient({
         members: json.members,
         usageMonitor: json.usageMonitor,
       });
-      toast.success(
-        `Saved defaults: ${json.aiSettings.defaultDailyLimit} prompts/day · ${
-          json.aiSettings.defaultMaxReports === null
-            ? "Unlimited reports"
-            : `${json.aiSettings.defaultMaxReports} max saved reports`
-        }.`,
-      );
+      toast.success("Saved report limit updated.");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not save default limits.");
     } finally {
@@ -290,8 +270,6 @@ export function AdminClient({
   async function handleSaveMember(member: AdminMember, nextBlocked = member.isBlocked) {
     setBusyId(member.userId);
     try {
-      const rawPrompt = (draftLimits[member.userId] ?? "").trim();
-      const customDailyLimit = rawPrompt === "" ? null : Number(rawPrompt);
       const rawReports = (draftMaxReports[member.userId] ?? "").trim();
       const customMaxReports = rawReports === "" ? null : Number(rawReports);
 
@@ -301,7 +279,6 @@ export function AdminClient({
         body: JSON.stringify({
           action: "update_member",
           userId: member.userId,
-          customDailyLimit,
           customMaxReports,
           isBlocked: nextBlocked,
         }),
@@ -323,36 +300,6 @@ export function AdminClient({
       toast.success(`Updated limits for ${member.email}.`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Update failed.");
-    } finally {
-      setBusyId(null);
-    }
-  }
-
-  async function handleResetToday(member: AdminMember) {
-    setBusyId(member.userId);
-    try {
-      const res = await fetch("/api/admin/users", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "reset_today", userId: member.userId }),
-      });
-      const json = (await res.json()) as {
-        aiSettings?: AiRuntimeSettings;
-        members?: AdminMember[];
-        usageMonitor?: ApiUsageMonitor;
-        error?: string;
-      };
-      if (!res.ok || !json.members || !json.aiSettings) {
-        throw new Error(json.error ?? "Failed to reset today's count.");
-      }
-      syncResponse({
-        aiSettings: json.aiSettings,
-        members: json.members,
-        usageMonitor: json.usageMonitor,
-      });
-      toast.success(`Reset today's prompt usage for ${member.email}.`);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Reset failed.");
     } finally {
       setBusyId(null);
     }
@@ -643,25 +590,14 @@ export function AdminClient({
           <div>
             <h2 className="workspace-section-heading">
               <AppIcon name="archive" className="size-4.5" />
-              <span>Global Default Limits (All Interns)</span>
+              <span>Saved reports per intern</span>
             </h2>
             <p className="text-xs text-secondary-ink">
-              Daily allowance resets at 12:00 AM Manila time. Leave Max Saved Reports blank for unlimited
+              Leave this blank for unlimited saved reports. Everyone can send unlimited daily prompts. Per-minute limits still apply.
             </p>
           </div>
 
           <div className={styles.limitGrid}>
-            <label className={`${styles.limitField} text-xs font-medium text-secondary-ink`}>
-              Daily Prompts
-              <Input
-                type="number"
-                min={0}
-                max={1000}
-                value={defaultLimit}
-                onChange={(e) => setDefaultLimit(Number(e.target.value))}
-                className="field-number font-medium"
-              />
-            </label>
             <label className={`${styles.limitField} text-xs font-medium text-secondary-ink`}>
               Max Saved Reports
               <Input
@@ -687,7 +623,7 @@ export function AdminClient({
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3.5 sm:px-5">
           <h2 className="workspace-section-heading"><AppIcon name="users" /> Members ({filteredMembers.length})</h2>
           <span className="font-mono text-xs text-muted-ink tabular-nums">
-            Defaults: {defaultLimit}/day ·{" "}
+            Default:{" "}
             {defaultMaxReports === "" ? "Unlimited reports" : `${defaultMaxReports} reports`}
           </span>
         </div>
@@ -706,10 +642,8 @@ export function AdminClient({
         <div className="divide-y divide-line">
           {filteredMembers.map((m) => {
             const anyMutationBusy = creating || savingAi || savingDefault || busyId !== null || deletingId !== null;
-            const savedLimit = m.customDailyLimit === null ? "" : String(m.customDailyLimit);
             const savedReports = m.customMaxReports === null ? "" : String(m.customMaxReports);
-            const memberChanged =
-              (draftLimits[m.userId] ?? "") !== savedLimit || (draftMaxReports[m.userId] ?? "") !== savedReports;
+            const memberChanged = (draftMaxReports[m.userId] ?? "") !== savedReports;
             return (
               <div
                 key={m.userId}
@@ -729,7 +663,7 @@ export function AdminClient({
                   <p className="wrap-anywhere text-xs text-secondary-ink tabular-nums">
                     {m.nameLastFirst || "No profile name"} · {m.office || "DNX"} ·{" "}
                     <strong className="font-medium text-foreground">{m.usedToday}</strong>
-                    {!m.isAdmin && ` / ${m.effectiveDailyLimit}`} prompts today · {m.usedTotal} total ·{" "}
+                    {" "}{m.usedToday === 1 ? "prompt" : "prompts"} today · {m.usedTotal} total ·{" "}
                     <strong className="font-medium text-foreground">{m.reportsCount}</strong>
                     {!m.isAdmin && ` / ${m.effectiveMaxReports === null ? "∞" : m.effectiveMaxReports}`} reports
                   </p>
@@ -737,19 +671,6 @@ export function AdminClient({
 
                 {!m.isAdmin && (
                   <div className="grid min-w-0 grid-cols-2 items-end gap-2 sm:flex sm:flex-wrap sm:items-center xl:shrink-0">
-                    <label className="flex min-w-0 flex-col gap-1.5 text-xs text-secondary-ink sm:flex-row sm:items-center">
-                      Prompts:
-                      <Input
-                        type="number"
-                        min={0}
-                        max={1000}
-                        placeholder={String(defaultLimit)}
-                        value={draftLimits[m.userId] ?? ""}
-                        onChange={(e) => setDraftLimits((prev) => ({ ...prev, [m.userId]: e.target.value }))}
-                        className="min-h-11 w-20 px-2 font-medium tabular-nums sm:min-h-9 sm:text-xs"
-                      />
-                    </label>
-
                     <label className="flex min-w-0 flex-col gap-1.5 text-xs text-secondary-ink sm:flex-row sm:items-center">
                       Reports:
                       <Input
@@ -766,18 +687,6 @@ export function AdminClient({
                     <Button type="button" size="sm" className="max-sm:min-h-11" disabled={anyMutationBusy || !memberChanged} onClick={() => handleSaveMember(m)}>
                       <Save className="size-3.5" />
                       <span>{busyId === m.userId ? "Saving…" : memberChanged ? "Save" : "Saved"}</span>
-                    </Button>
-
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      className="max-sm:min-h-11"
-                      disabled={anyMutationBusy || m.usedToday === 0}
-                      onClick={() => handleResetToday(m)}
-                    >
-                      <RotateCcw className="size-3.5" />
-                      <span>Reset</span>
                     </Button>
 
                     <Button
@@ -835,7 +744,7 @@ export function AdminClient({
                   <div>
                     <DialogTitle>Create Intern Account</DialogTitle>
                     <DialogDescription>
-                      Pre-provision an intern login (password or Google Sign-In) with optional custom limits
+                      Pre-provision an intern login (password or Google Sign-In) with an optional saved-report limit
                     </DialogDescription>
                   </div>
                 </div>
@@ -899,21 +808,7 @@ export function AdminClient({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label htmlFor="create-intern-prompts" className="block text-xs font-medium text-secondary-ink mb-1">
-                    Daily prompt limit
-                  </label>
-                  <Input
-                    id="create-intern-prompts"
-                    type="number"
-                    min={0}
-                    max={1000}
-                    value={newLimit}
-                    onChange={(e) => setNewLimit(e.target.value)}
-                    placeholder={`Default (${defaultLimit}/d)`}
-                  />
-                </div>
+              <div className="max-w-xs">
                 <div>
                   <label htmlFor="create-intern-reports" className="block text-xs font-medium text-secondary-ink mb-1">
                     Max saved reports

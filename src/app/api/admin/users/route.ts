@@ -6,7 +6,6 @@ import { getUser } from "@/lib/supabase/server";
 import {
   ALLOWED_STT_MODELS,
   ALLOWED_TEXT_MODELS,
-  getManilaDayStartIso,
   isAdminEmail,
   isAdminUser,
   loadAdminDashboardData,
@@ -38,7 +37,6 @@ const optionalPassword = z
 const createMemberSchema = z.object({
   email: z.string().trim().email("Enter a valid email address."),
   password: optionalPassword,
-  customDailyLimit: z.coerce.number().int().min(0).max(1000).nullable().optional(),
   customMaxReports: z.coerce.number().int().min(1).max(10000).nullable().optional(),
   nameLastFirst: z.string().trim().max(120).optional(),
   nameFirstLast: z.string().trim().max(120).optional(),
@@ -52,8 +50,7 @@ const createMemberSchema = z.object({
 const patchSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("update_default_limit"),
-    defaultDailyLimit: z.coerce.number().int().min(0).max(1000),
-    defaultMaxReports: z.coerce.number().int().min(1).max(10000).nullable().optional(),
+    defaultMaxReports: z.coerce.number().int().min(1).max(10000).nullable(),
   }),
   z.object({
     action: z.literal("update_ai_settings"),
@@ -66,13 +63,8 @@ const patchSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("update_member"),
     userId: z.string().uuid(),
-    customDailyLimit: z.coerce.number().int().min(0).max(1000).nullable(),
     customMaxReports: z.coerce.number().int().min(1).max(10000).nullable().optional(),
     isBlocked: z.boolean(),
-  }),
-  z.object({
-    action: z.literal("reset_today"),
-    userId: z.string().uuid(),
   }),
 ]);
 
@@ -107,7 +99,6 @@ export async function POST(request: Request) {
   const {
     email,
     password,
-    customDailyLimit,
     customMaxReports,
     nameLastFirst,
     nameFirstLast,
@@ -215,7 +206,6 @@ export async function POST(request: Request) {
       {
         user_id: profileId,
         email: normalizedEmail,
-        custom_daily_limit: customDailyLimit ?? null,
         custom_max_reports: customMaxReports ?? null,
       },
       { onConflict: "user_id" },
@@ -245,7 +235,6 @@ export async function PATCH(request: Request) {
         .upsert(
           {
             id: 1,
-            default_daily_prompt_limit: body.defaultDailyLimit,
             default_max_reports: body.defaultMaxReports ?? null,
           },
           { onConflict: "id" },
@@ -273,18 +262,10 @@ export async function PATCH(request: Request) {
       const { error } = await supabase
         .from("user_quotas")
         .update({
-          custom_daily_limit: body.customDailyLimit,
           custom_max_reports: body.customMaxReports ?? null,
           is_blocked: body.isBlocked,
         })
         .eq("user_id", body.userId);
-      if (error) throw new Error(error.message);
-    } else if (body.action === "reset_today") {
-      const { error } = await supabase
-        .from("prompt_usage_logs")
-        .delete()
-        .eq("user_id", body.userId)
-        .gte("created_at", getManilaDayStartIso());
       if (error) throw new Error(error.message);
     }
 

@@ -132,29 +132,13 @@ function NavPendingSpinner() {
   return <Loader2 className="ml-auto size-3.5 animate-spin text-secondary-ink shrink-0" />;
 }
 
-function AllowancePill({ quota }: { quota?: QuotaStatus }) {
+function PromptUsage({ quota }: { quota?: QuotaStatus }) {
   if (!quota || quota.isAdmin) return null;
-
-  const variant = quota.isBlocked || quota.remaining === 0
-      ? "destructive"
-      : quota.remaining <= 3
-        ? "warning"
-        : "outline";
-
+  if (quota.isBlocked) return <Badge variant="destructive">AI paused</Badge>;
   return (
-    <Badge
-      variant={variant}
-      title="Remaining AI prompts today (resets 12:00 AM Manila time)"
-      className="py-1"
-    >
-      {quota.isBlocked ? (
-        <span>AI Paused</span>
-      ) : (
-        <span>
-          <strong className="font-medium text-foreground">{quota.remaining}</strong>/{quota.dailyLimit} left
-        </span>
-      )}
-    </Badge>
+    <span className="text-xs tabular-nums text-secondary-ink" title="No daily limit. Usage is counted in Manila time.">
+      {quota.usedToday} {quota.usedToday === 1 ? "prompt" : "prompts"} today
+    </span>
   );
 }
 
@@ -316,7 +300,7 @@ export function AppShell({
           <div className="hidden md:inline-flex">
             <HeaderClock compact />
           </div>
-          <div className="hidden min-[560px]:block"><AllowancePill quota={quota} /></div>
+          <div className="hidden min-[560px]:block"><PromptUsage quota={quota} /></div>
           <Button type="button" variant="ghost" size="icon" className="size-11" onClick={() => setToolsOpen(true)}
             aria-label="Workspace tools" aria-haspopup="dialog"><AppIcon name="tools" className="size-5" /></Button>
           <Button
@@ -584,7 +568,7 @@ export function AppShell({
           </div>
           <div className="flex items-center gap-2 xl:gap-3">
             <div className="hidden xl:block"><HeaderClock /></div>
-            <AllowancePill quota={quota} />
+            <PromptUsage quota={quota} />
             <Button type="button" variant="ghost" size="sm" onClick={() => setToolsOpen(true)} aria-haspopup="dialog">
               <AppIcon name="tools" /> Tools
             </Button>

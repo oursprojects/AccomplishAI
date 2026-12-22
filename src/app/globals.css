@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "./journal.css";
+@import "./chat.css";
 
 @theme {
   --color-canvas: #fffcf5;

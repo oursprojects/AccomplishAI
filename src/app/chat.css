@@ -1,0 +1,129 @@
+/* Shared by the workspace assistant and the report editor. */
+.chat-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  min-width: 0;
+  overflow-anchor: none;
+}
+
+.chat-question {
+  max-inline-size: min(88%, 58ch);
+  padding: .625rem .9375rem;
+  border-radius: var(--radius-panel) var(--radius-panel) var(--radius-md) var(--radius-panel);
+  background: var(--color-binding);
+  color: var(--color-surface);
+  font-size: .9375rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.chat-answer {
+  width: 100%;
+  min-width: 0;
+  color: var(--color-foreground);
+  font-size: .9375rem;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.chat-answer :where(p, li) { font-size: .9375rem; }
+.chat-answer p { margin-block: .375rem; line-height: 1.65; }
+
+.chat-progress {
+  display: flex;
+  width: fit-content;
+  min-height: 2.5rem;
+  align-items: center;
+  gap: .5rem;
+  color: var(--color-secondary-ink);
+  font-size: .875rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+.chat-progress svg { flex: none; color: var(--color-brand-strong); }
+.chat-elapsed { font-variant-numeric: tabular-nums; color: var(--color-muted-ink); font-size: .75rem; }
+.chat-ink { transform-origin: 3px 15px; }
+.chat-pencil { transform: translate(9px, -1px); }
+.chat-notes { font-size: .875rem; color: var(--color-secondary-ink); }
+.chat-notes summary {
+  width: fit-content;
+  display: flex;
+  align-items: center;
+  gap: .375rem;
+  list-style: none;
+  cursor: pointer;
+  min-height: 2.125rem;
+  font-weight: 600;
+}
+.chat-notes summary::-webkit-details-marker { display: none; }
+.chat-notes summary:hover { color: var(--color-brand); }
+.chat-notes[open] summary svg { transform: rotate(90deg); }
+
+.chat-actions { max-width: 100%; gap: .125rem .375rem; }
+.chat-actions button[class*="border-control"] {
+  min-height: 2.25rem;
+  padding-inline: .375rem;
+  border: 0;
+  font-size: .875rem;
+  font-weight: 600;
+  color: var(--color-secondary-ink);
+  background: transparent;
+}
+.chat-actions button[class*="border-control"]:hover {
+  color: var(--color-brand-strong);
+  background: var(--color-brand-soft);
+}
+.chat-model { font-size: .75rem; color: var(--color-muted-ink); overflow-wrap: anywhere; }
+.chat-composer {
+  padding: .625rem .75rem;
+  border: 1px solid var(--color-control);
+  background: var(--color-surface);
+  border-radius: var(--radius-panel);
+}
+.chat-composer:focus-within { border-color: var(--color-brand); outline: 1px solid var(--color-brand); }
+.chat-composer textarea { caret-color: var(--color-brand); }
+.chat-composer .composer-tools { gap: .375rem; }
+.chat-composer .composer-tools > div { min-width: 0; flex-wrap: wrap; }
+.chat-composer .composer-tools button { min-height: 2.25rem; }
+.chat-composer .composer-tools button:not(.ui-button) { border-color: transparent; }
+.chat-composer .composer-tools button:not(.ui-button):enabled:hover { background: var(--color-brand-soft); color: var(--color-brand-strong); }
+.chat-stream > div > p:last-child::after {
+  content: "";
+  display: inline-block;
+  width: .15rem;
+  height: .95em;
+  margin-left: .2em;
+  vertical-align: -.08em;
+  background: var(--color-brand);
+}
+@media (pointer: coarse) {
+  .chat-actions button[class*="border-control"], .chat-notes summary, .chat-composer .composer-tools button { min-height: 2.75rem; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .chat-progress svg { animation: chat-appear 170ms var(--ease-archival); }
+  .chat-thread > :last-child .chat-question { animation: chat-post 165ms var(--ease-archival); }
+  .chat-pencil { animation: chat-write 1.6s ease-in-out infinite; }
+  .chat-ink { animation: chat-draw 1.6s ease-in-out infinite; }
+  .chat-notes summary svg { transition: transform 140ms var(--ease-archival); }
+  .chat-composer { transition: border-color 130ms ease; }
+  .chat-stream > div > p:last-child::after { animation: chat-blink .95s ease-in-out alternate infinite; }
+}
+@keyframes chat-appear { from { opacity: .42; } }
+@keyframes chat-post { from { opacity: .65; transform: translateY(4px); } }
+@keyframes chat-blink { to { opacity: .3; } }
+@keyframes chat-write {
+  0%, 100% { transform: translate(-5px, -2px); }
+  27% { transform: translate(2px, -2px); }
+  55% { transform: translate(9px, -2px); }
+  70% { transform: translate(10px, -4px); }
+  90% { transform: translate(-5px, -4px); }
+}
+@keyframes chat-draw {
+  0%, 100% { transform: scaleX(.04); opacity: 1; }
+  27% { transform: scaleX(.5); }
+  55%, 72% { transform: scaleX(1); opacity: 1; }
+  90% { transform: scaleX(1); opacity: 0; }
+  91% { transform: scaleX(.04); opacity: 0; }
+}

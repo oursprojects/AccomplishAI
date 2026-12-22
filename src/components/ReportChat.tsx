@@ -27,6 +27,7 @@ import { ChatMarkdown } from "./ChatMarkdown";
 import { ChatThinkingBlock } from "./ChatThinkingBlock";
 import { ChatListenButton } from "./ChatListenButton";
 import { LiveVoiceButton } from "./LiveVoiceButton";
+import { useChatScroll } from "@/lib/use-chat-scroll";
 import { StreamingAssistantBubble } from "./StreamingAssistantBubble";
 
 export interface ChatTurn {
@@ -115,15 +116,11 @@ export function ReportChat({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [failedRetryPayload, setFailedRetryPayload] = useState<{ history: ChatTurn[]; images: AttachedChatFile[] } | null>(null);
-  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const { scrollRef, resumeFollowing } = useChatScroll();
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const imageInputRef = useRef<HTMLInputElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const latestDraftRef = useRef<ReportStreamDraft | null>(null);
-
-  useEffect(() => {
-    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
-  }, [messages, sending, streamDraft?.content, streamDraft?.thinking]);
 
   async function handleCopyReply(id: string, text: string) {
     try {
@@ -170,7 +167,7 @@ export function ReportChat({
     });
   }
 
-  const quotaBlocked = quota.isBlocked || !quota.allowed;
+  const quotaBlocked = quota.isBlocked;
   const contextCount = messages.length;
   const composerDisabled = sending || quotaBlocked || !online || sessionExpired;
   void maxChatMessages;
@@ -214,6 +211,7 @@ export function ReportChat({
   ): Promise<void> {
     const controller = new AbortController();
     abortRef.current = controller;
+    resumeFollowing();
     const initialDraft: ReportStreamDraft = {
       status: "Responding…",
       thinking: "",
@@ -270,7 +268,7 @@ export function ReportChat({
         }
         if (res.status === 429 && json?.retryAfterSeconds && attempt < 1) {
           const waitSecs = Math.max(2, Math.min(8, Number(json?.retryAfterSeconds ?? 4)));
-          setQueueNotice(`High concurrent traffic — retrying automatically in ${waitSecs}s…`);
+          setQueueNotice(`Busy right now. Retrying in ${waitSecs}s…`);
           await new Promise((r) => setTimeout(r, waitSecs * 1000));
           controller.signal.throwIfAborted();
           setQueueNotice(null);
@@ -531,16 +529,13 @@ export function ReportChat({
         role="log"
         aria-live="polite"
         aria-label="Accomplish AI conversation"
-        className="flex-1 h-[calc(100dvh-17rem)] min-h-[190px] sm:h-[calc(100dvh-16rem)] xl:h-[calc(100dvh-13.5rem)] xl:max-h-[740px] overflow-y-auto px-3 sm:px-4 py-3.5 space-y-4 bg-canvas"
+        className="flex-1 h-[calc(100dvh-17rem)] min-h-[190px] sm:h-[calc(100dvh-16rem)] xl:h-[calc(100dvh-13.5rem)] xl:max-h-[740px] overflow-y-auto px-3 sm:px-4 py-3.5 bg-canvas"
       >
+        <div className="chat-thread">
         {messages.map((m, mIdx) => (
           <div key={m.id} className={`flex flex-col ${m.role === "user" ? "items-end" : "items-start"}`}>
             <div
-              className={`rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
-                m.role === "user"
-                  ? "max-w-[88%] bg-foreground text-canvas rounded-br-sm whitespace-pre-wrap wrap-anywhere shadow-xs"
-                  : "w-full min-w-0 px-0! text-foreground"
-              }`}
+              className={m.role === "user" ? "chat-question" : "chat-answer"}
             >
               {m.role === "assistant" ? (
                 <>
@@ -570,7 +565,7 @@ export function ReportChat({
               )}
             </div>
             {m.role === "assistant" && (
-              <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+              <div className="chat-actions mt-1.5 flex flex-wrap items-center">
                 {Array.from(new Set(m.toolActions ?? [])).map((act, idx) => (
                   <Badge key={idx} variant="success" className="font-medium">
                     <AppIcon name="check" className="size-3.5" />
@@ -624,13 +619,13 @@ export function ReportChat({
             content={streamDraft.content}
             toolActions={streamDraft.toolActions}
             queueNotice={queueNotice}
-            maxWidthClass="max-w-[92%]"
           />
         )}
+        </div>
       </div>
 
       {error && (
-        <div className="mx-3.5 mb-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-danger flex items-center justify-between gap-2">
+        <div role="alert" className="mx-3.5 mb-2 rounded-lg border border-danger-line bg-danger-soft px-3 py-2 text-sm text-danger flex items-center justify-between gap-2">
           <span>{error}</span>
           {failedRetryPayload && (
             <Button type="button" size="sm" variant="destructive" onClick={() => void retryLastFailed()}>
@@ -708,7 +703,7 @@ export function ReportChat({
           }}
         />
 
-        <div className="rounded-2xl border border-control bg-canvas px-3 py-2 focus-within:border-brand focus-within:bg-white transition-colors duration-150">
+        <div className="chat-composer">
           <textarea
             ref={inputRef}
             rows={1}
@@ -749,7 +744,7 @@ export function ReportChat({
             disabled={sending}
             aria-label="Report message"
             placeholder="Ask AI, paste notes, or paste screenshots"
-            className="chat-prompt w-full bg-transparent py-1 text-base sm:text-sm leading-snug text-foreground placeholder:text-muted-ink resize-none overflow-y-auto max-h-[120px] disabled:opacity-60"
+            className="chat-prompt w-full bg-transparent py-1 text-base sm:text-[15px] leading-snug text-foreground placeholder:text-muted-ink resize-none overflow-y-auto max-h-[120px] disabled:opacity-60"
           />
 
           <div className="composer-tools mt-1.5 flex flex-wrap items-center justify-between gap-2 border-t border-line/80 pt-1.5">

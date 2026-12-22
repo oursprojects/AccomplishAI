@@ -85,18 +85,8 @@ STRICT ACCOMPLISHED-TASK, PAST-TENSE & TABLE-FIT RULES (the entire report MUST f
   });
 
   try {
-    if (!quotaBefore.allowed) {
-      return NextResponse.json(
-        {
-          error: `Daily AI prompt limit reached (${quotaBefore.usedToday}/${quotaBefore.dailyLimit} used today). Ask your admin to increase your limit.`,
-          quota: quotaBefore,
-        },
-        { status: 429 },
-      );
-    }
-
     const burst = await checkBurstRateLimit(supabase, user.id, quotaBefore.isAdmin, aiSettings.globalRpmLimit);
-    if (burst && !burst.allowed) {
+    if (!burst.allowed) {
       return NextResponse.json(
         { error: `Too many requests in one minute (${burst.count}/${burst.limit} RPM). Wait a few seconds.` },
         { status: 429, headers: { "Retry-After": String(burst.retryAfterSeconds) } },

@@ -91,18 +91,8 @@ export async function POST(request: Request) {
       const reply = hoursChartReply(await listSavedReports(supabase, user.id), chartType, latest?.content);
       return NextResponse.json({ reply });
     }
-    if (!quotaBefore.allowed) {
-      return NextResponse.json(
-        {
-          error: `Daily AI prompt limit reached (${quotaBefore.usedToday}/${quotaBefore.dailyLimit} used today).`,
-          quota: quotaBefore,
-        },
-        { status: 429 },
-      );
-    }
-
     const burst = await checkBurstRateLimit(supabase, user.id, quotaBefore.isAdmin, aiSettings.globalRpmLimit);
-    if (burst && !burst.allowed) {
+    if (!burst.allowed) {
       return NextResponse.json(
         {
           error:

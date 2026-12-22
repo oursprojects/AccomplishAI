@@ -19,7 +19,7 @@ Create a [FreeAI token](https://www.freeai.com/settings/api) and choose one setu
 
 Use a sample report with fictional details to test. [FreeAI's API documentation](https://www.freeai.com/docs) says downstream providers receive inputs and may train on them. Avoid sending sensitive reports or confidential data. Never put tokens in public environment variables.
 
-Assistant chat, report chat and **Paste Notes** use only FreeAI. Workspace limits apply to every shared request. If the connection is missing, fails or reaches a limit, the app reports the error and never retries with another provider. Gemini web search is disabled in chat. Previously saved personal credentials remain available to disconnect in Profile.
+Assistant chat, report chat and **Paste Notes** use only FreeAI. All members have unlimited daily prompts. The per-minute guard remains at 8 requests per intern and 20 per administrator, with a configurable workspace limit (60 by default). Usage counts, account pauses and saved-report limits are independent of the daily prompt count. If the connection is missing, fails or reaches a limit, the app reports the error and never retries with another provider. Gemini web search is disabled in chat. Previously saved personal credentials remain available to disconnect in Profile.
 
 Template mapping retains its separate provider order and fallback rules. Keep `GROQ_API_KEY` for Groq template mapping and audio transcription if needed. Migration `0021` moves saved providers into a restricted table. Rotate any provider keys that were stored under the old access policy.
 

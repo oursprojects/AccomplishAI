@@ -24,7 +24,6 @@ export type AllowedTextModel = (typeof ALLOWED_TEXT_MODELS)[number]["id"];
 export type AllowedSttModel = (typeof ALLOWED_STT_MODELS)[number]["id"];
 
 export interface AiRuntimeSettings {
-  defaultDailyLimit: number;
   defaultMaxReports: number | null;
   activeTextModel: AllowedTextModel;
   activeSttModel: AllowedSttModel;
@@ -59,9 +58,7 @@ export function getManilaDayStartIso(now = new Date()): string {
 export interface QuotaStatus {
   isAdmin: boolean;
   isBlocked: boolean;
-  dailyLimit: number;
   usedToday: number;
-  remaining: number;
   allowed: boolean;
   reportsCount: number;
   maxReports: number | null;
@@ -72,7 +69,7 @@ export async function getAiSettings(supabase: SupabaseClient<Database>): Promise
   const { data } = await supabase
     .from("admin_settings")
     .select(
-      "default_daily_prompt_limit, default_max_reports, active_text_model, active_stt_model, max_bullets_per_day, max_chat_messages, global_rpm_limit",
+      "default_max_reports, active_text_model, active_stt_model, max_bullets_per_day, max_chat_messages, global_rpm_limit",
     )
     .eq("id", 1)
     .maybeSingle();
@@ -81,7 +78,6 @@ export async function getAiSettings(supabase: SupabaseClient<Database>): Promise
   const sttValid = ALLOWED_STT_MODELS.some((m) => m.id === data?.active_stt_model);
 
   return {
-    defaultDailyLimit: data?.default_daily_prompt_limit ?? 15,
     defaultMaxReports: data?.default_max_reports ?? null,
     activeTextModel: (textValid ? data!.active_text_model : "openai/gpt-oss-120b") as AllowedTextModel,
     activeSttModel: (sttValid ? data!.active_stt_model : "whisper-large-v3-turbo") as AllowedSttModel,
@@ -107,118 +103,47 @@ export async function getUserQuotaStatus(
   email?: string | null,
   knownReportsCount?: number,
 ): Promise<QuotaStatus> {
-  const admin = isAdminEmail(email);
-  const dayStart = getManilaDayStartIso();
+  return (await getQuotaAndAiSettings(supabase, userId, email, knownReportsCount)).quota;
+}
 
-  const [{ data: settings }, { data: quota }, { count: usedCount }, { count: reportCount }] = await Promise.all([
-    supabase
-      .from("admin_settings")
-      .select("default_daily_prompt_limit, default_max_reports")
-      .eq("id", 1)
-      .maybeSingle(),
+/** Daily usage is informational. Only a pause restricts access beyond the per-minute guard. */
+export async function getQuotaAndAiSettings(
+  supabase: SupabaseClient<Database>,
+  userId: string,
+  email?: string | null,
+  knownReportsCount?: number,
+): Promise<{ quota: QuotaStatus; aiSettings: AiRuntimeSettings }> {
+  const isAdmin = isAdminEmail(email);
+  const [aiSettings, { data: member }, { count: usedCount }, { count: reportCount }] = await Promise.all([
+    getAiSettings(supabase),
     supabase
       .from("user_quotas")
-      .select("custom_daily_limit, custom_max_reports, is_blocked")
+      .select("custom_max_reports, is_blocked")
       .eq("user_id", userId)
       .maybeSingle(),
     supabase
       .from("prompt_usage_logs")
       .select("id", { count: "exact", head: true })
       .eq("user_id", userId)
-      .gte("created_at", dayStart),
+      .gte("created_at", getManilaDayStartIso()),
     knownReportsCount !== undefined
       ? Promise.resolve({ count: knownReportsCount })
       : supabase.from("reports").select("id", { count: "exact", head: true }).eq("user_id", userId),
   ]);
 
-  const defaultLimit = settings?.default_daily_prompt_limit ?? 15;
-  const dailyLimit = quota?.custom_daily_limit ?? defaultLimit;
-  const usedToday = usedCount ?? 0;
-  const isBlocked = !admin && (quota?.is_blocked ?? false);
-  const remaining = admin ? 9999 : Math.max(0, dailyLimit - usedToday);
-
+  const isBlocked = !isAdmin && (member?.is_blocked ?? false);
   const reportsCount = reportCount ?? 0;
-  const maxReports = admin ? null : (quota?.custom_max_reports ?? settings?.default_max_reports ?? null);
-  const canCreateReport = admin || (!isBlocked && (maxReports === null || reportsCount < maxReports));
-
+  const maxReports = isAdmin ? null : (member?.custom_max_reports ?? aiSettings.defaultMaxReports);
   return {
-    isAdmin: admin,
-    isBlocked,
-    dailyLimit,
-    usedToday,
-    remaining,
-    allowed: admin || (!isBlocked && usedToday < dailyLimit),
-    reportsCount,
-    maxReports,
-    canCreateReport,
-  };
-}
-
-/** Fetches both QuotaStatus and AiRuntimeSettings in a single parallel batch (one admin_settings query). */
-export async function getQuotaAndAiSettings(
-  supabase: SupabaseClient<Database>,
-  userId: string,
-  email?: string | null,
-): Promise<{ quota: QuotaStatus; aiSettings: AiRuntimeSettings }> {
-  const admin = isAdminEmail(email);
-  const dayStart = getManilaDayStartIso();
-
-  const [{ data: settings }, { data: quotaRow }, { count: usedCount }, { count: reportCount }] = await Promise.all([
-    supabase
-      .from("admin_settings")
-      .select(
-        "default_daily_prompt_limit, default_max_reports, active_text_model, active_stt_model, max_bullets_per_day, max_chat_messages, global_rpm_limit",
-      )
-      .eq("id", 1)
-      .maybeSingle(),
-    supabase
-      .from("user_quotas")
-      .select("custom_daily_limit, custom_max_reports, is_blocked")
-      .eq("user_id", userId)
-      .maybeSingle(),
-    supabase
-      .from("prompt_usage_logs")
-      .select("id", { count: "exact", head: true })
-      .eq("user_id", userId)
-      .gte("created_at", dayStart),
-    supabase
-      .from("reports")
-      .select("id", { count: "exact", head: true })
-      .eq("user_id", userId),
-  ]);
-
-  const defaultLimit = settings?.default_daily_prompt_limit ?? 15;
-  const dailyLimit = quotaRow?.custom_daily_limit ?? defaultLimit;
-  const usedToday = usedCount ?? 0;
-  const isBlocked = !admin && (quotaRow?.is_blocked ?? false);
-  const remaining = admin ? 9999 : Math.max(0, dailyLimit - usedToday);
-  const reportsCount = reportCount ?? 0;
-  const maxReports = admin ? null : (quotaRow?.custom_max_reports ?? settings?.default_max_reports ?? null);
-  const canCreateReport = admin || (!isBlocked && (maxReports === null || reportsCount < maxReports));
-
-  const textValid = ALLOWED_TEXT_MODELS.some((m) => m.id === settings?.active_text_model);
-  const sttValid = ALLOWED_STT_MODELS.some((m) => m.id === settings?.active_stt_model);
-
-  return {
+    aiSettings,
     quota: {
-      isAdmin: admin,
+      isAdmin,
       isBlocked,
-      dailyLimit,
-      usedToday,
-      remaining,
-      allowed: admin || (!isBlocked && usedToday < dailyLimit),
+      usedToday: usedCount ?? 0,
+      allowed: !isBlocked,
       reportsCount,
       maxReports,
-      canCreateReport,
-    },
-    aiSettings: {
-      defaultDailyLimit: defaultLimit,
-      defaultMaxReports: settings?.default_max_reports ?? null,
-      activeTextModel: (textValid ? settings!.active_text_model : "openai/gpt-oss-120b") as AllowedTextModel,
-      activeSttModel: (sttValid ? settings!.active_stt_model : "whisper-large-v3-turbo") as AllowedSttModel,
-      maxBulletsPerDay: settings?.max_bullets_per_day ?? 3,
-      maxChatMessages: settings?.max_chat_messages ?? 16,
-      globalRpmLimit: settings?.global_rpm_limit ?? 60,
+      canCreateReport: !isBlocked && (maxReports === null || reportsCount < maxReports),
     },
   };
 }
@@ -228,8 +153,6 @@ export interface AdminMember {
   email: string;
   nameLastFirst: string;
   office: string;
-  customDailyLimit: number | null;
-  effectiveDailyLimit: number;
   customMaxReports: number | null;
   effectiveMaxReports: number | null;
   isBlocked: boolean;
@@ -321,7 +244,7 @@ export async function loadAdminDashboardData(supabase: SupabaseClient<Database>)
       getAiSettings(supabase),
       supabase
         .from("user_quotas")
-        .select("user_id, email, custom_daily_limit, custom_max_reports, is_blocked, created_at")
+        .select("user_id, email, custom_max_reports, is_blocked, created_at")
         .order("created_at", { ascending: true }),
       supabase.from("profiles").select("id, name_last_first, office"),
       supabase.from("prompt_usage_logs").select("user_id, kind, model, created_at"),
@@ -398,8 +321,6 @@ export async function loadAdminDashboardData(supabase: SupabaseClient<Database>)
       email: q.email,
       nameLastFirst: p?.name_last_first ?? "",
       office: p?.office ?? "DNX",
-      customDailyLimit: q.custom_daily_limit,
-      effectiveDailyLimit: q.custom_daily_limit ?? aiSettings.defaultDailyLimit,
       customMaxReports: q.custom_max_reports,
       effectiveMaxReports: admin ? null : (q.custom_max_reports ?? aiSettings.defaultMaxReports),
       isBlocked: !admin && q.is_blocked,

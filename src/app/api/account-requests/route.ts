@@ -17,7 +17,6 @@ const CreateRequestSchema = z.object({
 const ReviewRequestSchema = z.object({
   id: z.string().uuid(),
   action: z.enum(["approve", "reject"]),
-  customDailyLimit: z.number().int().min(1).max(5000).nullable().optional(),
   customMaxReports: z.number().int().min(1).max(500).nullable().optional(),
   notes: z.string().max(400).optional(),
 });
@@ -357,7 +356,6 @@ export async function PATCH(req: Request) {
     {
       user_id: profileId,
       email,
-      custom_daily_limit: parsed.data.customDailyLimit ?? null,
       custom_max_reports: parsed.data.customMaxReports ?? null,
       is_blocked: false,
     },
