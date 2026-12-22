@@ -138,13 +138,6 @@ const SLASH_COMMANDS: ReadonlyArray<{
       template: "Search across all my saved weekly reports for ",
       iconName: "search",
     },
-    {
-      cmd: "/web",
-      label: "Web Search",
-      desc: "Search the live web with source citations",
-      template: "Search the web for: ",
-      iconName: "globe",
-    },
   ];
 
 const INITIAL_WELCOME: GlobalChatTurn = {
@@ -189,7 +182,6 @@ export function GlobalAssistantDrawer({
   const [draggingFile, setDraggingFile] = useState(false);
   const [sending, setSending] = useState(false);
   const [reasoningMode, setReasoningMode] = useState<"fast" | "think">("fast");
-  const [webSearch, setWebSearch] = useState(false);
   const [wideMode, setWideMode] = useState(false);
   const [searchChats, setSearchChats] = useState("");
   const following = useRef(true);
@@ -342,10 +334,6 @@ export function GlobalAssistantDrawer({
           dataUrl: a.imageDataUrl!,
           mimeType: a.mimeType || "image/webp",
         }));
-      const useWeb =
-        webSearch ||
-        /^search the web for:/i.test(historyToSend[historyToSend.length - 1]?.content ?? "");
-
       const res = await fetch("/api/chat-global", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -353,7 +341,6 @@ export function GlobalAssistantDrawer({
         body: JSON.stringify({
           currentPath: pathname,
           reasoningMode,
-          webSearch: useWeb,
           messages: historyToSend.filter(m => m.id !== "global-welcome").slice(-60).map((m) => ({ role: m.role, content: m.content.slice(0, 6000) })),
           attachments: textAttachments,
           images: imageAttachments,
@@ -646,7 +633,7 @@ export function GlobalAssistantDrawer({
   const results = !term ? threads : threads.filter(t => t.title.toLowerCase().includes(term)
     || t.messages.some(m => m.id !== "global-welcome" && m.content.toLowerCase().includes(term)));
 
-  const blocked = quota ? quota.isBlocked || (!quota.allowed && !quota.personalGroq) : false;
+  const blocked = quota ? quota.isBlocked || !quota.allowed : false;
   const lastAssistantIdx = messages.reduce(
     (acc, m, idx) => (m.role === "assistant" && m.id !== "global-welcome" ? idx : acc),
     -1,
@@ -820,7 +807,7 @@ export function GlobalAssistantDrawer({
 
         {blocked && <p className="border-b border-line bg-inset px-4 py-3 text-sm" role="status">
           {quota?.isBlocked ? "Assistant access is paused. Contact your administrator to restore access."
-            : "Daily limit reached. Try again after midnight Manila time or connect your Groq key in Profile."}
+            : "Daily limit reached. Try again after midnight Manila time."}
         </p>}
         <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 py-4"
           onScroll={({currentTarget: el}) => { following.current = el.scrollHeight - el.scrollTop - el.clientHeight < 72; }}>
@@ -1184,21 +1171,6 @@ export function GlobalAssistantDrawer({
 
                 <button
                   type="button"
-                  disabled={sending || blocked}
-                  onClick={() => setWebSearch((v) => !v)}
-                  title="Ground answers with live Google Web Search & citations"
-                  className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border px-2 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50 ${
-                    webSearch
-                      ? "border-brand bg-brand-soft text-brand-strong"
-                      : "border-control bg-white text-secondary-ink hover:bg-inset"
-                  }`}
-                >
-                  <AppIcon name="globe" className="size-3.5" />
-                  <span>Web</span>
-                </button>
-
-                <button
-                  type="button"
                   disabled={sending || blocked || attachments.length >= 3}
                   onClick={() => fileInputRef.current?.click()}
                   title="Attach images, screenshots, .docx, .csv, .json, .txt, or code"
@@ -1215,7 +1187,7 @@ export function GlobalAssistantDrawer({
                     setInput((prev) => (prev.startsWith("/") ? "" : "/"));
                     textareaRef.current?.focus();
                   }}
-                  title="Slash commands (/chart, /mermaid, /excel, /pdf, /docx, /web)"
+                  title="Slash commands (/chart, /mermaid, /excel, /pdf, /docx, /search)"
                   aria-label="Slash commands"
                   className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-control bg-white text-secondary-ink hover:bg-inset hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 transition-colors cursor-pointer disabled:opacity-50"
                 >

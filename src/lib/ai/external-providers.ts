@@ -1143,6 +1143,22 @@ export function serverFreeAiProvider(): AiProviderConnection | null {
   };
 }
 
+// Chat and drafts must never traverse the template scanner's provider fallback chain.
+export async function resolveFreeAiProvider(): Promise<AiProviderConnection> {
+  const server = serverFreeAiProvider();
+  if (server) return server;
+  if (process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) {
+    const { providers } = await readWorkspaceProviders();
+    const preset = AI_PROVIDER_PRESETS.freeai;
+    const saved = providers.find((p) =>
+      p.kind === "freeai" && p.enabled && p.apiKey?.trim() &&
+      p.endpointUrl === preset.defaultEndpoint && p.apiFormat === preset.format
+    );
+    if (saved) return saved;
+  }
+  throw new ProviderHttpError(503, "FreeAI is not configured. Ask an administrator to connect FreeAI.");
+}
+
 export async function getActiveExternalProvidersPlan(): Promise<{
   routingMode: "manual" | "auto";
   orderedProviders: AiProviderConnection[];

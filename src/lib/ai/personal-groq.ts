@@ -5,7 +5,6 @@ import Groq from "groq-sdk";
 import type { Database } from "@/lib/supabase/database.types";
 
 type Db = SupabaseClient<Database>;
-type PromptKind = Database["public"]["Tables"]["personal_groq_usage"]["Row"]["kind"];
 
 export class PersonalGroqError extends Error {
   constructor(message: string, readonly status: number) {
@@ -130,14 +129,4 @@ export async function getPersonalGroqUsage(supabase: Db, userId: string, since: 
     available: true, keySuffix: connection.data?.key_suffix ?? null,
     today: today.count ?? 0, total: total.count ?? 0,
   };
-}
-
-export async function recordTextPrompt(
-  supabase: Db, userId: string, kind: PromptKind, model: string, personal: boolean,
-) {
-  const row = { user_id: userId, kind, model };
-  const { error } = personal
-    ? await supabase.from("personal_groq_usage").insert(row)
-    : await supabase.from("prompt_usage_logs").insert(row);
-  if (error) console.warn("Could not record text prompt usage.", { kind, personal, code: error.code });
 }

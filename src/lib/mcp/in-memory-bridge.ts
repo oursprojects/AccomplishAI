@@ -1,14 +1,14 @@
 import "server-only";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import type { GroqTool } from "@/lib/ai/chat-tools";
+import type { UnifiedTool } from "@/lib/ai/chat-tools";
 import {
   createAccomplishMcpServer,
   type AccomplishMcpSessionState,
 } from "./accomplish-mcp-server";
 
 export interface AccomplishMcpSession {
-  groqTools: GroqTool[];
+  chatTools: UnifiedTool[];
   mcpToolsUsed: string[];
   callTool: (name: string, args: Record<string, unknown>) => Promise<string>;
   close: () => Promise<void>;
@@ -20,10 +20,10 @@ const TOOL_ALIASES: Record<string, string> = {
 };
 
 /**
- * Simplifies verbose Zod-generated JSON Schemas for Groq function calling (flattening nested
+ * Simplifies verbose Zod-generated JSON Schemas for function calling (flattening nested
  * union `anyOf` props into concise string fields) while McpServer continues full Zod validation.
  */
-function compactSchemaForGroq(rawSchema: Record<string, unknown>): Record<string, unknown> {
+function compactToolSchema(rawSchema: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(rawSchema)) {
     if (k === "$schema" || k === "additionalProperties") continue;
@@ -39,7 +39,7 @@ function compactSchemaForGroq(rawSchema: Record<string, unknown>): Record<string
             };
             continue;
           }
-          nextProps[propKey] = compactSchemaForGroq(propObj);
+          nextProps[propKey] = compactToolSchema(propObj);
         } else {
           nextProps[propKey] = propVal;
         }
@@ -54,7 +54,7 @@ function compactSchemaForGroq(rawSchema: Record<string, unknown>): Record<string
 
 /**
  * Opens an authenticated, in-process MCP Client <-> Server session over InMemoryTransport.
- * Allows Groq chat completions to discover tools via MCP `listTools()` and invoke
+ * Allows chat completions to discover tools via MCP `listTools()` and invoke
  * Supabase-backed operations via MCP `callTool()`.
  */
 export async function openAccomplishMcpSession(
@@ -70,14 +70,14 @@ export async function openAccomplishMcpSession(
   await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
 
   const { tools } = await client.listTools();
-  const groqTools: GroqTool[] = tools.map((t) => {
+  const chatTools: UnifiedTool[] = tools.map((t) => {
     const rawSchema = (t.inputSchema ?? { type: "object", properties: {} }) as Record<string, unknown>;
     return {
       type: "function",
       function: {
         name: t.name,
         description: t.description ?? t.title ?? t.name,
-        parameters: compactSchemaForGroq(rawSchema),
+        parameters: compactToolSchema(rawSchema),
       },
     };
   });
@@ -105,5 +105,5 @@ export async function openAccomplishMcpSession(
     await Promise.allSettled([client.close(), server.close()]);
   }
 
-  return { groqTools, mcpToolsUsed, callTool, close };
+  return { chatTools, mcpToolsUsed, callTool, close };
 }

@@ -509,7 +509,7 @@ export function WorkspaceClient({
             type="button"
             size="sm"
             variant="secondary"
-            disabled={quota.isBlocked || (!quota.allowed && !quota.personalGroq) || workspaceBusy || !online || sessionExpired}
+            disabled={quota.isBlocked || !quota.allowed || workspaceBusy || !online || sessionExpired}
             onClick={() => setQuickNotesOpen(true)}
             title="Paste a whole week of raw notes and fill the report in 1 prompt"
           >

@@ -39,8 +39,8 @@ export async function mapCandidatesWithAI(
   }));
 
   try {
-    const { groqJson } = await import("./groq");
-    const { data } = await groqJson<AiResponse>({
+    const { templateJson } = await import("./groq");
+    const { data } = await templateJson<AiResponse>({
       system: SYSTEM,
       user: JSON.stringify({ schema, areas }),
       temperature: 0,

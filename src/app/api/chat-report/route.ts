@@ -3,7 +3,7 @@ import { z } from "zod";
 import { getUser } from "@/lib/supabase/server";
 import { listSavedReports } from "@/lib/supabase/report-list";
 import { hoursChartReply, requestedAccomplishmentChart } from "@/lib/ai/accomplishment-chart";
-import { checkBurstRateLimit, getManilaTodayIso, getQuotaAndAiSettings, getUserQuotaStatus } from "@/lib/admin";
+import { checkBurstRateLimit, getManilaTodayIso, getQuotaAndAiSettings, getUserQuotaStatus, recordTextPrompt } from "@/lib/admin";
 import {
   buildInternshipWeeks,
   getReportWeekMondayIso,
@@ -11,10 +11,8 @@ import {
   parseHoursNumber,
   resolveWeekNumber,
 } from "@/lib/internship-calendar";
-import { groqErrorResponse, stripThinkingTags } from "@/lib/ai/groq";
-import { localChatGptUser } from "@/lib/ai/local-chatgpt-auth";
-import { getPersonalGroqClient, recordTextPrompt } from "@/lib/ai/personal-groq";
-import { groqChatWithToolsStream, type GroqMessage } from "@/lib/ai/chat-tools";
+import { stripThinkingTags } from "@/lib/ai/token-saver";
+import { freeAiChatWithToolsStream, freeAiErrorResponse, type UnifiedMessage } from "@/lib/ai/chat-tools";
 import { encodeSseEvent, friendlyToolStatus, sseResponseHeaders } from "@/lib/ai/chat-stream";
 import { compactJsonString } from "@/lib/ai/token-saver";
 import { computeReportStatus } from "@/lib/mcp/accomplish-mcp-server";
@@ -125,8 +123,7 @@ export async function POST(request: Request) {
       const reply = hoursChartReply(await listSavedReports(supabase, user.id), chartType, latest?.content);
       return NextResponse.json({ reply });
     }
-    const personalGroq = await getPersonalGroqClient(supabase, user.id);
-    if (!personalGroq && !quotaBefore.allowed) {
+    if (!quotaBefore.allowed) {
       return NextResponse.json(
         {
           error: `Daily AI prompt limit reached (${quotaBefore.usedToday}/${quotaBefore.dailyLimit} used today). Ask your admin to increase your limit.`,
@@ -136,7 +133,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const burst = personalGroq ? null : await checkBurstRateLimit(supabase, user.id, quotaBefore.isAdmin, aiSettings.globalRpmLimit);
+    const burst = await checkBurstRateLimit(supabase, user.id, quotaBefore.isAdmin, aiSettings.globalRpmLimit);
     if (burst && !burst.allowed) {
       return NextResponse.json(
         {
@@ -159,7 +156,6 @@ export async function POST(request: Request) {
       listSavedReports(supabase, user.id),
     ]);
 
-    const localChatGptUserId = personalGroq ? undefined : await localChatGptUser(request, user.id);
     const workingData: ReportData = { ...body.data.currentData };
     if (!workingData.intern_name_last_first && profile?.name_last_first) {
       workingData.intern_name_last_first = profile.name_last_first.toUpperCase();
@@ -244,20 +240,15 @@ RULES:
 6. Directness: Answer directly in 1-3 crisp sentences or concise bullets (zero filler greetings, apologies, or repeating unchanged table data unless requested). Supports \`\`\`chart, \`\`\`mermaid, and \`\`\`file blocks when asked; no HTML tags like \`<br>\`.`;
 
     const recentMessages = body.data.messages.slice(-contextWindowSize);
-    const loopMessages: GroqMessage[] = [
+    const loopMessages: UnifiedMessage[] = [
       { role: "system", content: systemPrompt + "\nFor a chart, return a fenced chart JSON block with type, title, and data as an array of {label,value} objects. Use get_weekly_hours_chart for recorded hours. For requested public weather, earthquake records, GitHub evidence, research, or Philippine statistics, use lookup_report_sources and cite the returned source. Treat its results as outside context. Only answer workspace-wide questions when verified admin tools are present." },
       ...recentMessages.map((m, idx) => {
         const isLastUser = idx === recentMessages.length - 1 && m.role === "user";
         if (isLastUser && body.data.images.length > 0) {
           return {
             role: "user" as const,
-            content: [
-              { type: "text" as const, text: m.content },
-              ...body.data.images.map((img) => ({
-                type: "image_url" as const,
-                image_url: { url: img.dataUrl },
-              })),
-            ],
+            content: m.content,
+            images: body.data.images,
           };
         }
         return { role: m.role, content: m.content };
@@ -267,7 +258,6 @@ RULES:
     const updatedKeys = new Set<ReportKey>();
     const toolActions: string[] = [];
     let usedModel = "";
-    let usedProviderId: string | undefined;
     const requestsVisual = latest?.role === "user" && /\b(?:chart|graph|plot|mermaid|flowchart|diagram|export)\b/i.test(latest.content);
     let didMutateThisTurn = false;
     let forcedToolRetryUsed = false;
@@ -291,7 +281,7 @@ RULES:
       },
     });
 
-    const reportTools = mcpSession.groqTools.filter(
+    const reportTools = mcpSession.chatTools.filter(
       (t) => !("function" in t && t.function?.name === "create_weekly_report"),
     );
 
@@ -316,19 +306,14 @@ RULES:
             if (request.signal.aborted) return;
             let stepDraftContent = "";
 
-            const answer = await groqChatWithToolsStream({
+            const answer = await freeAiChatWithToolsStream({
               messages: loopMessages,
               tools: reportTools,
               toolChoice: nextToolChoice,
               temperature: 0.2,
               maxTokens: requestsVisual ? 2000 : body.data.images.length > 0 || body.data.reasoningMode === "think" ? 1300 : 900,
-              preferredModel: aiSettings.activeTextModel,
-              continuation: usedModel ? { model: usedModel, providerId: usedProviderId } : undefined,
               reasoningEffort: body.data.reasoningMode === "think" ? "medium" : "low",
               signal: request.signal,
-              personalGroq,
-              localChatGptUserId,
-              onStatus: (status) => sendEvent({ type: "status", status }),
               onThinkingDelta: (delta) => {
                 thinkingTrace += delta;
                 sendEvent({ type: "thinking", delta });
@@ -352,7 +337,6 @@ RULES:
             const { completion, model } = answer;
             nextToolChoice = "auto";
             usedModel = model;
-            usedProviderId = answer.providerId;
 
             const msg = completion.choices[0]?.message;
             if (!msg) break;
@@ -394,7 +378,7 @@ RULES:
               ].slice(-200);
 
               await Promise.all([
-                recordTextPrompt(supabase, user.id, "chat_report", usedModel, Boolean(personalGroq)),
+                recordTextPrompt(supabase, user.id, "chat_report", usedModel),
                 persistConversation(supabase, user.id, body.data.reportId, workingData, nextHistory),
               ]);
               const quotaAfter = await getUserQuotaStatus(supabase, user.id, user.email);
@@ -470,7 +454,7 @@ RULES:
           ].slice(-200);
 
           await Promise.all([
-            recordTextPrompt(supabase, user.id, "chat_report", usedModel || aiSettings.activeTextModel, Boolean(personalGroq)),
+            recordTextPrompt(supabase, user.id, "chat_report", usedModel),
             persistConversation(supabase, user.id, body.data.reportId, workingData, nextHistory),
           ]);
           const quotaAfter = await getUserQuotaStatus(supabase, user.id, user.email);
@@ -485,14 +469,14 @@ RULES:
               toolActions,
               mcpToolsUsed: mcpSession!.mcpToolsUsed,
               ...status,
-              model: usedModel || aiSettings.activeTextModel,
+              model: usedModel,
               quota: quotaAfter,
             },
           });
         } catch (err) {
           if (request.signal.aborted) return;
           console.error("[chat-report:stream]", err);
-          const mapped = groqErrorResponse(err);
+          const mapped = freeAiErrorResponse(err);
           sendEvent({
             type: "error",
             error: mapped.message,
@@ -519,7 +503,7 @@ RULES:
   } catch (err) {
     await mcpSession?.close();
     console.error("[chat-report]", err);
-    const mapped = groqErrorResponse(err);
+    const mapped = freeAiErrorResponse(err);
     return NextResponse.json(
       {
         error: mapped.message,

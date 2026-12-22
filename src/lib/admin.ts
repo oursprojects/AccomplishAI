@@ -1,7 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
-import { hasPersonalGroq } from "@/lib/ai/personal-groq";
 import { ALLOWED_TEXT_MODELS } from "./admin-models";
 
 export const ADMIN_EMAIL = "mikorynosantiago@gmail.com";
@@ -64,7 +63,6 @@ export interface QuotaStatus {
   usedToday: number;
   remaining: number;
   allowed: boolean;
-  personalGroq: boolean;
   reportsCount: number;
   maxReports: number | null;
   canCreateReport: boolean;
@@ -93,6 +91,16 @@ export async function getAiSettings(supabase: SupabaseClient<Database>): Promise
   };
 }
 
+export async function recordTextPrompt(
+  supabase: SupabaseClient<Database>,
+  userId: string,
+  kind: "chat_global" | "chat_report" | "generate_report",
+  model: string,
+) {
+  const { error } = await supabase.from("prompt_usage_logs").insert({ user_id: userId, kind, model });
+  if (error) console.warn("Could not record text prompt usage.", { kind, code: error.code });
+}
+
 export async function getUserQuotaStatus(
   supabase: SupabaseClient<Database>,
   userId: string,
@@ -102,7 +110,7 @@ export async function getUserQuotaStatus(
   const admin = isAdminEmail(email);
   const dayStart = getManilaDayStartIso();
 
-  const [{ data: settings }, { data: quota }, { count: usedCount }, { count: reportCount }, personalGroq] = await Promise.all([
+  const [{ data: settings }, { data: quota }, { count: usedCount }, { count: reportCount }] = await Promise.all([
     supabase
       .from("admin_settings")
       .select("default_daily_prompt_limit, default_max_reports")
@@ -121,7 +129,6 @@ export async function getUserQuotaStatus(
     knownReportsCount !== undefined
       ? Promise.resolve({ count: knownReportsCount })
       : supabase.from("reports").select("id", { count: "exact", head: true }).eq("user_id", userId),
-    hasPersonalGroq(supabase, userId),
   ]);
 
   const defaultLimit = settings?.default_daily_prompt_limit ?? 15;
@@ -141,7 +148,6 @@ export async function getUserQuotaStatus(
     usedToday,
     remaining,
     allowed: admin || (!isBlocked && usedToday < dailyLimit),
-    personalGroq,
     reportsCount,
     maxReports,
     canCreateReport,
@@ -157,7 +163,7 @@ export async function getQuotaAndAiSettings(
   const admin = isAdminEmail(email);
   const dayStart = getManilaDayStartIso();
 
-  const [{ data: settings }, { data: quotaRow }, { count: usedCount }, { count: reportCount }, personalGroq] = await Promise.all([
+  const [{ data: settings }, { data: quotaRow }, { count: usedCount }, { count: reportCount }] = await Promise.all([
     supabase
       .from("admin_settings")
       .select(
@@ -179,7 +185,6 @@ export async function getQuotaAndAiSettings(
       .from("reports")
       .select("id", { count: "exact", head: true })
       .eq("user_id", userId),
-    hasPersonalGroq(supabase, userId),
   ]);
 
   const defaultLimit = settings?.default_daily_prompt_limit ?? 15;
@@ -202,7 +207,6 @@ export async function getQuotaAndAiSettings(
       usedToday,
       remaining,
       allowed: admin || (!isBlocked && usedToday < dailyLimit),
-      personalGroq,
       reportsCount,
       maxReports,
       canCreateReport,

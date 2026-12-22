@@ -10,7 +10,7 @@ const usageUrl = "https://chatgpt.com/settings/usage";
 type Connection = { available: boolean; selected?: boolean; connected?: boolean; email?: string | null; error?: string };
 
 const callbackMessages: Record<string, string> = {
-  connected: "ChatGPT is connected. Open your assistant or a report to start using your plan.",
+  connected: "ChatGPT is connected locally. Chat and report drafts use FreeAI.",
   cancelled: "Sign-in was cancelled. You can try again.",
   "plan-required": "Plan usage was skipped or unavailable. Choose an eligible ChatGPT account and allow plan usage.",
   error: "The ChatGPT connection could not be completed. Start a fresh sign-in from this page.",
@@ -65,15 +65,14 @@ export function LocalChatGptPanel() {
     }
   }
 
-  if (!status?.available && !error) return null;
+  if (!status?.selected && !notice && !error) return null;
 
   return (
     <section className="workspace-section space-y-3">
       <header>
         <h2 className="workspace-section-heading"><AppIcon name="assistant" /> ChatGPT plan</h2>
         <p className="mt-1 text-sm text-secondary-ink">
-          Connect on this computer to use your ChatGPT plan for assistant chat and drafting reports.
-          The prompts and relevant report fields are sent to OpenAI when you use these features.
+          Chat and report drafts use FreeAI. You can disconnect a previously linked ChatGPT account here.
         </p>
       </header>
       <div className="space-y-3">
@@ -82,15 +81,9 @@ export function LocalChatGptPanel() {
             {status.email ? `Connected as ${status.email}` : "ChatGPT connected"}
           </p>
         )}
-        {status?.selected && !status.connected && (
-          <p className="text-sm text-warning">Reconnect to resume using your ChatGPT plan.</p>
-        )}
         {notice && <p role="status" className="text-sm text-secondary-ink">{notice}</p>}
         {error && <p role="alert" className="text-sm text-danger">{error}</p>}
         <div className="flex flex-wrap gap-2">
-          <Button type="button" disabled={busy !== null} onClick={() => void changeConnection("POST")} data-oai-siwc-button="">
-            {busy === "POST" ? "Opening sign-in…" : status?.selected ? "Reconnect" : "Continue with ChatGPT"}
-          </Button>
           {status?.selected && (
             <Button type="button" variant="outline" disabled={busy !== null} onClick={() => void changeConnection("DELETE")}>
               {busy === "DELETE" ? "Disconnecting…" : "Disconnect"}

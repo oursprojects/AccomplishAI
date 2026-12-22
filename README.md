@@ -14,22 +14,14 @@ Accomplish AI is a Next.js internship workspace for weekly reports and on-the-jo
 
 Create a [FreeAI token](https://www.freeai.com/settings/api) and choose one setup method.
 
-- **Server** — Set `FREEAI_API_KEY` in `.env.local` or the deployment environment. Restart or redeploy, then use **Admin → AI connections → Test FreeAI**. This route uses `auto/coding:free` before other shared providers.
-- **Admin** — With `SUPABASE_SERVICE_ROLE_KEY` configured, open **Admin → AI connections → Connect API → FreeAI**. Enter the token, test the connection, then save. The preset starts at priority 1. Saved providers follow the workspace routing rules.
+- **Server** — Set `FREEAI_API_KEY` in `.env.local` or the deployment environment. Restart or redeploy, then use **Admin → AI connections → Test FreeAI**. This route uses `auto/coding:free` for chat and report drafts.
+- **Admin** — With `SUPABASE_SERVICE_ROLE_KEY` configured, open **Admin → AI connections → Connect API → FreeAI**. Enter the token, test the connection, then save. The preset starts at priority 1. When the server token is absent, the first enabled FreeAI connection by priority handles chat and drafts.
 
 Use a sample report with fictional details to test. [FreeAI's API documentation](https://www.freeai.com/docs) says downstream providers receive inputs and may train on them. Avoid sending sensitive reports or confidential data. Never put tokens in public environment variables.
 
-Personal Groq and connected local ChatGPT sessions keep precedence for chat and drafting. Workspace quotas remain in effect for shared requests. Existing providers can serve as fallbacks. Keep `GROQ_API_KEY` for Groq fallback and audio transcription. Migration `0021` moves previous connections into a restricted table. Rotate any provider keys that were stored under the old access policy.
+Assistant chat, report chat and **Paste Notes** use only FreeAI. Workspace limits apply to every shared request. If the connection is missing, fails or reaches a limit, the app reports the error and never retries with another provider. Gemini web search is disabled in chat. Previously saved personal credentials remain available to disconnect in Profile.
 
-## Use a ChatGPT plan on localhost
-
-Set `ACCOMPLISH_LOCAL_CHATGPT=1` in `.env.local`, run `npm run dev -- --hostname localhost`, and visit **Profile → ChatGPT plan**. Use **Continue with ChatGPT** and allow plan usage on an eligible Plus or Pro account. Once connected, the assistant, report chat, and **Paste Notes** use that plan. Local credentials stay in the ignored `.accomplish-local/` directory and are protected by Windows DPAPI on Windows. Sign out from the same panel or manage grants in ChatGPT settings. Keep the server bound to localhost.
-
-## Personal Groq keys
-
-Apply `0022_personal_groq.sql` and set `PERSONAL_GROQ_ENCRYPTION_KEY` to 32 random bytes encoded as base64url. Use the same server-side encryption key for all app instances sharing the Supabase project. Keep a secure backup of this key. If it changes, users must reconnect.
-
-Members can connect their own key under **Profile → Personal Groq**. Assistant chat, report chat, and **Paste Notes** use that key when connected. This usage appears in Profile and doesn't count toward workspace prompt caps. The Groq organization’s limits and AccomplishAI account access rules still apply.
+Template mapping retains its separate provider order and fallback rules. Keep `GROQ_API_KEY` for Groq template mapping and audio transcription if needed. Migration `0021` moves saved providers into a restricted table. Rotate any provider keys that were stored under the old access policy.
 
 ## Using the calendar
 

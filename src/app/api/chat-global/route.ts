@@ -1,22 +1,18 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getUser } from "@/lib/supabase/server";
-import { isAdminUser } from "@/lib/admin";
 import { listSavedReports } from "@/lib/supabase/report-list";
 import { hoursChartReply, requestedAccomplishmentChart } from "@/lib/ai/accomplishment-chart";
-import { checkBurstRateLimit, getManilaTodayIso, getQuotaAndAiSettings, getUserQuotaStatus } from "@/lib/admin";
+import { checkBurstRateLimit, getManilaTodayIso, getQuotaAndAiSettings, getUserQuotaStatus, isAdminUser, recordTextPrompt } from "@/lib/admin";
 import {
   resolveWeekNumber,
   inferNextWeekRange,
   getNonWorkingWeekMondays,
 } from "@/lib/internship-calendar";
 import { calculateOjtProgress } from "@/lib/ojt-progress";
-import { groqErrorResponse, stripThinkingTags } from "@/lib/ai/groq";
-import { localChatGptUser } from "@/lib/ai/local-chatgpt-auth";
-import { getPersonalGroqClient, recordTextPrompt } from "@/lib/ai/personal-groq";
-import { groqChatWithToolsStream, type GroqMessage, type GroqTool } from "@/lib/ai/chat-tools";
+import { stripThinkingTags } from "@/lib/ai/token-saver";
+import { freeAiChatWithToolsStream, freeAiErrorResponse, type UnifiedMessage, type UnifiedTool } from "@/lib/ai/chat-tools";
 import { encodeSseEvent, friendlyToolStatus, sseResponseHeaders } from "@/lib/ai/chat-stream";
-import { runGeminiWebSearch, type WebSearchSource } from "@/lib/ai/web-search";
 import { compactJsonString, needsWorkspaceTools } from "@/lib/ai/token-saver";
 import { emptyReport, reportDataSchema, type ReportData } from "@/lib/report-schema";
 import { computeReportStatus } from "@/lib/mcp/accomplish-mcp-server";
@@ -28,26 +24,9 @@ function looksLikeUnappliedGlobalMutation(reply: string): boolean {
   );
 }
 
-const WEB_SEARCH_TOOL: GroqTool = {
-  type: "function",
-  function: {
-    name: "search_web",
-    description:
-      "Search Google for up-to-date facts, news, official documentation, releases, or prices.",
-    parameters: {
-      type: "object",
-      properties: {
-        query: { type: "string", description: "Clear search query" },
-      },
-      required: ["query"],
-    },
-  },
-};
-
 const requestSchema = z.object({
   currentPath: z.string().max(120).optional().default("/"),
   reasoningMode: z.enum(["fast", "think"]).optional().default("fast"),
-  webSearch: z.boolean().optional().default(false),
   messages: z
     .array(
       z.object({
@@ -112,8 +91,7 @@ export async function POST(request: Request) {
       const reply = hoursChartReply(await listSavedReports(supabase, user.id), chartType, latest?.content);
       return NextResponse.json({ reply });
     }
-    const personalGroq = await getPersonalGroqClient(supabase, user.id);
-    if (!personalGroq && !quotaBefore.allowed) {
+    if (!quotaBefore.allowed) {
       return NextResponse.json(
         {
           error: `Daily AI prompt limit reached (${quotaBefore.usedToday}/${quotaBefore.dailyLimit} used today).`,
@@ -123,7 +101,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const burst = personalGroq ? null : await checkBurstRateLimit(supabase, user.id, quotaBefore.isAdmin, aiSettings.globalRpmLimit);
+    const burst = await checkBurstRateLimit(supabase, user.id, quotaBefore.isAdmin, aiSettings.globalRpmLimit);
     if (burst && !burst.allowed) {
       return NextResponse.json(
         {
@@ -137,7 +115,6 @@ export async function POST(request: Request) {
       );
     }
 
-    const localChatGptUserId = personalGroq ? undefined : await localChatGptUser(request, user.id);
     const [{ data: profile }, { data: tpl }, reportRows] = await Promise.all([
       supabase
         .from("profiles")
@@ -269,7 +246,7 @@ Estimated finish: ${finishIso ?? "unknown"} | Missing week numbers: ${compactJso
 Reports(${reportsSnapshot.length}): ${compactJsonString(compactReports, "[]")}${activeSummary ? `\nOpen: ${compactJsonString(activeSummary)}` : ""}
 
 Rules:
-1. Answer general coding/writing/math/study cleanly. Use snapshot strictly for workspace Qs; call tools when querying/editing reports, hours, holidays, or profile.
+1. Live web search is unavailable. Never claim to have looked up current information. Answer general coding/writing/math/study cleanly. Use snapshot strictly for workspace Qs; call tools when querying/editing reports, hours, holidays, or profile.
 2. Charts -> \`\`\`chart JSON ({"type":"bar|line|area|pie|donut","title":"...","unit":"hrs","data":[{"label":"...","value":40}]}). Diagrams -> \`\`\`mermaid.
 3. Export files -> \`\`\`file JSON ({"format":"docx|pdf|xlsx","filename":"...","title":"...","sections":[{"heading":"...","paragraphs":["..."],"bullets":["..."],"chart":{...},"mermaid":"..."}],"table":{"headers":[...],"rows":[...]}}).
 4. Report fields: past-tense English tasks only, ALL CAPS names, Month Day Year dates.
@@ -279,15 +256,9 @@ Rules:
     const attachWorkspaceTools = needsWorkspaceTools(recentMessages.slice(-4), body.data.currentPath) ||
       (isAdminUser(user) && /\b(interns?|team|workspace|approvals?|requests?|usage|members?|students?|staff)\b/i.test(recentMessages.at(-1)?.content ?? ""));
     const lastUserText = recentMessages[recentMessages.length - 1]?.content ?? "";
-    const mightNeedWeb =
-      body.data.webSearch ||
-      /\b(?:latest|today|current|recent|news|weather|price|release|version|search web|look up|google)\b/i.test(
-        lastUserText,
-      );
     const wantsDetailedOutput =
       body.data.attachments.length > 0 ||
       body.data.images.length > 0 ||
-      body.data.webSearch ||
       body.data.reasoningMode === "think" ||
       /\b(?:chart|graph|plot|mermaid|flowchart|diagram|pdf|docx|xlsx|excel|export|code|script|example|table|essay|letter|explain|how|why|compare|analyze|detail|breakdown)\b/i.test(
         lastUserText,
@@ -307,7 +278,7 @@ Rules:
             .join("\n\n")}`
         : "";
 
-    const loopMessages: GroqMessage[] = [
+    const loopMessages: UnifiedMessage[] = [
       { role: "system", content: systemPrompt },
       ...recentMessages.map((m, idx) => {
         const isLastUser = idx === recentMessages.length - 1 && m.role === "user";
@@ -315,13 +286,8 @@ Rules:
         if (isLastUser && body.data.images.length > 0) {
           return {
             role: "user" as const,
-            content: [
-              { type: "text" as const, text },
-              ...body.data.images.map((img) => ({
-                type: "image_url" as const,
-                image_url: { url: img.dataUrl },
-              })),
-            ],
+            content: text,
+            images: body.data.images,
           };
         }
         return { role: m.role, content: text };
@@ -333,7 +299,6 @@ Rules:
     let updatedReport: { id: string; structuredData: ReportData; updatedAt: string } | undefined;
     let mutated = false;
     let usedModel = "";
-    let usedProviderId: string | undefined;
     let forcedToolRetryUsed = false;
     let nextToolChoice: "auto" | "required" = "auto";
 
@@ -367,57 +332,23 @@ Rules:
         };
 
         try {
-          const webSources: WebSearchSource[] = [];
-          const appendSources = (items: WebSearchSource[]) => {
-            for (const item of items) {
-              if (!webSources.some((s) => s.url === item.url)) webSources.push(item);
-            }
-          };
-
-          if (body.data.webSearch && lastUserText.trim()) {
-            sendEvent({ type: "status", status: "Searching the web…" });
-            const grounded = await runGeminiWebSearch(lastUserText, request.signal);
-            if (grounded) {
-              appendSources(grounded.sources);
-              toolActions.push("Searched the web");
-              sendEvent({ type: "tool_action", action: "Searched the web" });
-              loopMessages.push({
-                role: "system",
-                content: `[LIVE WEB SEARCH RESULTS]\n${grounded.summary}\nSources:\n${grounded.sources
-                  .map((s) => `- ${s.title}: ${s.url}`)
-                  .join("\n")}\nUse these verified facts concisely in your direct answer.`,
-              });
-            }
-          }
-
           sendEvent({ type: "status", status: body.data.reasoningMode === "think" ? "Thinking…" : "Responding…" });
 
           let thinkingTrace = "";
-          const activeTools: GroqTool[] | undefined =
-            attachWorkspaceTools || mightNeedWeb
-              ? [
-                  ...(attachWorkspaceTools ? mcpSession!.groqTools : []),
-                  ...(mightNeedWeb ? [WEB_SEARCH_TOOL] : []),
-                ]
-              : undefined;
+          const activeTools: UnifiedTool[] | undefined = attachWorkspaceTools ? mcpSession!.chatTools : undefined;
 
           for (let step = 0; step < 5; step++) {
             if (request.signal.aborted) return;
             let stepDraftContent = "";
 
-            const answer = await groqChatWithToolsStream({
+            const answer = await freeAiChatWithToolsStream({
               messages: loopMessages,
               tools: activeTools,
               toolChoice: activeTools ? nextToolChoice : undefined,
               temperature: 0.3,
               maxTokens: maxReplyTokens,
-              preferredModel: aiSettings.activeTextModel,
-              continuation: usedModel ? { model: usedModel, providerId: usedProviderId } : undefined,
               reasoningEffort: body.data.reasoningMode === "think" ? "medium" : "low",
               signal: request.signal,
-              personalGroq,
-              localChatGptUserId,
-              onStatus: (status) => sendEvent({ type: "status", status }),
               onThinkingDelta: (delta) => {
                 thinkingTrace += delta;
                 sendEvent({ type: "thinking", delta });
@@ -441,7 +372,6 @@ Rules:
             const { completion, model } = answer;
             nextToolChoice = "auto";
             usedModel = model;
-            usedProviderId = answer.providerId;
 
             const msg = completion.choices[0]?.message;
             if (!msg) break;
@@ -464,7 +394,7 @@ Rules:
               }
               const reply = draftReply || "Done.";
 
-              await recordTextPrompt(supabase, user.id, "chat_global", usedModel, Boolean(personalGroq));
+              await recordTextPrompt(supabase, user.id, "chat_global", usedModel);
               const quotaAfter = await getUserQuotaStatus(supabase, user.id, user.email);
 
               sendEvent({
@@ -472,7 +402,6 @@ Rules:
                 payload: {
                   reply,
                   ...(thinkingTrace.trim() ? { thinking: thinkingTrace.trim() } : {}),
-                  ...(webSources.length > 0 ? { sources: webSources } : {}),
                   toolActions: Array.from(new Set(toolActions)),
                   mcpToolsUsed: Array.from(new Set(mcpSession!.mcpToolsUsed)),
                   createdReportId,
@@ -504,29 +433,6 @@ Rules:
               } catch {
                 args = {};
               }
-              if (tc.function.name === "search_web") {
-                const q = typeof args.query === "string" ? args.query : lastUserText;
-                const res = await runGeminiWebSearch(q, request.signal);
-                if (res) {
-                  appendSources(res.sources);
-                  if (!toolActions.includes("Searched the web")) {
-                    toolActions.push("Searched the web");
-                    sendEvent({ type: "tool_action", action: "Searched the web" });
-                  }
-                  loopMessages.push({
-                    role: "tool",
-                    tool_call_id: tc.id,
-                    content: JSON.stringify({ summary: res.summary, sources: res.sources }),
-                  });
-                } else {
-                  loopMessages.push({
-                    role: "tool",
-                    tool_call_id: tc.id,
-                    content: JSON.stringify({ error: "Live web search requires a connected Gemini API key." }),
-                  });
-                }
-                continue;
-              }
               const beforeLen = toolActions.length;
               const previousUpdate = updatedReport;
               const toolContent = await mcpSession!.callTool(tc.function.name, args);
@@ -545,7 +451,7 @@ Rules:
             sendEvent({ type: "status", status: "Drafting reply…" });
           }
 
-          await recordTextPrompt(supabase, user.id, "chat_global", usedModel || aiSettings.activeTextModel, Boolean(personalGroq));
+          await recordTextPrompt(supabase, user.id, "chat_global", usedModel);
           const quotaAfter = await getUserQuotaStatus(supabase, user.id, user.email);
           const fallbackReply =
             toolActions.length > 0
@@ -557,20 +463,19 @@ Rules:
             payload: {
               reply: fallbackReply,
               ...(thinkingTrace.trim() ? { thinking: thinkingTrace.trim() } : {}),
-              ...(webSources.length > 0 ? { sources: webSources } : {}),
               toolActions: Array.from(new Set(toolActions)),
               mcpToolsUsed: Array.from(new Set(mcpSession!.mcpToolsUsed)),
               createdReportId,
               updatedReport,
               mutated,
-              model: usedModel || aiSettings.activeTextModel,
+              model: usedModel,
               quota: quotaAfter,
             },
           });
         } catch (err) {
           if (request.signal.aborted) return;
           console.error("[chat-global:stream]", err);
-          const mapped = groqErrorResponse(err);
+          const mapped = freeAiErrorResponse(err);
           sendEvent({
             type: "error",
             error: mapped.message,
@@ -597,7 +502,7 @@ Rules:
   } catch (err) {
     await mcpSession?.close();
     console.error("[chat-global]", err);
-    const mapped = groqErrorResponse(err);
+    const mapped = freeAiErrorResponse(err);
     return NextResponse.json(
       {
         error: mapped.message,

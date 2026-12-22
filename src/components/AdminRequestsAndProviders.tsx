@@ -552,7 +552,7 @@ export function AdminRequestsAndProviders({
               <span>AI connections and routing</span>
             </h2>
             <p className="text-xs text-secondary-ink mt-0.5">
-              Choose a shared provider for chat, report drafts and template scanning. Personal connections take precedence for chat and drafts.
+              Chat and report drafts use FreeAI only. Provider order and fallback rules apply to template scanning.
             </p>
           </div>
 
@@ -579,7 +579,7 @@ export function AdminRequestsAndProviders({
             <div className="min-w-0 text-sm">
               <p className="font-medium">FreeAI · Server default</p>
               <p className="text-xs text-secondary-ink wrap-anywhere">
-                {AI_PROVIDER_PRESETS.freeai.defaultModel} runs before saved connections. Managed with FREEAI_API_KEY.
+                {AI_PROVIDER_PRESETS.freeai.defaultModel} is set by FREEAI_API_KEY. Chat and report drafting stop if FreeAI is unavailable.
               </p>
             </div>
             <Button type="button" variant="outline" size="sm" disabled={Boolean(testingId)}

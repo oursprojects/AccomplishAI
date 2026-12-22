@@ -1,12 +1,10 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getUser } from "@/lib/supabase/server";
-import { checkBurstRateLimit, getManilaTodayIso, getQuotaAndAiSettings, getUserQuotaStatus } from "@/lib/admin";
+import { checkBurstRateLimit, getManilaTodayIso, getQuotaAndAiSettings, getUserQuotaStatus, recordTextPrompt } from "@/lib/admin";
 import { normalizeDateToLongFormat } from "@/lib/internship-calendar";
 import { sanitizeAccomplishmentLines } from "@/lib/report-task-format";
-import { groqErrorResponse, groqJson } from "@/lib/ai/groq";
-import { localChatGptUser } from "@/lib/ai/local-chatgpt-auth";
-import { getPersonalGroqClient, recordTextPrompt } from "@/lib/ai/personal-groq";
+import { freeAiErrorResponse, freeAiReportDraft } from "@/lib/ai/chat-tools";
 import { compactJsonValue } from "@/lib/ai/token-saver";
 import { DAYS, REPORT_FIELD_META, REPORT_KEYS, reportDataSchema, type ReportData } from "@/lib/report-schema";
 
@@ -87,8 +85,7 @@ STRICT ACCOMPLISHED-TASK, PAST-TENSE & TABLE-FIT RULES (the entire report MUST f
   });
 
   try {
-    const personalGroq = await getPersonalGroqClient(supabase, user.id);
-    if (!personalGroq && !quotaBefore.allowed) {
+    if (!quotaBefore.allowed) {
       return NextResponse.json(
         {
           error: `Daily AI prompt limit reached (${quotaBefore.usedToday}/${quotaBefore.dailyLimit} used today). Ask your admin to increase your limit.`,
@@ -98,7 +95,7 @@ STRICT ACCOMPLISHED-TASK, PAST-TENSE & TABLE-FIT RULES (the entire report MUST f
       );
     }
 
-    const burst = personalGroq ? null : await checkBurstRateLimit(supabase, user.id, quotaBefore.isAdmin, aiSettings.globalRpmLimit);
+    const burst = await checkBurstRateLimit(supabase, user.id, quotaBefore.isAdmin, aiSettings.globalRpmLimit);
     if (burst && !burst.allowed) {
       return NextResponse.json(
         { error: `Too many requests in one minute (${burst.count}/${burst.limit} RPM). Wait a few seconds.` },
@@ -106,14 +103,11 @@ STRICT ACCOMPLISHED-TASK, PAST-TENSE & TABLE-FIT RULES (the entire report MUST f
       );
     }
 
-    const { data, usage, model } = await groqJson<unknown>({
+    const { data, usage, model } = await freeAiReportDraft({
       system: systemPrompt,
       user: JSON.stringify(userPayload),
       temperature: 0.2,
       maxTokens: 2048,
-      preferredModel: aiSettings.activeTextModel,
-      personalGroq,
-      localChatGptUserId: personalGroq ? undefined : await localChatGptUser(request, user.id),
       signal: request.signal,
     });
 
@@ -152,12 +146,12 @@ STRICT ACCOMPLISHED-TASK, PAST-TENSE & TABLE-FIT RULES (the entire report MUST f
     parsed.date_from = normalizeDateToLongFormat(parsed.date_from);
     parsed.date_to = normalizeDateToLongFormat(parsed.date_to);
 
-    await recordTextPrompt(supabase, user.id, "generate_report", model, Boolean(personalGroq));
+    await recordTextPrompt(supabase, user.id, "generate_report", model);
 
     const quotaAfter = await getUserQuotaStatus(supabase, user.id, user.email);
     return NextResponse.json({ structuredData: parsed, usage, model, quota: quotaAfter });
   } catch (err) {
-    const mapped = groqErrorResponse(err);
+    const mapped = freeAiErrorResponse(err);
     return NextResponse.json(
       { error: mapped.message, ...(mapped.retryAfterSeconds ? { retryAfterSeconds: mapped.retryAfterSeconds } : {}) },
       {

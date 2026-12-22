@@ -15,8 +15,7 @@ import {
   X,
 } from "@/components/icons/UiIcons";
 import { AppIcon } from "@/components/icons/AppIcon";
-import { ALLOWED_TEXT_MODELS } from "@/lib/admin-models";
-import type { AdminMember, AiRuntimeSettings, AllowedTextModel, ApiUsageMonitor } from "@/lib/admin";
+import type { AdminMember, AiRuntimeSettings, ApiUsageMonitor } from "@/lib/admin";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
@@ -68,7 +67,6 @@ export function AdminClient({
   const [defaultMaxReports, setDefaultMaxReports] = useState(
     initialAiSettings.defaultMaxReports === null ? "" : String(initialAiSettings.defaultMaxReports),
   );
-  const [activeTextModel, setActiveTextModel] = useState<AllowedTextModel>(initialAiSettings.activeTextModel);
   const [maxBulletsPerDay, setMaxBulletsPerDay] = useState(initialAiSettings.maxBulletsPerDay);
   const [maxChatMessages, setMaxChatMessages] = useState(initialAiSettings.maxChatMessages);
   const [globalRpmLimit, setGlobalRpmLimit] = useState(initialAiSettings.globalRpmLimit);
@@ -106,7 +104,6 @@ export function AdminClient({
   const [newStartDate, setNewStartDate] = useState("");
 
   const aiControlsChanged =
-    activeTextModel !== aiSettings.activeTextModel ||
     maxBulletsPerDay !== aiSettings.maxBulletsPerDay ||
     maxChatMessages !== aiSettings.maxChatMessages ||
     globalRpmLimit !== aiSettings.globalRpmLimit;
@@ -128,7 +125,6 @@ export function AdminClient({
     setDefaultMaxReports(
       json.aiSettings.defaultMaxReports === null ? "" : String(json.aiSettings.defaultMaxReports),
     );
-    setActiveTextModel(json.aiSettings.activeTextModel);
     setMaxBulletsPerDay(json.aiSettings.maxBulletsPerDay);
     setMaxChatMessages(json.aiSettings.maxChatMessages);
     setGlobalRpmLimit(json.aiSettings.globalRpmLimit);
@@ -261,7 +257,7 @@ export function AdminClient({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "update_ai_settings",
-          activeTextModel,
+          activeTextModel: aiSettings.activeTextModel,
           maxBulletsPerDay,
           maxChatMessages,
           globalRpmLimit,
@@ -283,7 +279,7 @@ export function AdminClient({
         usageMonitor: json.usageMonitor,
         poolStatus: json.poolStatus,
       });
-      toast.success(`AI settings updated: ${json.aiSettings.activeTextModel}.`);
+      toast.success("AI settings updated.");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not update AI controls.");
     } finally {
@@ -455,10 +451,10 @@ export function AdminClient({
 
         <div className="workspace-record space-y-1.5">
           <div className="flex items-center justify-between text-xs font-medium text-secondary-ink">
-            <span>Built-in Groq model</span>
+            <span>Chat and report drafts</span>
             <AppIcon name="settings" className="size-5" />
           </div>
-          <p className="wrap-anywhere pt-1 font-mono text-xs font-medium text-foreground">{aiSettings.activeTextModel}</p>
+          <p className="wrap-anywhere pt-1 font-mono text-xs font-medium text-foreground">FreeAI only</p>
           <p className="text-xs text-secondary-ink tabular-nums pt-0.5">{usageMonitor.requestsLast7Days} calls last 7 days</p>
         </div>
       </div>
@@ -476,7 +472,7 @@ export function AdminClient({
             </p>
           </div>
           <span className="font-mono text-xs text-positive tabular-nums">
-            Pool: {poolStatus.inFlight} active · {poolStatus.queued} queued
+            Groq template scanning: {poolStatus.inFlight} active · {poolStatus.queued} queued
           </span>
         </div>
 
@@ -579,34 +575,13 @@ export function AdminClient({
                 <span>AI Model &amp; Output Controls</span>
               </h2>
               <p className="text-xs text-secondary-ink">
-                Select the built-in Groq model. Shared connections with higher priority run first.
+                Chat and report drafts use FreeAI exclusively. Set workspace limits and report formatting here.
               </p>
             </div>
             <span className="font-mono text-xs text-muted-ink">GPT-OSS 120B Pool</span>
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <div>
-              <label htmlFor="admin-text-model" className="block text-xs font-medium text-secondary-ink mb-1">
-                Primary Chat / Report Model
-              </label>
-              <select
-                id="admin-text-model"
-                value={activeTextModel}
-                onChange={(e) => setActiveTextModel(e.target.value as AllowedTextModel)}
-                className="min-h-11 w-full min-w-0 cursor-pointer rounded-lg border border-control bg-canvas px-3 py-2 text-base font-medium text-foreground focus:border-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/35 sm:min-h-9 sm:text-xs"
-              >
-                {ALLOWED_TEXT_MODELS.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.label}
-                  </option>
-                ))}
-              </select>
-              <p className="mt-1 text-xs text-muted-ink">
-                {ALLOWED_TEXT_MODELS.find((m) => m.id === activeTextModel)?.notes}
-              </p>
-            </div>
-
             <div>
               <label className="block text-xs font-medium text-secondary-ink mb-1">Max Bullets per Day Cell</label>
               <Input

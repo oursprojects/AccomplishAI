@@ -6,7 +6,7 @@ import {
   serverFreeAiProvider,
   streamExternalProvider,
 } from "../src/lib/ai/external-providers";
-import { groqChatWithToolsStream, groqJson } from "../src/lib/ai/groq";
+import { freeAiChatWithToolsStream, freeAiReportDraft, freeAiErrorResponse } from "../src/lib/ai/chat-tools";
 import { mapCandidatesWithAI } from "../src/lib/ai/field-mapper";
 import { stripProviderSecrets, validateProviderInput } from "../src/lib/ai-providers-shared";
 
@@ -57,13 +57,13 @@ test("report drafts use the specified FreeAI model, endpoint, JSON mode and usag
     assert.equal(body.model, model);
     assert.equal(body.response_format.type, "json_object");
     assert.ok(body.max_tokens > 2048, "reserve tokens for FreeAI reasoning before the report");
-    assert.deepEqual(body.messages, messages);
+    assert.deepEqual(body.messages, [{ role: "system", content: "Return JSON" }, ...messages]);
     return Response.json({
       choices: [{ message: { content: '{"hours_this_week":"8"}' } }],
       usage: { total_tokens: 32 },
     });
   };
-  const result = await groqJson({ messages, maxTokens: 2048 });
+  const result = await freeAiReportDraft({ system: "Return JSON", user: messages[0].content, maxTokens: 2048, temperature: 0.2 });
   assert.deepEqual(result.data, { hours_this_week: "8" });
   assert.equal(result.model, "freeai:" + model);
   assert.equal(result.usage?.total_tokens, 32);
@@ -72,6 +72,53 @@ test("report drafts use the specified FreeAI model, endpoint, JSON mode and usag
 test("template mapping uses FreeAI without Groq credentials", async () => {
   globalThis.fetch = async () => Response.json({ choices: [{ message: { content: '{"fields":[]}' } }] });
   assert.equal((await mapCandidatesWithAI([])).aiUsed, true);
+});
+
+const draftInput = { system: "Return JSON", user: "Monday: filed reports", temperature: 0.2, maxTokens: 2048 };
+
+test("missing FreeAI credentials stop chat and drafting even if Groq is configured", async () => {
+  delete process.env.FREEAI_API_KEY;
+  process.env.GROQ_API_KEY = "unused-groq-key";
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    throw new Error("Unexpected fallback");
+  };
+  await assert.rejects(freeAiChatWithToolsStream({ messages }), /FreeAI is not configured/);
+  await assert.rejects(freeAiReportDraft(draftInput), /FreeAI is not configured/);
+  assert.equal(calls, 0);
+});
+
+test("FreeAI errors never send a second request to Groq or another provider", async () => {
+  process.env.GROQ_API_KEY = "unused-groq-key";
+  const urls: string[] = [];
+  globalThis.fetch = async (url) => {
+    urls.push(String(url));
+    return new Response("rejected fake-token", { status: 401 });
+  };
+  const rejected = (err: unknown) => {
+    const { status, message } = freeAiErrorResponse(err);
+    assert.equal(status, 502);
+    assert.match(message, /FreeAI/);
+    assert.doesNotMatch(message, /fake-token/);
+    return true;
+  };
+  await assert.rejects(freeAiChatWithToolsStream({ messages }), rejected);
+  await assert.rejects(freeAiReportDraft(draftInput), rejected);
+  assert.deepEqual(urls, [endpoint, endpoint]);
+});
+
+test("an interrupted chat clears the partial answer without switching providers", async () => {
+  process.env.GROQ_API_KEY = "unused-groq-key";
+  let resets = 0;
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    return stream({ choices: [{ delta: { content: "partial" } }] }, { error: { message: "busy" } });
+  };
+  await assert.rejects(freeAiChatWithToolsStream({ messages, onResetDraft: () => resets++ }), /interrupted/);
+  assert.equal(resets, 1);
+  assert.equal(calls, 1);
 });
 
 test("streamed tool calls and follow-up replies keep the same FreeAI connection", async () => {
@@ -96,17 +143,20 @@ test("streamed tool calls and follow-up replies keep the same FreeAI connection"
     assert.equal(body.messages.at(-1).tool_call_id, "call_1");
     return stream({ choices: [{ delta: { content: "8 hours" } }] }, { usage: { total_tokens: 20 } }, "[DONE]");
   };
-  const first = await groqChatWithToolsStream({ messages, tools });
+  const first = await freeAiChatWithToolsStream({ messages, tools });
   const assistant = first.completion.choices[0].message;
-  assert.equal(first.providerId, "server-freeai");
+  assert.equal(first.model, "freeai:" + model);
   assert.deepEqual(assistant.tool_calls?.[0], {
     id: "call_1", type: "function", function: { name: "get_week", arguments: "{}" },
   });
   const chunks: string[] = [];
-  const second = await groqChatWithToolsStream({
-    messages: [...messages, assistant, { role: "tool", tool_call_id: "call_1", content: "8" }],
+  const second = await freeAiChatWithToolsStream({
+    messages: [
+      ...messages,
+      { role: "assistant", content: assistant.content ?? "", tool_calls: assistant.tool_calls },
+      { role: "tool", tool_call_id: "call_1", content: "8" },
+    ],
     tools,
-    continuation: { providerId: first.providerId, model: first.model },
     onContentDelta: (delta) => chunks.push(delta),
   });
   assert.equal(second.model, first.model);
