@@ -37,6 +37,8 @@ interface AdminRequestsAndProvidersProps {
   requestsSchemaReady: boolean;
   requestsError?: string | null;
   initialProvidersConfig: AiProvidersRuntimeConfig;
+  serverFreeAI: boolean;
+  canRouteSavedProviders: boolean;
 }
 
 function formatShortDate(iso: string): string {
@@ -65,7 +67,7 @@ interface DraftProviderForm {
   customHeadersJson: string;
 }
 
-function makeEmptyDraft(kind: AiProviderKind = "gemini", nextPriority = 10): DraftProviderForm {
+function makeEmptyDraft(kind: AiProviderKind = "freeai", nextPriority = 10): DraftProviderForm {
   const p = AI_PROVIDER_PRESETS[kind];
   return {
     kind,
@@ -76,9 +78,9 @@ function makeEmptyDraft(kind: AiProviderKind = "gemini", nextPriority = 10): Dra
     defaultModel: p.defaultModel,
     fallbackModelsText: p.suggestedModels.slice(1).join(", "),
     autoChooseModel: p.suggestedModels.length > 1,
-    tokenSaver: true,
+    tokenSaver: kind !== "freeai",
     fallbackProviderId: "",
-    priority: nextPriority,
+    priority: kind === "freeai" ? 1 : nextPriority,
     enabled: true,
     timeoutSeconds: "35",
     temperature: "",
@@ -114,6 +116,8 @@ export function AdminRequestsAndProviders({
   requestsSchemaReady,
   requestsError,
   initialProvidersConfig,
+  serverFreeAI,
+  canRouteSavedProviders,
 }: AdminRequestsAndProvidersProps) {
   const router = useRouter();
   const [requests, setRequests] = useState<AccountRequestRow[]>(initialRequests);
@@ -171,7 +175,7 @@ export function AdminRequestsAndProviders({
   const [providers, setProviders] = useState<AiProviderConnection[]>(initialProvidersConfig.providers);
   const [editorOpen, setEditorOpen] = useState(false);
   const [showOptionalFields, setShowOptionalFields] = useState(false);
-  const [draft, setDraft] = useState<DraftProviderForm>(() => makeEmptyDraft("gemini", 10));
+  const [draft, setDraft] = useState<DraftProviderForm>(() => makeEmptyDraft());
   const [savingProviders, setSavingProviders] = useState(false);
   const [testingId, setTestingId] = useState<string | null>(null);
 
@@ -304,22 +308,23 @@ export function AdminRequestsAndProviders({
 
     const nextList = isEditing
       ? providers.map((p) => (p.id === draft.id ? { ...p, ...nextConnection } : p))
-      : [...providers, nextConnection];
+      : draft.kind === "freeai" ? [nextConnection, ...providers] : [...providers, nextConnection];
 
     const ok = await persistConfig(routingMode, nextList);
     if (ok) {
+      setDraft(makeEmptyDraft());
       setEditorOpen(false);
     }
   }
 
-  async function handleTestProvider(providerId: string) {
+  async function handleTestProvider(providerId: string, testServerFreeAI = false) {
     if (testingId) return;
     setTestingId(providerId);
     try {
       const res = await fetch("/api/admin/providers", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ providerId }),
+        body: JSON.stringify(testServerFreeAI ? { testServerFreeAI } : { providerId }),
       });
       const json = (await res.json()) as {
         ok?: boolean;
@@ -547,7 +552,7 @@ export function AdminRequestsAndProviders({
               <span>AI connections and routing</span>
             </h2>
             <p className="text-xs text-secondary-ink mt-0.5">
-              Connect Gemini, Claude, OpenAI, OpenRouter, additional Groq keys, or custom endpoints with fallback chains and model auto-choose
+              Choose a shared provider for chat, report drafts and template scanning. Personal connections take precedence for chat and drafts.
             </p>
           </div>
 
@@ -559,7 +564,7 @@ export function AdminRequestsAndProviders({
             disabled={!initialProvidersConfig.schemaReady}
             onClick={() => {
               const nextPrio = (providers.length + 1) * 10;
-              setDraft(makeEmptyDraft("gemini", nextPrio));
+              setDraft(makeEmptyDraft(serverFreeAI || providers.some((p) => p.kind === "freeai") ? "gemini" : "freeai", nextPrio));
               setShowOptionalFields(false);
               setEditorOpen(true);
             }}
@@ -569,16 +574,37 @@ export function AdminRequestsAndProviders({
           </Button>
         </div>
 
+        {serverFreeAI && (
+          <div className="workspace-record flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0 text-sm">
+              <p className="font-medium">FreeAI · Server default</p>
+              <p className="text-xs text-secondary-ink wrap-anywhere">
+                {AI_PROVIDER_PRESETS.freeai.defaultModel} runs before saved connections. Managed with FREEAI_API_KEY.
+              </p>
+            </div>
+            <Button type="button" variant="outline" size="sm" disabled={Boolean(testingId)}
+              onClick={() => handleTestProvider("server-freeai", true)}>
+              {testingId === "server-freeai" ? "Testing…" : "Test FreeAI"}
+            </Button>
+          </div>
+        )}
+        {!canRouteSavedProviders && (
+          <p className="text-xs text-secondary-ink">
+            Saved connections need SUPABASE_SERVICE_ROLE_KEY on the server to serve workspace requests.
+            You can also set FREEAI_API_KEY directly on the server.
+          </p>
+        )}
+
         {/* Connected APIs Summary Strip */}
         <div className="rounded-xl border border-line bg-canvas p-3.5 space-y-3">
           <div className="flex flex-col justify-between gap-3 lg:flex-row lg:items-center">
             <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs">
               <span className="font-medium text-foreground flex items-center gap-1.5">
                 <AppIcon name="globe" className="size-4" />
-                <span>Connected APIs ({activeProviders.length}):</span>
+                <span>Enabled saved connections ({activeProviders.length})</span>
               </span>
               {activeProviders.length === 0 ? (
-                <span className="text-muted-ink">Built-in server pool active (no external APIs linked yet)</span>
+                <span className="text-muted-ink">Using server settings</span>
               ) : (
                 activeProviders.map((p) => (
                   <Badge
@@ -777,8 +803,14 @@ export function AdminRequestsAndProviders({
                       key={kindKey}
                       type="button"
                       onClick={() => {
+                        if (active) return;
+                        if (!draft.id) {
+                          setDraft(makeEmptyDraft(kindKey, (providers.length + 1) * 10));
+                          return;
+                        }
                         setDraft((prev) => ({
                           ...prev,
+                          apiKey: "",
                           kind: kindKey,
                           apiFormat: preset.format,
                           label: prev.id ? prev.label : preset.name,
@@ -798,7 +830,13 @@ export function AdminRequestsAndProviders({
                   );
                 })}
               </div>
-              <p className="text-[11px] text-muted-ink">{AI_PROVIDER_PRESETS[draft.kind].notes}</p>
+              <p className="text-xs text-secondary-ink">{AI_PROVIDER_PRESETS[draft.kind].notes}</p>
+              {draft.kind === "freeai" && (
+                <a href="https://www.freeai.com/settings/api" target="_blank" rel="noopener noreferrer"
+                  className="inline-block py-1 text-sm font-medium text-brand-strong underline">
+                  Create a FreeAI token
+                </a>
+              )}
             </div>
 
             {/* Required Connection Fields */}
@@ -825,6 +863,7 @@ export function AdminRequestsAndProviders({
                 <Input
                   required
                   type="url"
+                  readOnly={draft.kind === "freeai"}
                   value={draft.endpointUrl}
                   onChange={(e) => setDraft({ ...draft, endpointUrl: e.target.value })}
                   placeholder="https://..."
@@ -1056,6 +1095,7 @@ export function AdminRequestsAndProviders({
                     <div>
                       <label className="block text-xs text-secondary-ink mb-1">API Protocol</label>
                       <select
+                        disabled={draft.kind === "freeai"}
                         value={draft.apiFormat}
                         onChange={(e) =>
                           setDraft({

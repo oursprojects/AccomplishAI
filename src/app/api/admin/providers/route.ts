@@ -4,19 +4,19 @@ import { isAdminUser } from "@/lib/admin";
 import {
   AI_PROVIDER_PRESETS,
   type AiProviderConnection,
-  type AiProviderKind,
+  validateProviderInput,
   stripProvidersSecrets,
 } from "@/lib/ai-providers-shared";
 import {
   getAiProvidersConfig,
   saveAiProvidersConfig,
 } from "@/lib/ai-providers-server";
-import { pingAiProvider } from "@/lib/ai/external-providers";
+import { pingAiProvider, serverFreeAiProvider } from "@/lib/ai/external-providers";
 import { getUser } from "@/lib/supabase/server";
 
 const ProviderInputSchema = z.object({
   id: z.string().optional(),
-  kind: z.enum(["groq", "gemini", "claude", "openai", "openrouter", "custom"]),
+  kind: z.enum(["freeai", "groq", "gemini", "claude", "openai", "openrouter", "custom"]),
   apiFormat: z.enum(["openai_compatible", "anthropic_messages"]).optional(),
   label: z.string().trim().min(1).max(80),
   endpointUrl: z.string().trim().url().max(300),
@@ -81,11 +81,17 @@ export async function POST(req: Request) {
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   if (!isAdminUser(user)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
-  let body: { providerId?: string; draft?: z.infer<typeof ProviderInputSchema> } = {};
+  let body: { testServerFreeAI?: boolean; providerId?: string; draft?: z.infer<typeof ProviderInputSchema> } = {};
   try {
     body = (await req.json()) as typeof body;
   } catch {
     return NextResponse.json({ error: "Invalid request payload." }, { status: 400 });
+  }
+
+  if (body.testServerFreeAI === true) {
+    const provider = serverFreeAiProvider();
+    if (!provider) return NextResponse.json({ error: "FreeAI is not configured on the server." }, { status: 404 });
+    return NextResponse.json(await pingAiProvider(provider));
   }
 
   const fullConfig = await getAiProvidersConfig(supabase, { sanitizeForClient: false, skipCache: true });
@@ -96,7 +102,14 @@ export async function POST(req: Request) {
   }
 
   if (body.draft) {
-    const kind = body.draft.kind as AiProviderKind;
+    const parsed = ProviderInputSchema.safeParse(body.draft);
+    if (!parsed.success) {
+      return NextResponse.json({ error: parsed.error.issues[0]?.message }, { status: 400 });
+    }
+    body.draft = parsed.data;
+    const kind = body.draft.kind;
+    const error = validateProviderInput(body.draft, !target || target.kind !== kind);
+    if (error) return NextResponse.json({ error }, { status: 400 });
     const preset = AI_PROVIDER_PRESETS[kind];
     const resolvedKey = body.draft.apiKey?.trim() || target?.apiKey || "";
     target = {

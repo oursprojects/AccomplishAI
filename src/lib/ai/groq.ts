@@ -135,6 +135,7 @@ async function tryExternalProvidersJson<T>(
     messages: { role: "system" | "user" | "assistant"; content: string }[];
     temperature?: number;
     maxTokens?: number;
+    signal?: AbortSignal;
   },
 ): Promise<{
   data: T;
@@ -152,8 +153,10 @@ async function tryExternalProvidersJson<T>(
           temperature: opts.temperature ?? 0.25,
           maxTokens: opts.maxTokens ?? 3000,
           jsonMode: true,
+          signal: opts.signal,
         });
-        const content = res.choices[0]?.message?.content ?? "{}";
+        const content = res.choices[0]?.message?.content;
+        if (!content?.trim()) throw new EmptyChatCompletionError();
         const data = parseJsonFromContent<T>(content);
         return {
           data,
@@ -161,6 +164,7 @@ async function tryExternalProvidersJson<T>(
           model: `${provider.kind}:${candidateModel}`,
         };
       } catch (err) {
+        opts.signal?.throwIfAborted();
         console.warn(`[ai-router] ${provider.label} (${candidateModel}) JSON call failed:`, err);
       }
     }
@@ -333,6 +337,7 @@ export async function groqJson<T = unknown>(opts: {
   if (primaryExternal.length > 0) {
     const ext = await tryExternalProvidersJson<T>(primaryExternal, {
       messages: resolvedMessages,
+      signal: opts.signal,
       temperature: opts.temperature,
       maxTokens: opts.maxTokens,
     });
@@ -349,6 +354,9 @@ export async function groqJson<T = unknown>(opts: {
   const models = opts.preferredModel ? [opts.preferredModel, ...all.filter((m) => m !== opts.preferredModel)] : all;
 
   try {
+    if (!opts.personalGroq && !process.env.GROQ_API_KEY?.trim() && plan.orderedProviders.length) {
+      throw new EmptyChatCompletionError();
+    }
     const execute = (activeModel: string) => {
       const isReasoningModel = activeModel.includes("gpt-oss") || activeModel.includes("qwen3");
       const effort: ReasoningEffort = opts.reasoningEffort ?? "low";
@@ -373,6 +381,7 @@ export async function groqJson<T = unknown>(opts: {
     if (secondaryExternal.length > 0) {
       const ext = await tryExternalProvidersJson<T>(secondaryExternal, {
         messages: resolvedMessages,
+        signal: opts.signal,
         temperature: opts.temperature,
         maxTokens: opts.maxTokens,
       });
@@ -452,6 +461,9 @@ export async function groqChatWithTools(opts: {
   const trimmedMessages = trimMessagesToBudget(opts.messages);
 
   try {
+    if (!process.env.GROQ_API_KEY?.trim() && plan.orderedProviders.length) {
+      throw new EmptyChatCompletionError();
+    }
     const { result, model } = await runWithGroqLoadBalancer({
       models,
       preferredModel: opts.preferredModel,

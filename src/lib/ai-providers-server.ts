@@ -153,6 +153,9 @@ export async function saveAiProvidersConfig(
   for (let idx = 0; idx < input.providers.length; idx++) {
     const raw = input.providers[idx];
     const prev = raw.id ? existingById.get(raw.id) : undefined;
+    if (prev && prev.kind !== raw.kind && !raw.apiKey?.trim()) {
+      return { ok: false, error: "Enter a new API key when changing providers." };
+    }
     const nextKey = raw.apiKey?.trim() || prev?.apiKey || "";
 
     const candidate: Partial<AiProviderConnection> = {

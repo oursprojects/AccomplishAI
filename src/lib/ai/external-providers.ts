@@ -1,7 +1,6 @@
 import "server-only";
 import { FunctionCallingConfigMode, GoogleGenAI, ThinkingLevel } from "@google/genai";
-import type { AiProviderConnection } from "@/lib/ai-providers-shared";
-import { createAdminClient } from "@/lib/supabase/server";
+import { AI_PROVIDER_PRESETS, type AiProviderConnection } from "@/lib/ai-providers-shared";
 import { getAiProvidersConfig } from "@/lib/ai-providers-server";
 import {
   applyTokenSaverToMessages,
@@ -118,6 +117,7 @@ export interface UnifiedTool {
 
 export interface UnifiedChatCompletion {
   choices: Array<{
+    finish_reason?: string | null;
     message: {
       role: string;
       content: string | null;
@@ -237,7 +237,8 @@ async function fetchOpenAiResponse(opts: InvokeProviderOpts, stream: boolean): P
       model: opts.model,
       messages: formattedMessages,
       temperature: opts.provider.temperature ?? opts.temperature,
-      max_tokens: cappedMaxTokens,
+      // FreeAI counts hidden reasoning against the same limit as the visible answer.
+      max_tokens: opts.provider.kind === "freeai" ? cappedMaxTokens + 3072 : cappedMaxTokens,
       ...(stream ? { stream: true } : {}),
     };
 
@@ -286,6 +287,12 @@ async function fetchOpenAiResponse(opts: InvokeProviderOpts, stream: boolean): P
         const retrySec = retryRaw && Number.isFinite(Number(retryRaw)) ? Math.max(10, Math.min(60, Number(retryRaw))) : 25;
         markExternalModelCooldown(opts.provider.id, opts.model, retrySec * 1000);
       }
+      if (opts.provider.kind === "freeai") {
+        const hint = res.status === 401 || res.status === 403
+          ? "Check or replace the API token."
+          : res.status === 400 ? "Check the model and request options." : "Try again later.";
+        throw new ProviderHttpError(res.status, `FreeAI returned HTTP ${res.status}. ${hint}`);
+      }
       throw new ProviderHttpError(
         res.status,
         `${opts.provider.label} (${opts.model}) HTTP ${res.status}: ${errText.slice(0, 240)}`,
@@ -303,10 +310,25 @@ async function fetchOpenAiResponse(opts: InvokeProviderOpts, stream: boolean): P
   return { res, cleanup: linked.cleanup };
 }
 
+function checkFreeAiFinish(provider: AiProviderConnection, reason?: string | null) {
+  if (provider.kind === "freeai" && reason === "length") {
+    throw new ProviderHttpError(502, "FreeAI reached the output limit. Try a shorter request.");
+  }
+}
+
+async function readOpenAiCompletion(res: Response, provider: AiProviderConnection): Promise<UnifiedChatCompletion> {
+  const data = await res.json() as UnifiedChatCompletion & { error?: unknown };
+  if (data.error || !data.choices?.[0]?.message) {
+    throw new ProviderHttpError(502, "The AI provider returned no completion. Try again.");
+  }
+  checkFreeAiFinish(provider, data.choices[0].finish_reason);
+  return data;
+}
+
 async function callOpenAiCompatible(opts: InvokeProviderOpts): Promise<UnifiedChatCompletion> {
   const { res, cleanup } = await fetchOpenAiResponse(opts, false);
   try {
-    const data = (await res.json()) as UnifiedChatCompletion;
+    const data = await readOpenAiCompletion(res, opts.provider);
     if (typeof data.choices?.[0]?.message?.content === "string") {
       data.choices[0].message.content = stripThinkingTags(data.choices[0].message.content);
     }
@@ -323,7 +345,7 @@ async function callOpenAiCompatibleStream(
   try {
     const contentType = res.headers.get("content-type") ?? "";
     if (!contentType.includes("text/event-stream") || !res.body) {
-      const data = (await res.json()) as UnifiedChatCompletion;
+      const data = await readOpenAiCompletion(res, opts.provider);
       const raw = data.choices?.[0]?.message?.content ?? "";
       const clean = stripThinkingTags(raw);
       if (data.choices?.[0]?.message) {
@@ -352,15 +374,22 @@ async function callOpenAiCompatibleStream(
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
     let sseBuffer = "";
+    let receivedDone = false;
 
     const handleLine = (rawLine: string) => {
       const line = rawLine.trim();
       if (!line.startsWith("data:")) return;
       const payload = line.slice(5).trim();
-      if (!payload || payload === "[DONE]") return;
+      if (!payload) return;
+      if (payload === "[DONE]") {
+        receivedDone = true;
+        return;
+      }
 
       let chunk: {
+        error?: unknown;
         choices?: Array<{
+          finish_reason?: string | null;
           delta?: {
             content?: string | null;
             reasoning?: string | null;
@@ -381,6 +410,10 @@ async function callOpenAiCompatibleStream(
         return;
       }
 
+      if (chunk.error) {
+        throw new ProviderHttpError(502, "The AI provider interrupted the reply. Please retry.");
+      }
+      checkFreeAiFinish(opts.provider, chunk.choices?.[0]?.finish_reason);
       if (chunk.usage) usage = chunk.usage;
       const delta = chunk.choices?.[0]?.delta;
       if (!delta) return;
@@ -411,20 +444,25 @@ async function callOpenAiCompatibleStream(
       }
     };
 
-    while (true) {
-      const { value, done } = await reader.read();
-      if (value) {
+    try {
+      while (!receivedDone) {
+        const { value, done } = await reader.read();
+        if (done) break;
         sseBuffer += decoder.decode(value, { stream: true });
         let nl = sseBuffer.indexOf("\n");
-        while (nl !== -1) {
+        while (!receivedDone && nl !== -1) {
           handleLine(sseBuffer.slice(0, nl));
           sseBuffer = sseBuffer.slice(nl + 1);
           nl = sseBuffer.indexOf("\n");
         }
       }
-      if (done) break;
+      if (!receivedDone && sseBuffer.trim()) handleLine(sseBuffer);
+      if (!receivedDone && opts.provider.kind === "freeai") {
+        throw new ProviderHttpError(502, "FreeAI disconnected before finishing the reply. Please retry.");
+      }
+    } finally {
+      void reader.cancel().catch(() => {});
     }
-    if (sseBuffer.trim()) handleLine(sseBuffer);
     splitter.flush();
 
     const orderedTools = Array.from(toolCallsByIndex.entries())
@@ -1024,11 +1062,15 @@ export async function streamExternalProvider(
   return callOpenAiCompatibleStream(opts);
 }
 
+async function readWorkspaceProviders() {
+  const { createAdminClient } = await import("@/lib/supabase/server");
+  return getAiProvidersConfig(createAdminClient(), { sanitizeForClient: false });
+}
+
 export async function resolveConnectedGeminiApiKey(): Promise<string | null> {
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) return process.env.GEMINI_API_KEY?.trim() || null;
   try {
-    const supabase = createAdminClient();
-    const cfg = await getAiProvidersConfig(supabase, { sanitizeForClient: false });
+    const cfg = await readWorkspaceProviders();
     const enabledGemini = cfg.providers.find(
       (p) => p.enabled && p.kind === "gemini" && p.apiKey?.trim(),
     );
@@ -1076,21 +1118,49 @@ export function orderExternalProviders(
   return ordered;
 }
 
+// Keep the environment token separate from editable, database-backed connections.
+export function serverFreeAiProvider(): AiProviderConnection | null {
+  const apiKey = process.env.FREEAI_API_KEY?.trim();
+  if (!apiKey) return null;
+  const preset = AI_PROVIDER_PRESETS.freeai;
+  return {
+    id: "server-freeai",
+    kind: preset.kind,
+    label: preset.name,
+    endpointUrl: preset.defaultEndpoint,
+    apiFormat: preset.format,
+    defaultModel: preset.defaultModel,
+    apiKey,
+    hasApiKey: true,
+    maskedApiKey: "",
+    enabled: true,
+    priority: 0,
+    autoChooseModel: false,
+    tokenSaver: false,
+    fallbackModels: [],
+    fallbackProviderId: null,
+    timeoutSeconds: 35,
+  };
+}
+
 export async function getActiveExternalProvidersPlan(): Promise<{
   routingMode: "manual" | "auto";
   orderedProviders: AiProviderConnection[];
 }> {
-  if (!process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) return { routingMode: "manual", orderedProviders: [] };
-  try {
-    const supabase = createAdminClient();
-    const cfg = await getAiProvidersConfig(supabase, { sanitizeForClient: false });
-    return {
-      routingMode: cfg.routingMode,
-      orderedProviders: orderExternalProviders(cfg.providers, cfg.routingMode),
-    };
-  } catch {
-    return { routingMode: "manual", orderedProviders: [] };
+  const freeai = serverFreeAiProvider();
+  const first = freeai ? [freeai] : [];
+  if (process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) {
+    try {
+      const cfg = await readWorkspaceProviders();
+      const others = orderExternalProviders(cfg.providers, cfg.routingMode).filter(
+        (p) => !freeai || p.kind !== "freeai" || p.apiKey !== freeai.apiKey || p.defaultModel !== freeai.defaultModel,
+      );
+      return { routingMode: cfg.routingMode, orderedProviders: [...first, ...others] };
+    } catch {
+      // Environment connections can still serve requests while settings are unavailable.
+    }
   }
+  return { routingMode: "manual", orderedProviders: first };
 }
 
 export async function pingAiProvider(
@@ -1098,13 +1168,16 @@ export async function pingAiProvider(
 ): Promise<{ ok: true; latencyMs: number; modelUsed: string } | { ok: false; error: string }> {
   const start = Date.now();
   try {
-    await invokeExternalProvider({
+    const reply = await invokeExternalProvider({
       provider,
       model: provider.defaultModel,
       messages: [{ role: "user", content: "Reply with OK." }],
       temperature: 0,
-      maxTokens: 12,
+      maxTokens: provider.kind === "freeai" ? 128 : 12,
     });
+    if (!reply.choices[0]?.message.content?.trim()) {
+      return { ok: false, error: "No text received. Retry or select another model." };
+    }
     return { ok: true, latencyMs: Date.now() - start, modelUsed: provider.defaultModel };
   } catch (err) {
     return {

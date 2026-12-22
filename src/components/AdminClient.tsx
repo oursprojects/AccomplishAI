@@ -455,7 +455,7 @@ export function AdminClient({
 
         <div className="workspace-record space-y-1.5">
           <div className="flex items-center justify-between text-xs font-medium text-secondary-ink">
-            <span>Active Groq Model</span>
+            <span>Built-in Groq model</span>
             <AppIcon name="settings" className="size-5" />
           </div>
           <p className="wrap-anywhere pt-1 font-mono text-xs font-medium text-foreground">{aiSettings.activeTextModel}</p>
@@ -550,7 +550,7 @@ export function AdminClient({
 
           {/* Model breakdown */}
           <div className="workspace-section space-y-2">
-            <p className="text-xs font-medium text-foreground">Usage by Groq Model</p>
+            <p className="text-xs font-medium text-foreground">Usage by AI model</p>
             {usageMonitor.byModel.length === 0 ? (
               <p className="text-xs text-muted-ink">No model telemetry recorded yet</p>
             ) : (
@@ -579,7 +579,7 @@ export function AdminClient({
                 <span>AI Model &amp; Output Controls</span>
               </h2>
               <p className="text-xs text-secondary-ink">
-                Switch active Groq models cleanly for traffic spikes with automatic fallback
+                Select the built-in Groq model. Shared connections with higher priority run first.
               </p>
             </div>
             <span className="font-mono text-xs text-muted-ink">GPT-OSS 120B Pool</span>

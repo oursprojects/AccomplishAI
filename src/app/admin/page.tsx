@@ -59,6 +59,8 @@ async function AdminContent() {
           requestsSchemaReady={requestsSchemaReady}
           requestsError={requestsError}
           initialProvidersConfig={providersConfig}
+          serverFreeAI={Boolean(process.env.FREEAI_API_KEY?.trim())}
+          canRouteSavedProviders={Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY?.trim())}
         />
         <AdminClient
           key={dashboard.members.map((m) => m.userId).join(",")}

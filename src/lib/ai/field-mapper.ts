@@ -21,17 +21,13 @@ interface AiResponse {
 }
 
 /**
- * Ask Groq (llama-3.3-70b-versatile, JSON mode) to map scanner candidates to
+ * Ask the workspace AI provider in JSON mode to map scanner candidates to
  * schema keys. Output is validated; anything the AI misses or gets wrong falls
  * back to the deterministic heuristics so the template is always fully tagged.
  */
 export async function mapCandidatesWithAI(
   candidates: Candidate[],
 ): Promise<{ fields: DetectedField[]; aiUsed: boolean; error?: string }> {
-  if (!process.env.GROQ_API_KEY) {
-    return { fields: heuristicFields(candidates), aiUsed: false, error: "GROQ_API_KEY missing" };
-  }
-
   const schema = REPORT_KEYS.map((k) => ({ key: k, meaning: REPORT_FIELD_META[k].description }));
   const areas = candidates.map((c) => ({
     candidate_id: c.id,

@@ -1,4 +1,4 @@
-export type AiProviderKind = "groq" | "gemini" | "claude" | "openai" | "openrouter" | "custom";
+export type AiProviderKind = "freeai" | "groq" | "gemini" | "claude" | "openai" | "openrouter" | "custom";
 export type AiRoutingMode = "manual" | "auto";
 export type AiApiFormat = "openai_compatible" | "anthropic_messages";
 
@@ -166,6 +166,16 @@ export interface AiProviderPreset {
 }
 
 export const AI_PROVIDER_PRESETS: Record<AiProviderKind, AiProviderPreset> = {
+  freeai: {
+    kind: "freeai",
+    name: "FreeAI",
+    format: "openai_compatible",
+    defaultEndpoint: "https://www.freeai.com/api/v1",
+    defaultModel: "auto/coding:free",
+    suggestedModels: ["auto/coding:free"],
+    keyPlaceholder: "FreeAI API token",
+    notes: "FreeAI routes prompts and report data to model providers. Some may use inputs for training. Avoid confidential information.",
+  },
   gemini: {
     kind: "gemini",
     name: "Google Gemini (Free Pool + Live)",
@@ -294,6 +304,10 @@ export function normalizeEndpointUrl(url: string): string {
 }
 
 export function validateProviderInput(p: Partial<AiProviderConnection>, requireKey: boolean): string | null {
+  if (p.kind === "freeai" && (normalizeEndpointUrl(p.endpointUrl ?? "") !== AI_PROVIDER_PRESETS.freeai.defaultEndpoint ||
+    (p.apiFormat && p.apiFormat !== AI_PROVIDER_PRESETS.freeai.format))) {
+    return "Use the official FreeAI endpoint and OpenAI-compatible format.";
+  }
   if (!p.label?.trim()) return "Connection label is required.";
   if (!p.endpointUrl?.trim()) return "Endpoint URL is required.";
   try {
