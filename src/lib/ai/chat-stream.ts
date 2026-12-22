@@ -1,18 +1,19 @@
 /**
  * Shared Server-Sent Events (SSE) protocol for /api/chat-global and /api/chat-report.
- * Allows both routes and both client UIs to stream status, optional thinking, and
+ * Allows both routes and both client UIs to stream status, public activity captions, and
  * live output tokens without duplicating SSE parsing logic.
  */
 
+import { createTextPacer } from "./text-pacer";
 import type { SavedReportUpdate } from "../report-updates";
 
 export type ChatStreamEvent<TDone = Record<string, unknown>> =
   | { type: "status"; status: string }
-  | { type: "thinking"; delta: string }
+  | { type: "activity"; label: string }
   | { type: "content"; delta: string }
   | { type: "report_saved"; report: SavedReportUpdate }
   | { type: "tool_action"; action: string }
-  | { type: "reset"; content?: string; thinking?: string }
+  | { type: "reset"; content?: string }
   | { type: "done"; payload: TDone }
   | { type: "error"; error: string; retryAfterSeconds?: number };
 
@@ -32,12 +33,13 @@ export function sseResponseHeaders(): HeadersInit {
 export async function consumeChatSseStream<TDone>(
   res: Response,
   handlers: {
+    signal?: AbortSignal;
     onStatus?: (status: string) => void;
-    onThinking?: (delta: string) => void;
+    onActivity?: (label: string) => void;
     onContent?: (delta: string) => void;
     onReportSaved?: (report: SavedReportUpdate) => void;
     onToolAction?: (action: string) => void;
-    onReset?: (content?: string, thinking?: string) => void;
+    onReset?: (content?: string) => void;
     onDone?: (payload: TDone) => void;
     onError?: (error: string, retryAfterSeconds?: number) => void;
   },
@@ -47,6 +49,8 @@ export async function consumeChatSseStream<TDone>(
   }
 
   const reader = res.body.getReader();
+  const pacer = createTextPacer((chunk) => handlers.onContent?.(chunk));
+  handlers.signal?.addEventListener("abort", pacer.reset, { once: true });
   const decoder = new TextDecoder();
   let buffer = "";
   let finalPayload: TDone | null = null;
@@ -75,11 +79,11 @@ export async function consumeChatSseStream<TDone>(
       case "status":
         handlers.onStatus?.(evt.status);
         break;
-      case "thinking":
-        handlers.onThinking?.(evt.delta);
+      case "activity":
+        handlers.onActivity?.(evt.label);
         break;
       case "content":
-        handlers.onContent?.(evt.delta);
+        pacer.push(evt.delta);
         break;
       case "report_saved":
         handlers.onReportSaved?.(evt.report);
@@ -88,11 +92,11 @@ export async function consumeChatSseStream<TDone>(
         handlers.onToolAction?.(evt.action);
         break;
       case "reset":
-        handlers.onReset?.(evt.content, evt.thinking);
+        pacer.reset();
+        handlers.onReset?.(evt.content);
         break;
       case "done":
         finalPayload = evt.payload;
-        handlers.onDone?.(evt.payload);
         break;
       case "error":
         handlers.onError?.(evt.error, evt.retryAfterSeconds);
@@ -115,8 +119,12 @@ export async function consumeChatSseStream<TDone>(
     }
 
     if (buffer.trim()) processBlock(buffer);
+    await pacer.finish();
+    if (finalPayload !== null) handlers.onDone?.(finalPayload);
     return finalPayload;
   } finally {
+    handlers.signal?.removeEventListener("abort", pacer.reset);
+    pacer.reset();
     reader.releaseLock();
   }
 }

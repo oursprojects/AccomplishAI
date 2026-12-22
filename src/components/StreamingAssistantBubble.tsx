@@ -1,14 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useSmoothStreamText } from "@/lib/use-smooth-stream";
 import { AppIcon } from "@/components/icons/AppIcon";
 import { ChatMarkdown } from "./ChatMarkdown";
-import { ChatThinkingBlock } from "./ChatThinkingBlock";
 
 interface StreamingAssistantBubbleProps {
   status: string;
-  thinking: string;
+  activity?: string;
   content: string;
   toolActions: string[];
   queueNotice?: string | null;
@@ -34,7 +32,7 @@ function WritingStatus({ label }: { label: string }) {
           <path d="m17 4 4 4M10 12l3 3" />
         </g>
       </svg>
-      <span role="status" aria-atomic="true">{label}</span>
+      <span role="status" aria-atomic="true"><span key={label} className="chat-caption">{label}</span></span>
       {elapsed >= 5 && <span aria-hidden="true" className="chat-elapsed">{elapsed}s</span>}
     </div>
   );
@@ -42,22 +40,21 @@ function WritingStatus({ label }: { label: string }) {
 
 export function StreamingAssistantBubble({
   status,
-  thinking,
+  activity,
   content,
   toolActions,
   queueNotice,
 }: StreamingAssistantBubbleProps) {
-  const reply = useSmoothStreamText(content);
+  const reply = content;
   const composing = status === "Responding…" || status === "Thinking…";
-  const label = queueNotice || (composing ? (thinking ? "Thinking…" : "Writing a reply…") : status);
+  const label = queueNotice || (composing && activity ? activity : status);
 
   return (
     <div className="chat-answer">
       {!reply && <WritingStatus label={label} />}
-      {thinking && <ChatThinkingBlock thinking={thinking} />}
       {reply && (
         <div className="chat-stream">
-          <ChatMarkdown content={reply} streaming />
+          <ChatMarkdown content={reply} streaming activity={activity} />
         </div>
       )}
       {toolActions.length > 0 && (

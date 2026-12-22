@@ -1,30 +1,29 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Image from "next/image";
+import { ChatAttachments } from "./ChatAttachments";
+import { useChatAttachments } from "@/lib/use-chat-attachments";
 import {
   Eraser,
   Send,
   Square,
-  X,
 } from "@/components/icons/UiIcons";
 import { useOnline } from "@/components/ConnectionStatus";
 import { AppIcon } from "@/components/icons/AppIcon";
 import type { QuotaStatus } from "@/lib/admin";
 import { consumeChatSseStream } from "@/lib/ai/chat-stream";
 import {
-  formatFileSize,
-  readChatAttachment,
   type AttachedChatFile,
 } from "@/lib/chat-file-reader";
 import { parseJsonResponse } from "@/lib/client-json";
 import { DAYS, type ReportData, type ReportKey } from "@/lib/report-schema";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
 import { Card } from "@/components/ui/card";
 import { Sticker } from "./Sticker";
 import { ChatMarkdown } from "./ChatMarkdown";
-import { ChatThinkingBlock } from "./ChatThinkingBlock";
+import { ChatModeSelector, ChatExpandButton, ChatModelLabel } from "./ChatControls";
 import { ChatListenButton } from "./ChatListenButton";
 import { LiveVoiceButton } from "./LiveVoiceButton";
 import { useChatScroll } from "@/lib/use-chat-scroll";
@@ -34,8 +33,8 @@ export interface ChatTurn {
   id: string;
   role: "user" | "assistant";
   content: string;
-  thinking?: string;
-  imagePreviews?: Array<{ name: string; dataUrl: string }>;
+  model?: string;
+  imagePreviews?: Array<{ name: string; sizeBytes?: number; dataUrl: string }>;
   toolActions?: string[];
   mcpToolsUsed?: string[];
   updatedKeys?: ReportKey[];
@@ -43,7 +42,7 @@ export interface ChatTurn {
 
 interface ReportStreamDraft {
   status: string;
-  thinking: string;
+  activity?: string;
   content: string;
   toolActions: string[];
 }
@@ -110,13 +109,15 @@ export function ReportChat({
   }, [composerKey]);
   const [sending, setSending] = useState(false);
   const [reasoningMode, setReasoningMode] = useState<"fast" | "think">("fast");
-  const [attachedImages, setAttachedImages] = useState<AttachedChatFile[]>([]);
   const [streamDraft, setStreamDraft] = useState<ReportStreamDraft | null>(null);
   const [queueNotice, setQueueNotice] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const upload = useChatAttachments(setError, true);
+  const { files: attachedImages, select: handleImagesSelected } = upload;
   const [failedRetryPayload, setFailedRetryPayload] = useState<{ history: ChatTurn[]; images: AttachedChatFile[] } | null>(null);
-  const { scrollRef, resumeFollowing } = useChatScroll();
+  const [expanded, setExpanded] = useState(false);
+  const { scrollRef, resumeFollowing } = useChatScroll(true, expanded);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const imageInputRef = useRef<HTMLInputElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -169,39 +170,11 @@ export function ReportChat({
 
   const quotaBlocked = quota.isBlocked;
   const contextCount = messages.length;
-  const composerDisabled = sending || quotaBlocked || !online || sessionExpired;
+  const composerDisabled = sending || upload.reading || quotaBlocked || !online || sessionExpired;
   void maxChatMessages;
 
   function handleStop() {
     abortRef.current?.abort();
-  }
-
-  async function handleImagesSelected(files: FileList | null) {
-    if (!files || files.length === 0) return;
-    setError(null);
-    const slots = Math.max(0, 3 - attachedImages.length);
-    if (slots === 0) {
-      setError("Maximum 3 image attachments per message.");
-      return;
-    }
-    const added: AttachedChatFile[] = [];
-    for (const file of Array.from(files).slice(0, slots)) {
-      if (!file.type.startsWith("image/") && !/\.(?:png|jpe?g|webp|gif)$/i.test(file.name)) {
-        setError(`Only images/screenshots (.png, .jpg, .webp) are supported here.`);
-        continue;
-      }
-      try {
-        const read = await readChatAttachment(file);
-        if (read.kind === "image" && read.imageDataUrl) {
-          added.push(read);
-        }
-      } catch (err) {
-        setError(err instanceof Error ? err.message : `Could not attach ${file.name}.`);
-      }
-    }
-    if (added.length > 0) {
-      setAttachedImages((prev) => [...prev, ...added].slice(0, 3));
-    }
   }
 
   async function submitHistory(
@@ -213,8 +186,7 @@ export function ReportChat({
     abortRef.current = controller;
     resumeFollowing();
     const initialDraft: ReportStreamDraft = {
-      status: "Responding…",
-      thinking: "",
+      status: reasoningMode === "think" ? "Thinking\u2026" : "Responding\u2026",
       content: "",
       toolActions: [],
     };
@@ -251,7 +223,7 @@ export function ReportChat({
       if (!contentType.includes("text/event-stream")) {
         const json = await parseJsonResponse<{
           reply?: string;
-          thinking?: string;
+          model?: string;
           structuredData?: ReportData;
           updatedKeys?: ReportKey[];
           toolActions?: string[];
@@ -291,7 +263,7 @@ export function ReportChat({
           id: `a-${crypto.randomUUID()}`,
           role: "assistant",
           content: json.reply,
-          ...(json.thinking ? { thinking: json.thinking } : {}),
+          model: json.model,
           toolActions: json.toolActions,
           mcpToolsUsed: json.mcpToolsUsed,
           updatedKeys: json.updatedKeys,
@@ -309,7 +281,7 @@ export function ReportChat({
 
       type ReportDonePayload = {
         reply?: string;
-        thinking?: string;
+        model?: string;
         structuredData?: ReportData;
         updatedKeys?: ReportKey[];
         toolActions?: string[];
@@ -319,7 +291,8 @@ export function ReportChat({
 
       const donePayload = await consumeChatSseStream<ReportDonePayload>(res, {
         onStatus: (status) => patchDraft((prev) => ({ ...prev, status })),
-        onThinking: (delta) => patchDraft((prev) => ({ ...prev, thinking: prev.thinking + delta })),
+        signal: controller.signal,
+        onActivity: (activity) => patchDraft((prev) => ({ ...prev, activity })),
         onContent: (delta) => patchDraft((prev) => ({ ...prev, content: prev.content + delta })),
         onToolAction: (action) =>
           patchDraft((prev) =>
@@ -327,11 +300,10 @@ export function ReportChat({
               ? prev
               : { ...prev, toolActions: [...prev.toolActions, action] },
           ),
-        onReset: (content, thinking) =>
+        onReset: (content) =>
           patchDraft((prev) => ({
             ...prev,
             ...(content !== undefined ? { content } : {}),
-            ...(thinking !== undefined ? { thinking } : {}),
           })),
       });
 
@@ -350,12 +322,11 @@ export function ReportChat({
       }
 
       setFailedRetryPayload(null);
-      const finalThinking = donePayload?.thinking ?? (latestDraftRef.current?.thinking.trim() || undefined);
       const assistantTurn: ChatTurn = {
         id: `a-${crypto.randomUUID()}`,
         role: "assistant",
         content: finalReply,
-        ...(finalThinking ? { thinking: finalThinking } : {}),
+        model: donePayload?.model,
         toolActions: donePayload?.toolActions ?? latestDraftRef.current?.toolActions,
         mcpToolsUsed: donePayload?.mcpToolsUsed,
         updatedKeys: donePayload?.updatedKeys,
@@ -365,7 +336,6 @@ export function ReportChat({
       setQueueNotice(null);
       if (err instanceof DOMException && err.name === "AbortError") {
         const partial = latestDraftRef.current?.content.trim();
-        const partialThink = latestDraftRef.current?.thinking.trim();
         if (partial) {
           onMessagesChange([
             ...nextHistory,
@@ -373,7 +343,6 @@ export function ReportChat({
               id: `a-${crypto.randomUUID()}`,
               role: "assistant",
               content: partial,
-              ...(partialThink ? { thinking: partialThink } : {}),
               toolActions: latestDraftRef.current?.toolActions,
             },
           ]);
@@ -412,7 +381,7 @@ export function ReportChat({
         ? {
             imagePreviews: imagesNow
               .filter((img) => Boolean(img.imageDataUrl))
-              .map((img) => ({ name: img.name, dataUrl: img.imageDataUrl! })),
+              .map((img) => ({ name: img.name, sizeBytes: img.sizeBytes, dataUrl: img.imageDataUrl! })),
           }
         : {}),
     };
@@ -420,7 +389,7 @@ export function ReportChat({
     onMessagesChange(nextHistory);
     if (!overrideText) {
       setInput("");
-      setAttachedImages([]);
+      upload.clear();
       if (inputRef.current) {
         inputRef.current.style.height = "auto";
         inputRef.current.style.overflowY = "hidden";
@@ -469,8 +438,8 @@ export function ReportChat({
     -1,
   );
 
-  return (
-    <Card className="overflow-hidden flex flex-col">
+  const panel = (
+    <Card className={`overflow-hidden flex flex-col ${expanded ? "chat-expanded h-dvh w-full bg-white" : ""}`}>
       {/* Header */}
       <div className="border-b border-line px-3.5 sm:px-4 py-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-2 bg-inset">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -492,6 +461,8 @@ export function ReportChat({
           >
             {contextCount} msg{contextCount === 1 ? "" : "s"}
           </span>
+
+          <ChatExpandButton expanded={expanded} toggle={() => setExpanded((value) => !value)} />
 
           {canUndo && (
             <Button
@@ -539,33 +510,20 @@ export function ReportChat({
             >
               {m.role === "assistant" ? (
                 <>
-                  <ChatThinkingBlock thinking={m.thinking} />
                   <ChatMarkdown content={m.content} />
                 </>
               ) : (
                 <>
-                  {m.imagePreviews && m.imagePreviews.length > 0 && (
-                    <div className="mb-1.5 flex flex-wrap gap-1.5">
-                      {m.imagePreviews.map((img, iIdx) => (
-                        <div key={iIdx} className="overflow-hidden rounded-lg border border-white/20 bg-black/20">
-                          <Image
-                            src={img.dataUrl}
-                            alt={img.name}
-                            width={140}
-                            height={96}
-                            unoptimized
-                            className="h-24 w-auto max-w-[160px] object-cover"
-                          />
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                  {m.imagePreviews && <ChatAttachments files={m.imagePreviews.map(file => ({
+                    name: file.name, sizeBytes: file.sizeBytes, imageDataUrl: file.dataUrl,
+                  }))} />}
                   <div>{m.content}</div>
                 </>
               )}
             </div>
             {m.role === "assistant" && (
               <div className="chat-actions mt-1.5 flex flex-wrap items-center">
+                <ChatModelLabel model={m.model} />
                 {Array.from(new Set(m.toolActions ?? [])).map((act, idx) => (
                   <Badge key={idx} variant="success" className="font-medium">
                     <AppIcon name="check" className="size-3.5" />
@@ -615,7 +573,7 @@ export function ReportChat({
         {sending && streamDraft && (
           <StreamingAssistantBubble
             status={streamDraft.status}
-            thinking={streamDraft.thinking}
+            activity={streamDraft.activity}
             content={streamDraft.content}
             toolActions={streamDraft.toolActions}
             queueNotice={queueNotice}
@@ -641,7 +599,7 @@ export function ReportChat({
           e.preventDefault();
           void sendMessage();
         }}
-        className="border-t border-line bg-white px-3 py-2.5 space-y-2"
+        className="shrink-0 border-t border-line bg-white px-3 pt-2.5 pb-[max(.625rem,env(safe-area-inset-bottom))] space-y-2"
       >
         {quickPrompts.length > 0 && (
           <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
@@ -659,38 +617,6 @@ export function ReportChat({
           </div>
         )}
 
-        {attachedImages.length > 0 && (
-          <div className="flex flex-wrap gap-1.5">
-            {attachedImages.map((img) => (
-              <span
-                key={img.id}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-control bg-canvas px-2 py-1 text-[11px] font-medium text-foreground"
-              >
-                {img.imageDataUrl && (
-                  <Image
-                    src={img.imageDataUrl}
-                    alt={img.name}
-                    width={24}
-                    height={24}
-                    unoptimized
-                    className="size-5 rounded object-cover shrink-0"
-                  />
-                )}
-                <span className="max-w-28 truncate">{img.name}</span>
-                <span className="text-[10px] text-muted-ink tabular-nums">{formatFileSize(img.sizeBytes)}</span>
-                <button
-                  type="button"
-                  onClick={() => setAttachedImages((prev) => prev.filter((a) => a.id !== img.id))}
-                  aria-label={`Remove ${img.name}`}
-                  className="rounded p-0.5 text-muted-ink hover:bg-inset hover:text-foreground cursor-pointer"
-                >
-                  <X className="size-3" />
-                </button>
-              </span>
-            ))}
-          </div>
-        )}
-
         <input
           ref={imageInputRef}
           type="file"
@@ -704,6 +630,7 @@ export function ReportChat({
         />
 
         <div className="chat-composer">
+          <ChatAttachments files={attachedImages} reading={upload.reading} onRemove={upload.remove} />
           <textarea
             ref={inputRef}
             rows={1}
@@ -749,28 +676,11 @@ export function ReportChat({
 
           <div className="composer-tools mt-1.5 flex flex-wrap items-center justify-between gap-2 border-t border-line/80 pt-1.5">
             <div className="flex items-center gap-1 sm:gap-1.5">
-              <button
-                type="button"
-                disabled={composerDisabled}
-                onClick={() => setReasoningMode((m) => (m === "fast" ? "think" : "fast"))}
-                title={
-                  reasoningMode === "think"
-                    ? "Think mode — model shows reasoning trace"
-                    : "Fast mode — direct concise edits with low token usage"
-                }
-                className={`inline-flex h-8 items-center gap-1 rounded-lg border px-2 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50 ${
-                  reasoningMode === "think"
-                    ? "border-brand bg-brand-soft text-brand-strong"
-                    : "border-control bg-white text-secondary-ink hover:bg-inset"
-                }`}
-              >
-                <AppIcon name={reasoningMode === "think" ? "assistant" : "goal"} className="size-3.5" />
-                <span>{reasoningMode === "think" ? "Think" : "Fast"}</span>
-              </button>
+              <ChatModeSelector mode={reasoningMode} disabled={composerDisabled} onChange={setReasoningMode} />
 
               <button
                 type="button"
-                disabled={composerDisabled || attachedImages.length >= 3}
+                disabled={composerDisabled || upload.full}
                 onClick={() => imageInputRef.current?.click()}
                 title="Attach notes photo or screenshot"
                 aria-label="Attach image"
@@ -802,7 +712,7 @@ export function ReportChat({
               {sending ? (
                 <Button type="button" size="sm" variant="destructive" onClick={handleStop} className="h-8 px-3 rounded-lg">
                   <Square className="size-3 fill-current" />
-                  <span>Stop</span>
+                  <span className="chat-submit-label">Stop</span>
                 </Button>
               ) : (
                 <Button
@@ -813,7 +723,7 @@ export function ReportChat({
                   className="h-8 px-3 rounded-lg"
                 >
                   <Send className="size-3.5" />
-                  <span>Send</span>
+                  <span className="chat-submit-label">Send</span>
                 </Button>
               )}
             </div>
@@ -821,5 +731,14 @@ export function ReportChat({
         </div>
       </form>
     </Card>
+  );
+  if (!expanded) return panel;
+  return (
+    <Dialog open placement="end" onOpenChange={setExpanded}>
+      <div role="dialog" aria-modal="true" aria-label="Report assistant" tabIndex={-1}
+        data-app-dialog className="w-full min-w-0 focus:outline-none">
+        {panel}
+      </div>
+    </Dialog>
   );
 }

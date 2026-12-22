@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 
 // Follow actual layout changes, including streaming Markdown and late-loading charts.
 // Reading an earlier message suspends following until the reader returns or sends again.
-export function useChatScroll(open = true) {
+export function useChatScroll(open = true, expanded = false) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const following = useRef(true);
 
@@ -27,7 +27,7 @@ export function useChatScroll(open = true) {
       observer.disconnect();
       panel.removeEventListener("scroll", track);
     };
-  }, [open]);
+  }, [open, expanded]);
 
   function resumeFollowing() {
     following.current = true;

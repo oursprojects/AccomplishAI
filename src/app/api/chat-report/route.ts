@@ -12,7 +12,7 @@ import {
   resolveWeekNumber,
 } from "@/lib/internship-calendar";
 import { stripThinkingTags } from "@/lib/ai/token-saver";
-import { freeAiChatWithToolsStream, freeAiErrorResponse, type UnifiedMessage } from "@/lib/ai/chat-tools";
+import { startChatActivity, freeAiChatWithToolsStream, freeAiErrorResponse, type UnifiedMessage } from "@/lib/ai/chat-tools";
 import { encodeSseEvent, friendlyToolStatus, sseResponseHeaders } from "@/lib/ai/chat-stream";
 import { compactJsonString } from "@/lib/ai/token-saver";
 import { computeReportStatus } from "@/lib/mcp/accomplish-mcp-server";
@@ -287,10 +287,10 @@ RULES:
           }
         };
 
+        const stopActivity = startChatActivity(latest?.role === "user" ? latest.content : "", request.signal,
+          (label) => sendEvent({ type: "activity", label }));
         try {
           sendEvent({ type: "status", status: body.data.reasoningMode === "think" ? "Thinking…" : "Responding…" });
-
-          let thinkingTrace = "";
 
           for (let step = 0; step < 5; step++) {
             if (request.signal.aborted) return;
@@ -302,25 +302,20 @@ RULES:
               toolChoice: nextToolChoice,
               temperature: 0.2,
               maxTokens: requestsVisual ? 2000 : body.data.images.length > 0 || body.data.reasoningMode === "think" ? 1300 : 900,
-              reasoningEffort: body.data.reasoningMode === "think" ? "medium" : "low",
+              reasoningMode: body.data.reasoningMode,
               signal: request.signal,
-              onThinkingDelta: (delta) => {
-                thinkingTrace += delta;
-                sendEvent({ type: "thinking", delta });
-              },
               onContentDelta: (delta) => {
                 stepDraftContent += delta;
                 sendEvent({ type: "content", delta });
               },
               onResetDraft: () => {
                 stepDraftContent = "";
-                thinkingTrace = "";
-                sendEvent({ type: "reset", content: "", thinking: "" });
+                sendEvent({ type: "reset", content: "" });
               },
             }).catch((error: unknown) => {
               if (request.signal.aborted || !(didMutateThisTurn || toolActions.length > 0)) throw error;
               console.warn("[chat-report] Could not write a follow-up after tool actions.", error);
-              sendEvent({ type: "reset", content: "", thinking: "" });
+              sendEvent({ type: "reset", content: "" });
               return null;
             });
             if (!answer) break;
@@ -377,7 +372,6 @@ RULES:
                 type: "done",
                 payload: {
                   reply,
-                  ...(thinkingTrace.trim() ? { thinking: thinkingTrace.trim() } : {}),
                   structuredData: workingData,
                   updatedKeys: Array.from(updatedKeys),
                   toolActions,
@@ -453,7 +447,6 @@ RULES:
             type: "done",
             payload: {
               reply: fallbackReply,
-              ...(thinkingTrace.trim() ? { thinking: thinkingTrace.trim() } : {}),
               structuredData: workingData,
               updatedKeys: Array.from(updatedKeys),
               toolActions,
@@ -473,6 +466,7 @@ RULES:
             ...(mapped.retryAfterSeconds ? { retryAfterSeconds: mapped.retryAfterSeconds } : {}),
           });
         } finally {
+          stopActivity();
           await mcpSession?.close();
           if (!streamClosed) {
             streamClosed = true;

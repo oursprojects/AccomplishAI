@@ -6,7 +6,7 @@ import {
   serverFreeAiProvider,
   streamExternalProvider,
 } from "../src/lib/ai/external-providers";
-import { freeAiChatWithToolsStream, freeAiReportDraft, freeAiErrorResponse } from "../src/lib/ai/chat-tools";
+import { startChatActivity, freeAiChatWithToolsStream, freeAiReportDraft, freeAiErrorResponse } from "../src/lib/ai/chat-tools";
 import { mapCandidatesWithAI } from "../src/lib/ai/field-mapper";
 import { stripProviderSecrets, validateProviderInput } from "../src/lib/ai-providers-shared";
 
@@ -127,7 +127,7 @@ test("streamed tool calls and follow-up replies keep the same FreeAI connection"
   globalThis.fetch = async (url, init) => {
     assert.equal(String(url), endpoint);
     const body = JSON.parse(String(init?.body));
-    assert.equal(body.model, model);
+    assert.equal(body.model, "auto/chat:free");
     assert.equal(body.stream, true);
     assert.ok(body.max_tokens > 1800, "reserve tokens for reasoning during streamed chat");
     assert.equal(body.tools[0].function.name, "get_week");
@@ -145,7 +145,7 @@ test("streamed tool calls and follow-up replies keep the same FreeAI connection"
   };
   const first = await freeAiChatWithToolsStream({ messages, tools });
   const assistant = first.completion.choices[0].message;
-  assert.equal(first.model, "freeai:" + model);
+  assert.equal(first.model, "freeai:auto/chat:free");
   assert.deepEqual(assistant.tool_calls?.[0], {
     id: "call_1", type: "function", function: { name: "get_week", arguments: "{}" },
   });
@@ -163,6 +163,48 @@ test("streamed tool calls and follow-up replies keep the same FreeAI connection"
   assert.equal(chunks.join(""), "8 hours");
   assert.equal(second.completion.usage?.total_tokens, 20);
   assert.equal(requests, 2);
+});
+
+test("Fast and Think use distinct routes and keep reasoning out of visible replies", async () => {
+  for (const reasoningMode of ["fast", "think"] as const) {
+    const expected = reasoningMode === "think" ? "auto/reasoning:free" : "auto/chat:free";
+    globalThis.fetch = async (url, init) => {
+      assert.equal(String(url), endpoint);
+      const body = JSON.parse(String(init?.body));
+      assert.equal(body.model, expected);
+      assert.equal(body.reasoning_effort, reasoningMode === "think" ? "medium" : undefined);
+      return stream(
+        { choices: [{ delta: { reasoning_content: "private" } }] },
+        { choices: [{ delta: { content: "<thi" } }] },
+        { choices: [{ delta: { content: "nk>hidden</think>**8 hours**" } }] },
+        "[DONE]",
+      );
+    };
+    const chunks: string[] = [];
+    const result = await freeAiChatWithToolsStream({ messages, reasoningMode, onContentDelta: d => chunks.push(d) });
+    assert.equal(result.model, "freeai:" + expected);
+    assert.equal(chunks.join(""), "**8 hours**");
+    assert.equal(result.completion.choices[0].message.content, "**8 hours**");
+  }
+});
+
+test("progress uses an independent small FreeAI request and rejects markup and cancelled captions", async () => {
+  const labels: string[] = [];
+  const seen: Record<string, unknown>[] = [];
+  for (const caption of ["Plotting weekly hours", "**Internal notes**", "Late update"]) {
+    globalThis.fetch = async (_url, init) => {
+      seen.push(JSON.parse(String(init?.body)));
+      return Response.json({ choices: [{ message: { content: caption } }] });
+    };
+    const stop = startChatActivity("Graph hours", new AbortController().signal, label => labels.push(label));
+    if (caption === "Late update") stop();
+    await new Promise(resolve => setImmediate(resolve));
+    stop();
+  }
+  assert.equal(seen.length, 2);
+  assert.equal(seen[0].max_tokens, 48);
+  assert.deepEqual(seen[0].reasoning, { enabled: false });
+  assert.deepEqual(labels, ["Plotting weekly hours…"]);
 });
 
 test("FreeAI errors and incomplete streams cannot succeed with partial text", async () => {

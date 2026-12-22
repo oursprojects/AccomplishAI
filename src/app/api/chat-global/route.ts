@@ -11,7 +11,7 @@ import {
 } from "@/lib/internship-calendar";
 import { calculateOjtProgress } from "@/lib/ojt-progress";
 import { stripThinkingTags } from "@/lib/ai/token-saver";
-import { freeAiChatWithToolsStream, freeAiErrorResponse, type UnifiedMessage, type UnifiedTool } from "@/lib/ai/chat-tools";
+import { startChatActivity, freeAiChatWithToolsStream, freeAiErrorResponse, type UnifiedMessage, type UnifiedTool } from "@/lib/ai/chat-tools";
 import { encodeSseEvent, friendlyToolStatus, sseResponseHeaders } from "@/lib/ai/chat-stream";
 import { compactJsonString, needsWorkspaceTools } from "@/lib/ai/token-saver";
 import { emptyReport, reportDataSchema, type ReportData } from "@/lib/report-schema";
@@ -321,10 +321,11 @@ Rules:
           }
         };
 
+        const stopActivity = startChatActivity(latest?.role === "user" ? latest.content : "", request.signal,
+          (label) => sendEvent({ type: "activity", label }));
         try {
           sendEvent({ type: "status", status: body.data.reasoningMode === "think" ? "Thinking…" : "Responding…" });
 
-          let thinkingTrace = "";
           const activeTools: UnifiedTool[] | undefined = attachWorkspaceTools ? mcpSession!.chatTools : undefined;
 
           for (let step = 0; step < 5; step++) {
@@ -337,25 +338,20 @@ Rules:
               toolChoice: activeTools ? nextToolChoice : undefined,
               temperature: 0.3,
               maxTokens: maxReplyTokens,
-              reasoningEffort: body.data.reasoningMode === "think" ? "medium" : "low",
+              reasoningMode: body.data.reasoningMode,
               signal: request.signal,
-              onThinkingDelta: (delta) => {
-                thinkingTrace += delta;
-                sendEvent({ type: "thinking", delta });
-              },
               onContentDelta: (delta) => {
                 stepDraftContent += delta;
                 sendEvent({ type: "content", delta });
               },
               onResetDraft: () => {
                 stepDraftContent = "";
-                thinkingTrace = "";
-                sendEvent({ type: "reset", content: "", thinking: "" });
+                sendEvent({ type: "reset", content: "" });
               },
             }).catch((error: unknown) => {
               if (request.signal.aborted || !(mutated || toolActions.length > 0)) throw error;
               console.warn("[chat-global] Could not write a follow-up after tool actions.", error);
-              sendEvent({ type: "reset", content: "", thinking: "" });
+              sendEvent({ type: "reset", content: "" });
               return null;
             });
             if (!answer) break;
@@ -391,7 +387,6 @@ Rules:
                 type: "done",
                 payload: {
                   reply,
-                  ...(thinkingTrace.trim() ? { thinking: thinkingTrace.trim() } : {}),
                   toolActions: Array.from(new Set(toolActions)),
                   mcpToolsUsed: Array.from(new Set(mcpSession!.mcpToolsUsed)),
                   createdReportId,
@@ -452,7 +447,6 @@ Rules:
             type: "done",
             payload: {
               reply: fallbackReply,
-              ...(thinkingTrace.trim() ? { thinking: thinkingTrace.trim() } : {}),
               toolActions: Array.from(new Set(toolActions)),
               mcpToolsUsed: Array.from(new Set(mcpSession!.mcpToolsUsed)),
               createdReportId,
@@ -472,6 +466,7 @@ Rules:
             ...(mapped.retryAfterSeconds ? { retryAfterSeconds: mapped.retryAfterSeconds } : {}),
           });
         } finally {
+          stopActivity();
           await mcpSession?.close();
           if (!streamClosed) {
             streamClosed = true;

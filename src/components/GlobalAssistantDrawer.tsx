@@ -1,15 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import Image from "next/image";
+import { ChatAttachments } from "./ChatAttachments";
+import { useChatAttachments } from "@/lib/use-chat-attachments";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   ExternalLink,
   History,
-  Maximize2,
-  Minimize2,
-  Paperclip,
   Send,
   Slash,
   Square,
@@ -24,22 +22,20 @@ import { AppIcon, type AppIconName } from "@/components/icons/AppIcon";
 import { LiveVoiceButton } from "@/components/LiveVoiceButton";
 import {
   ACCEPTED_CHAT_FILE_EXTENSIONS,
-  formatFileSize,
-  readChatAttachment,
   type AttachedChatFile,
 } from "@/lib/chat-file-reader";
 import { parseJsonResponse } from "@/lib/client-json";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ChatMarkdown } from "./ChatMarkdown";
-import { ChatThinkingBlock } from "./ChatThinkingBlock";
+import { ChatModeSelector, ChatExpandButton, ChatModelLabel } from "./ChatControls";
 import { ChatListenButton } from "./ChatListenButton";
 import { useChatScroll } from "@/lib/use-chat-scroll";
 import { StreamingAssistantBubble } from "./StreamingAssistantBubble";
 
 interface StreamDraftState {
   status: string;
-  thinking: string;
+  activity?: string;
   content: string;
   toolActions: string[];
 }
@@ -60,7 +56,6 @@ interface GlobalChatTurn {
   id: string;
   role: "user" | "assistant";
   content: string;
-  thinking?: string;
   sources?: WebSource[];
   attachments?: ChatAttachmentMeta[];
   toolActions?: string[];
@@ -179,7 +174,6 @@ export function GlobalAssistantDrawer({
   const [hydratedKey, setHydratedKey] = useState<string | null>(null);
 
   const [input, setInput] = useState("");
-  const [attachments, setAttachments] = useState<AttachedChatFile[]>([]);
   const [draggingFile, setDraggingFile] = useState(false);
   const [sending, setSending] = useState(false);
   const [reasoningMode, setReasoningMode] = useState<"fast" | "think">("fast");
@@ -189,6 +183,8 @@ export function GlobalAssistantDrawer({
   const [streamDraft, setStreamDraft] = useState<StreamDraftState | null>(null);
   const [queueNotice, setQueueNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const upload = useChatAttachments(setError);
+  const { files: attachments, select: handleFilesSelected } = upload;
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingText, setEditingText] = useState("");
@@ -300,8 +296,7 @@ export function GlobalAssistantDrawer({
     setError(null);
     setQueueNotice(null);
     const initialDraft: StreamDraftState = {
-      status: "Responding…",
-      thinking: "",
+      status: reasoningMode === "think" ? "Thinking\u2026" : "Responding\u2026",
       content: "",
       toolActions: [],
     };
@@ -345,7 +340,6 @@ export function GlobalAssistantDrawer({
       if (!contentType.includes("text/event-stream")) {
         const json = await parseJsonResponse<{
           reply?: string;
-          thinking?: string;
           sources?: WebSource[];
           toolActions?: string[];
           mcpToolsUsed?: string[];
@@ -374,7 +368,6 @@ export function GlobalAssistantDrawer({
           id: `a-${crypto.randomUUID()}`,
           role: "assistant",
           content: json.reply,
-          ...(json.thinking ? { thinking: json.thinking } : {}),
           ...(json.sources?.length ? { sources: json.sources } : {}),
           toolActions: json.toolActions,
           mcpToolsUsed: json.mcpToolsUsed,
@@ -394,7 +387,6 @@ export function GlobalAssistantDrawer({
 
       type GlobalDonePayload = {
         reply?: string;
-        thinking?: string;
         sources?: WebSource[];
         toolActions?: string[];
         mcpToolsUsed?: string[];
@@ -411,7 +403,8 @@ export function GlobalAssistantDrawer({
           patchDraft((prev) => ({ ...prev, status: "Report saved" }));
         },
         onStatus: (status) => patchDraft((prev) => ({ ...prev, status })),
-        onThinking: (delta) => patchDraft((prev) => ({ ...prev, thinking: prev.thinking + delta })),
+        signal: controller.signal,
+        onActivity: (activity) => patchDraft((prev) => ({ ...prev, activity })),
         onContent: (delta) => patchDraft((prev) => ({ ...prev, content: prev.content + delta })),
         onToolAction: (action) =>
           patchDraft((prev) =>
@@ -419,11 +412,10 @@ export function GlobalAssistantDrawer({
               ? prev
               : { ...prev, toolActions: [...prev.toolActions, action] },
           ),
-        onReset: (content, thinking) =>
+        onReset: (content) =>
           patchDraft((prev) => ({
             ...prev,
             ...(content !== undefined ? { content } : {}),
-            ...(thinking !== undefined ? { thinking } : {}),
           })),
       });
 
@@ -432,12 +424,10 @@ export function GlobalAssistantDrawer({
         throw new Error("The assistant didn’t finish this reply. Retry to send your message again.");
       }
 
-      const finalThinking = donePayload?.thinking ?? (latestDraftRef.current?.thinking.trim() || undefined);
       const assistantTurn: GlobalChatTurn = {
         id: `a-${crypto.randomUUID()}`,
         role: "assistant",
         content: finalReply,
-        ...(finalThinking ? { thinking: finalThinking } : {}),
         ...(donePayload?.sources?.length ? { sources: donePayload.sources } : {}),
         toolActions: donePayload?.toolActions ?? latestDraftRef.current?.toolActions,
         mcpToolsUsed: donePayload?.mcpToolsUsed,
@@ -459,7 +449,6 @@ export function GlobalAssistantDrawer({
         setError("Report changes were saved, but the reply stopped. Check the updated weeks before retrying.");
       } else if (err instanceof DOMException && err.name === "AbortError") {
         const partial = latestDraftRef.current?.content.trim();
-        const partialThink = latestDraftRef.current?.thinking.trim();
         if (partial) {
           updateActiveMessages(() => [
             ...historyToSend,
@@ -467,7 +456,6 @@ export function GlobalAssistantDrawer({
               id: `a-${crypto.randomUUID()}`,
               role: "assistant",
               content: partial,
-              ...(partialThink ? { thinking: partialThink } : {}),
               toolActions: latestDraftRef.current?.toolActions,
             },
           ]);
@@ -489,7 +477,7 @@ export function GlobalAssistantDrawer({
 
   async function submitPrompt(promptText: string) {
     const trimmed = promptText.trim();
-    if ((!trimmed && attachments.length === 0) || sending) return;
+    if ((!trimmed && attachments.length === 0) || sending || upload.reading) return;
 
     if (trimmed.length > 6000) {
       setError("Shorten your message to 6,000 characters or attach the text as a file.");
@@ -524,7 +512,7 @@ export function GlobalAssistantDrawer({
       textareaRef.current.style.height = "auto";
       textareaRef.current.style.overflowY = "hidden";
     }
-    setAttachments([]);
+    upload.clear();
     await runChatTurn(baseHistory, attachedNow);
   }
 
@@ -567,11 +555,12 @@ export function GlobalAssistantDrawer({
     setHistoryOpen(false);
     setError(null);
     setEditingId(null);
-    setAttachments([]);
+    upload.clear();
   }
 
   function handleDeleteThread(id: string) {
     if (sending) return;
+    if (id === activeThread?.id) upload.clear();
     setThreads((prev) => {
       const remaining = prev.filter((t) => t.id !== id);
       if (remaining.length === 0) {
@@ -584,28 +573,6 @@ export function GlobalAssistantDrawer({
       }
       return remaining;
     });
-  }
-
-  async function handleFilesSelected(files: FileList | null) {
-    if (!files || files.length === 0) return;
-    setError(null);
-    const slots = Math.max(0, 3 - attachments.length);
-    if (slots === 0) {
-      setError("Maximum 3 file attachments per message.");
-      return;
-    }
-
-    const added: AttachedChatFile[] = [];
-    for (const file of Array.from(files).slice(0, slots)) {
-      try {
-        added.push(await readChatAttachment(file));
-      } catch (err) {
-        setError(err instanceof Error ? err.message : `Could not attach ${file.name}.`);
-      }
-    }
-    if (added.length > 0) {
-      setAttachments((prev) => [...prev, ...added].slice(0, 3));
-    }
   }
 
   async function handleCopy(id: string, text: string) {
@@ -662,7 +629,7 @@ export function GlobalAssistantDrawer({
           setDraggingFile(false);
           void handleFilesSelected(e.dataTransfer.files);
         }}
-        className={`assistant-sheet focus:outline-none relative z-10 flex h-dvh w-full flex-col border-l border-line bg-white shadow-[0_8px_24px_rgba(31,27,22,0.1)] transition-[max-width] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] ${wideMode ? "max-w-3xl" : "max-w-lg"
+        className={`assistant-sheet focus:outline-none relative z-10 flex h-dvh w-full flex-col border-l border-line bg-white shadow-[0_8px_24px_rgba(31,27,22,0.1)] ${wideMode ? "chat-expanded max-w-none" : "max-w-lg"
           }`}
       >
         {/* Drag overlay */}
@@ -713,17 +680,7 @@ export function GlobalAssistantDrawer({
               <span className="hidden sm:inline text-xs">New</span>
             </Button>
 
-            <Button
-              type="button"
-              size="icon"
-              variant="ghost"
-              onClick={() => setWideMode((v) => !v)}
-              title={wideMode ? "Compact drawer view" : "Expand wide view"}
-              aria-label={wideMode ? "Compact drawer view" : "Expand wide view"}
-              className="hidden sm:inline-flex"
-            >
-              {wideMode ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
-            </Button>
+            <div className="hidden sm:block"><ChatExpandButton expanded={wideMode} toggle={() => setWideMode((v) => !v)} /></div>
             <Button
               type="button"
               size="icon"
@@ -770,6 +727,7 @@ export function GlobalAssistantDrawer({
                       disabled={sending}
                       onClick={() => {
                         resumeFollowing();
+                        if (activeThread?.id !== t.id) upload.clear();
                         setActiveThreadId(t.id);
                         setHistoryOpen(false);
                         setError(null);
@@ -802,8 +760,8 @@ export function GlobalAssistantDrawer({
         {blocked && <p className="border-b border-line bg-inset px-4 py-3 text-sm" role="status">
           Assistant access is paused. Contact your administrator to restore access.
         </p>}
-        <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 py-4">
-          <div className={`chat-thread mx-auto w-full ${wideMode ? "max-w-2xl" : ""}`}>
+        <div ref={scrollRef} role="log" aria-label="Workspace conversation" className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 py-4">
+          <div className={`chat-thread mx-auto w-full ${wideMode ? "max-w-[64rem]" : ""}`}>
           {messages.length === 1 && !sending && (
             <section className="assistant-start mx-auto max-w-md py-2 sm:py-6">
               <Sticker design="coffee" size={78} />
@@ -851,38 +809,13 @@ export function GlobalAssistantDrawer({
                 >
                   {m.role === "assistant" ? (
                     <>
-                      <ChatThinkingBlock thinking={m.thinking} />
                       <ChatMarkdown content={m.content} />
                     </>
                   ) : (
                     <>
-                      {m.attachments && m.attachments.length > 0 && (
-                        <div className="mb-1.5 flex flex-wrap gap-1.5">
-                          {m.attachments.map((att, aIdx) =>
-                            att.kind === "image" && att.previewDataUrl ? (
-                              <div key={aIdx} className="overflow-hidden rounded-lg border border-white/20 bg-black/20">
-                                <Image
-                                  src={att.previewDataUrl}
-                                  alt={att.name}
-                                  width={140}
-                                  height={96}
-                                  unoptimized
-                                  className="h-24 w-auto max-w-[160px] object-cover"
-                                />
-                              </div>
-                            ) : (
-                              <span
-                                key={aIdx}
-                                className="inline-flex items-center gap-1 rounded bg-white/15 px-2 py-0.5 text-[11px] font-medium text-canvas"
-                              >
-                                <Paperclip className="size-3" />
-                                <span>{att.name}</span>
-                                <span className="opacity-70">({formatFileSize(att.sizeBytes)})</span>
-                              </span>
-                            ),
-                          )}
-                        </div>
-                      )}
+                      {m.attachments && <ChatAttachments files={m.attachments.map(file => ({
+                        name: file.name, sizeBytes: file.sizeBytes, imageDataUrl: file.previewDataUrl,
+                      }))} />}
                       <div>{m.content}</div>
                     </>
                   )}
@@ -969,7 +902,7 @@ export function GlobalAssistantDrawer({
                         <span>Regenerate</span>
                       </button>
                     )}
-                    {m.model && <span className="chat-model">{m.model}</span>}
+                    <ChatModelLabel model={m.model} />
                   </div>
                 </div>
               )}
@@ -979,7 +912,7 @@ export function GlobalAssistantDrawer({
           {sending && streamDraft && (
             <StreamingAssistantBubble
               status={streamDraft.status}
-              thinking={streamDraft.thinking}
+              activity={streamDraft.activity}
               content={streamDraft.content}
               toolActions={streamDraft.toolActions}
               queueNotice={queueNotice}
@@ -1043,41 +976,6 @@ export function GlobalAssistantDrawer({
             </div>
           )}
 
-          {/* Staged Attachments */}
-          {attachments.length > 0 && (
-            <div className="mx-auto w-full max-w-2xl flex flex-wrap gap-1.5">
-              {attachments.map((att) => (
-                <span
-                  key={att.id}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-control bg-canvas px-2 py-1 text-[11px] font-medium text-foreground"
-                >
-                  {att.kind === "image" && att.imageDataUrl ? (
-                    <Image
-                      src={att.imageDataUrl}
-                      alt={att.name}
-                      width={24}
-                      height={24}
-                      unoptimized
-                      className="size-5 rounded object-cover shrink-0"
-                    />
-                  ) : (
-                    <AppIcon name="attach" className="size-3.5" />
-                  )}
-                  <span className="max-w-32 truncate">{att.name}</span>
-                  <span className="text-[10px] text-muted-ink tabular-nums">{formatFileSize(att.sizeBytes)}</span>
-                  <button
-                    type="button"
-                    onClick={() => setAttachments((prev) => prev.filter((a) => a.id !== att.id))}
-                    aria-label={`Remove ${att.name}`}
-                    className="rounded p-0.5 text-muted-ink hover:bg-inset hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 cursor-pointer"
-                  >
-                    <X className="size-3" />
-                  </button>
-                </span>
-              ))}
-            </div>
-          )}
-
           <input
             ref={fileInputRef}
             type="file"
@@ -1092,9 +990,10 @@ export function GlobalAssistantDrawer({
 
           <div
             className={`mx-auto w-full chat-composer ${
-              wideMode ? "max-w-2xl" : ""
+              wideMode ? "max-w-[64rem]" : ""
             }`}
           >
+            <ChatAttachments files={attachments} reading={upload.reading} onRemove={upload.remove} />
             <textarea
               ref={textareaRef}
               rows={1}
@@ -1138,28 +1037,11 @@ export function GlobalAssistantDrawer({
 
             <div className="composer-tools mt-1.5 flex flex-wrap items-center justify-between gap-2 border-t border-line/80 pt-1.5">
               <div className="flex flex-wrap items-center gap-1 sm:gap-1.5">
-                <button
-                  type="button"
-                  disabled={sending || blocked}
-                  onClick={() => setReasoningMode((m) => (m === "fast" ? "think" : "fast"))}
-                  title={
-                    reasoningMode === "think"
-                      ? "Think mode — shows step-by-step reasoning"
-                      : "Fast mode — direct answers with minimal token burn"
-                  }
-                  className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border px-2 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50 ${
-                    reasoningMode === "think"
-                      ? "border-brand bg-brand-soft text-brand-strong"
-                      : "border-control bg-white text-secondary-ink hover:bg-inset"
-                  }`}
-                >
-                  <AppIcon name={reasoningMode === "think" ? "assistant" : "goal"} className="size-3.5" />
-                  <span>{reasoningMode === "think" ? "Think" : "Fast"}</span>
-                </button>
+                <ChatModeSelector mode={reasoningMode} disabled={sending || blocked} onChange={setReasoningMode} />
 
                 <button
                   type="button"
-                  disabled={sending || blocked || attachments.length >= 3}
+                  disabled={sending || blocked || upload.reading || upload.full}
                   onClick={() => fileInputRef.current?.click()}
                   title="Attach images, screenshots, .docx, .csv, .json, .txt, or code"
                   aria-label="Attach image or file"
@@ -1194,18 +1076,18 @@ export function GlobalAssistantDrawer({
                 {sending ? (
                   <Button type="button" size="sm" variant="destructive" onClick={handleStop} className="h-8 px-3 rounded-lg">
                     <Square className="size-3 fill-current" />
-                    <span>Stop</span>
+                    <span className="chat-submit-label">Stop</span>
                   </Button>
                 ) : (
                   <Button
                     type="submit"
                     size="sm"
                     variant="accent"
-                    disabled={blocked || (!input.trim() && attachments.length === 0)}
+                    disabled={blocked || upload.reading || (!input.trim() && attachments.length === 0)}
                     className="h-8 px-3 rounded-lg"
                   >
                     <Send className="size-3.5" />
-                    <span>Ask</span>
+                    <span className="chat-submit-label">Ask</span>
                   </Button>
                 )}
               </div>

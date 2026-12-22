@@ -180,6 +180,7 @@ interface InvokeProviderOpts {
   maxTokens: number;
   jsonMode?: boolean;
   reasoningEffort?: "low" | "medium" | "high";
+  disableReasoning?: boolean;
   signal?: AbortSignal;
 }
 
@@ -229,7 +230,8 @@ async function fetchOpenAiResponse(opts: InvokeProviderOpts, stream: boolean): P
 
   const modelCacheKey = `${opts.provider.id}:${opts.model}`;
   const supportsReasoningEffort =
-    isThinkingCapableModel(opts.model) && !unsupportedOpenAiReasoning.has(modelCacheKey);
+    (isThinkingCapableModel(opts.model) || (opts.provider.kind === "freeai" && opts.model === "auto/reasoning:free")) &&
+    !unsupportedOpenAiReasoning.has(modelCacheKey);
   const supportsJsonFormat = !unsupportedOpenAiFormat.has(modelCacheKey);
 
   const buildPayload = (allowResponseFormat: boolean, allowReasoningEffort: boolean) => {
@@ -238,11 +240,13 @@ async function fetchOpenAiResponse(opts: InvokeProviderOpts, stream: boolean): P
       messages: formattedMessages,
       temperature: opts.provider.temperature ?? opts.temperature,
       // FreeAI counts hidden reasoning against the same limit as the visible answer.
-      max_tokens: opts.provider.kind === "freeai" ? cappedMaxTokens + 3072 : cappedMaxTokens,
+      max_tokens: opts.provider.kind === "freeai" && !opts.disableReasoning ? cappedMaxTokens + 3072 : cappedMaxTokens,
       ...(stream ? { stream: true } : {}),
     };
 
-    if (allowReasoningEffort) {
+    if (opts.provider.kind === "freeai" && opts.disableReasoning) {
+      payload.reasoning = { enabled: false };
+    } else if (allowReasoningEffort) {
       payload.reasoning_effort = opts.reasoningEffort ?? "low";
     }
 
@@ -256,7 +260,7 @@ async function fetchOpenAiResponse(opts: InvokeProviderOpts, stream: boolean): P
   };
 
   const timeoutMs = Math.max(10_000, (opts.provider.timeoutSeconds ?? 30) * 1000);
-  const linked = linkStreamTimeouts(stream ? 7500 : timeoutMs, timeoutMs, opts.signal);
+  const linked = linkStreamTimeouts(stream && opts.model !== "auto/reasoning:free" ? 7500 : timeoutMs, timeoutMs, opts.signal);
 
   const fetchPayload = (allowResponseFormat: boolean, allowReasoningEffort: boolean) =>
     fetch(url, {

@@ -46,7 +46,7 @@ function renderInline(text: string): React.ReactNode[] {
     }
     if (tok.startsWith("**") && tok.endsWith("**") && tok.length > 4) {
       return (
-        <strong key={i} className="font-medium text-foreground">
+        <strong key={i} className="font-semibold text-foreground">
           {tok.slice(2, -2)}
         </strong>
       );
@@ -197,8 +197,20 @@ function collectMessageVisuals(lines: string[]): MessageVisualBlock[] {
   return visuals;
 }
 
-export function ChatMarkdown({ content, streaming = false }: { content: string; streaming?: boolean }) {
+export function ChatMarkdown({ content, streaming = false, activity }: {
+  content: string;
+  streaming?: boolean;
+  activity?: string;
+}) {
   const lines = visualLines(content);
+  if (streaming && lines.length && !lines.at(-1)?.includes("`") && !lines.some((line) => fence.test(line))) {
+    // Keep emphasis legible when the closing marker arrives in a later chunk.
+    const last = lines.length - 1;
+    const text = lines[last];
+    if ((text.match(/\*\*/g)?.length ?? 0) % 2) {
+      lines[last] = text.endsWith("**") ? text.slice(0, -2) : text.replace(/\*$/, "") + "**";
+    } else if (/(?:^|\s)\*$/.test(text)) lines[last] = text.slice(0, -1);
+  }
   const messageVisuals = collectMessageVisuals(lines);
   const blocks: React.ReactNode[] = [];
   let i = 0;
@@ -228,15 +240,15 @@ export function ChatMarkdown({ content, streaming = false }: { content: string; 
       ) {
         blocks.push(
           <div
-            key={`pending-${i}`}
+            key={`pending-${lang}-${blocks.length}`}
             role="status"
             className="my-2 border-l-2 border-brand bg-canvas px-3 py-2 text-xs font-medium text-secondary-ink"
           >
-            {lang === "mermaid"
+            {activity ?? (lang === "mermaid"
               ? "Drawing diagram…"
               : lang === "chart"
                 ? "Building chart…"
-                : "Preparing downloadable file…"}
+                : "Preparing downloadable file…")}
           </div>,
         );
         continue;
